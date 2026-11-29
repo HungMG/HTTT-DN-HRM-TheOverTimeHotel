@@ -734,3 +734,25 @@
   gap: 6px;
   transition: all 0.2s ease;
 }
+
+/* --- PHIẾU LƯƠNG: CÁC DÒNG MỞ RỘNG (OT & CA ĐÊM) --- */
+.payslip-expandable-item {
+  cursor: pointer;
+  user-select: none;
+  border-radius: 8px;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  transition: background-color 0.18s ease;
+}
+.payslip-expandable-item:hover {
+  background-color: rgba(30, 58, 138, 0.05);
+}
+.payslip-chevron {
+  display: inline-block;
+  transition: transform 0.22s ease, color 0.22s ease;
+}
+.payslip-expandable-item[aria-expanded="true"] .payslip-chevron {
+  transform: rotate(180deg);
+  color: var(--hotel-blue, #1e3a8a) !important;
+}
+

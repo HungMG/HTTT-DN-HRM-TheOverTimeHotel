@@ -251,34 +251,265 @@
 
                 <!-- 2. Tiền tăng ca (OT) -->
                 <div class="py-2 border-bottom">
-                    <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex justify-content-between align-items-center payslip-expandable-item"
+                         data-bs-toggle="collapse"
+                         data-bs-target="#@tabBase-ot-collapse"
+                         role="button"
+                         aria-expanded="false"
+                         aria-controls="@tabBase-ot-collapse">
                         <div>
-                            <div class="fw-semibold text-dark">2. Tiền làm thêm giờ (OT)</div>
-                            <div class="small text-muted">Đơn giá giờ: @((Model.LuongCoBan / (26 * 8)).ToString("N0")) đ/h</div>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="fw-semibold text-dark">2. Tiền làm thêm giờ (OT)</span>
+                                @if (Model.TongGioOt > 0)
+                                {
+                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle rounded-pill px-2 py-0.5" style="font-size: 0.72rem;">
+                                        @Model.TongGioOt.ToString("N1") giờ @(Model.OvertimeShiftDetails.Count > 0 ? $"({Model.OvertimeShiftDetails.Count} ngày)" : "")
+                                    </span>
+                                }
+                            </div>
+                            <div class="small text-muted d-flex align-items-center gap-2 mt-0.5">
+                                <span>Đơn giá giờ: @((Model.LuongCoBan / (26 * 8)).ToString("N0")) đ/h</span>
+                                <span class="text-primary fs-7 d-inline-flex align-items-center">
+                                    <i class="bi bi-chevron-down me-1 payslip-chevron"></i> Xem chi tiết ngày &amp; giờ làm thêm
+                                </span>
+                            </div>
                         </div>
-                        <div class="font-monospace fw-bold fs-6 text-dark">@Model.TienTangCa.ToString("N0") đ</div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="font-monospace fw-bold fs-6 text-dark">@Model.TienTangCa.ToString("N0") đ</span>
+                            <i class="bi bi-chevron-down text-muted payslip-chevron"></i>
+                        </div>
                     </div>
-                    @if (Model.OvertimeItems.Count > 0)
-                    {
-                        <div class="bg-light rounded-3 p-2 mt-2 small">
-                            @foreach (var ot in Model.OvertimeItems)
+
+                    <div class="collapse mt-2" id="@tabBase-ot-collapse">
+                        <div class="border rounded-3 p-3 bg-white shadow-xs">
+                            <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom">
+                                <span class="fw-semibold text-dark small">
+                                    <i class="bi bi-clock-history text-primary me-1"></i> Bảng chi tiết ngày làm thêm giờ
+                                </span>
+                                <span class="small text-muted">
+                                    Tổng cộng: <strong class="text-primary font-monospace">@Model.TongGioOt.ToString("N1")h</strong> &bull; <strong class="text-dark font-monospace">@Model.TienTangCa.ToString("N0") đ</strong>
+                                </span>
+                            </div>
+
+                            @if (Model.OvertimeShiftDetails.Count > 0)
                             {
-                                <div class="d-flex justify-content-between align-items-center py-1">
-                                    <span class="text-muted">&bull; @ot.TenKhoan (@ot.GhiChu)</span>
-                                    <span class="font-monospace fw-semibold">@ot.SoTien.ToString("N0") đ</span>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-hover align-middle mb-0 font-sans" style="font-size: 0.82rem;">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th class="ps-2">Ngày làm việc</th>
+                                                <th>Ca làm việc</th>
+                                                <th>Giờ quẹt thẻ</th>
+                                                <th class="text-center">Số giờ OT</th>
+                                                <th>Hệ số / Loại</th>
+                                                <th class="text-end pe-2">Thành tiền</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var ot in Model.OvertimeShiftDetails)
+                                            {
+                                                <tr>
+                                                    <td class="ps-2 fw-semibold text-dark">
+                                                        <div>@ot.NgayLamViec.ToString("dd/MM/yyyy")</div>
+                                                        <div class="text-muted small fw-normal">@ot.ThuTrongTuan</div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="fw-medium">@ot.TenCa</div>
+                                                        @if (ot.GioBatDau.HasValue && ot.GioKetThuc.HasValue)
+                                                        {
+                                                            <div class="text-muted small">@ot.GioBatDau.Value.ToString("HH:mm") - @ot.GioKetThuc.Value.ToString("HH:mm")</div>
+                                                        }
+                                                    </td>
+                                                    <td>
+                                                        @if (ot.GioCheckIn.HasValue || ot.GioCheckOut.HasValue)
+                                                        {
+                                                            <div>
+                                                                <span class="text-success"><i class="bi bi-box-arrow-in-right"></i> @(ot.GioCheckIn?.ToLocalTime().ToString("HH:mm") ?? "--:--")</span>
+                                                                <span class="text-muted mx-1">-</span>
+                                                                <span class="text-danger"><i class="bi bi-box-arrow-left"></i> @(ot.GioCheckOut?.ToLocalTime().ToString("HH:mm") ?? "--:--")</span>
+                                                            </div>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="text-muted">Chấm công tay</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <span class="badge bg-warning bg-opacity-15 text-warning-emphasis border border-warning-subtle rounded-pill font-monospace fw-bold px-2 py-1">
+                                                            +@ot.SoGioOt.ToString("N1") h
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        <span class="badge @(ot.HeSo >= 3.0m ? "bg-danger bg-opacity-10 text-danger" : ot.HeSo >= 2.0m ? "bg-primary bg-opacity-10 text-primary" : "bg-secondary bg-opacity-10 text-secondary") rounded-pill">
+                                                            @ot.LoaiOt (@ot.HeSo.ToString("0.#")x)
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-end pe-2 font-monospace fw-semibold text-dark">
+                                                        @ot.ThanhTien.ToString("N0") đ
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                        <tfoot class="table-light fw-semibold">
+                                            <tr>
+                                                <td colspan="3" class="ps-2">Tổng cộng (@Model.OvertimeShiftDetails.Count ngày phát sinh)</td>
+                                                <td class="text-center font-monospace text-primary">@Model.TongGioOt.ToString("N1") h</td>
+                                                <td></td>
+                                                <td class="text-end pe-2 font-monospace text-dark">@Model.TienTangCa.ToString("N0") đ</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            }
+                            else if (Model.OvertimeItems.Count > 0)
+                            {
+                                <div class="bg-light rounded-3 p-2 small">
+                                    @foreach (var ot in Model.OvertimeItems)
+                                    {
+                                        <div class="d-flex justify-content-between align-items-center py-1">
+                                            <span class="text-muted">&bull; @ot.TenKhoan (@ot.GhiChu)</span>
+                                            <span class="font-monospace fw-semibold">@ot.SoTien.ToString("N0") đ</span>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="text-muted text-center py-3 small">
+                                    <i class="bi bi-clock-slash me-1"></i> Không phát sinh giờ làm thêm (OT) trong kỳ lương này.
                                 </div>
                             }
                         </div>
-                    }
+                    </div>
                 </div>
 
                 <!-- 3. Phụ cấp ca đêm (30%) -->
-                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                    <div>
-                        <div class="fw-semibold text-dark">3. Phụ cấp ca đêm (30%)</div>
-                        <div class="small text-muted">@(Model.NightShiftItem?.GhiChu ?? "Không phát sinh ca đêm")</div>
+                <div class="py-2 border-bottom">
+                    <div class="d-flex justify-content-between align-items-center payslip-expandable-item"
+                         data-bs-toggle="collapse"
+                         data-bs-target="#@tabBase-night-collapse"
+                         role="button"
+                         aria-expanded="false"
+                         aria-controls="@tabBase-night-collapse">
+                        <div>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="fw-semibold text-dark">3. Phụ cấp ca đêm (30%)</span>
+                                @if (Model.NightShiftDetails.Count > 0)
+                                {
+                                    <span class="badge bg-indigo bg-opacity-10 text-indigo border border-indigo-subtle rounded-pill px-2 py-0.5" style="font-size: 0.72rem; color: #4338ca; background-color: #eef2ff;">
+                                        @Model.NightShiftDetails.Count ca đêm
+                                    </span>
+                                }
+                            </div>
+                            <div class="small text-muted d-flex align-items-center gap-2 mt-0.5">
+                                <span>@(Model.NightShiftItem?.GhiChu ?? "Phụ cấp 30% lương giờ ca đêm")</span>
+                                <span class="text-primary fs-7 d-inline-flex align-items-center">
+                                    <i class="bi bi-chevron-down me-1 payslip-chevron"></i> Xem chi tiết ngày làm ca đêm
+                                </span>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="font-monospace fw-bold fs-6 text-dark">@Model.TienCaDem.ToString("N0") đ</span>
+                            <i class="bi bi-chevron-down text-muted payslip-chevron"></i>
+                        </div>
                     </div>
-                    <div class="font-monospace fw-bold fs-6 text-dark">@Model.TienCaDem.ToString("N0") đ</div>
+
+                    <div class="collapse mt-2" id="@tabBase-night-collapse">
+                        <div class="border rounded-3 p-3 bg-white shadow-xs">
+                            <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom">
+                                <span class="fw-semibold text-dark small">
+                                    <i class="bi bi-moon-stars text-primary me-1"></i> Bảng chi tiết các ngày làm việc ca đêm
+                                </span>
+                                <span class="small text-muted">
+                                    Tổng cộng: <strong class="text-primary font-monospace">@Model.NightShiftDetails.Count ca</strong> &bull; <strong class="text-dark font-monospace">@Model.TienCaDem.ToString("N0") đ</strong>
+                                </span>
+                            </div>
+
+                            @if (Model.NightShiftDetails.Count > 0)
+                            {
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-hover align-middle mb-0 font-sans" style="font-size: 0.82rem;">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th class="ps-2">Ngày làm việc</th>
+                                                <th>Ca làm việc</th>
+                                                <th>Giờ quẹt thẻ</th>
+                                                <th class="text-center">Số giờ chuẩn</th>
+                                                <th>Mức phụ cấp</th>
+                                                <th class="text-end pe-2">Thành tiền</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var night in Model.NightShiftDetails)
+                                            {
+                                                <tr>
+                                                    <td class="ps-2 fw-semibold text-dark">
+                                                        <div>@night.NgayLamViec.ToString("dd/MM/yyyy")</div>
+                                                        <div class="text-muted small fw-normal">@night.ThuTrongTuan</div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="fw-medium">@night.TenCa</div>
+                                                        @if (night.GioBatDau.HasValue && night.GioKetThuc.HasValue)
+                                                        {
+                                                            <div class="text-muted small">@night.GioBatDau.Value.ToString("HH:mm") - @night.GioKetThuc.Value.ToString("HH:mm")</div>
+                                                        }
+                                                    </td>
+                                                    <td>
+                                                        @if (night.GioCheckIn.HasValue || night.GioCheckOut.HasValue)
+                                                        {
+                                                            <div>
+                                                                <span class="text-success"><i class="bi bi-box-arrow-in-right"></i> @(night.GioCheckIn?.ToLocalTime().ToString("HH:mm") ?? "--:--")</span>
+                                                                <span class="text-muted mx-1">-</span>
+                                                                <span class="text-danger"><i class="bi bi-box-arrow-left"></i> @(night.GioCheckOut?.ToLocalTime().ToString("HH:mm") ?? "--:--")</span>
+                                                            </div>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="text-muted">Đúng giờ</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-center font-monospace">
+                                                        @night.GioChuan.ToString("N0")h
+                                                    </td>
+                                                    <td>
+                                                        <span class="badge bg-indigo bg-opacity-10 text-indigo border border-indigo-subtle rounded-pill" style="color: #4338ca; background-color: #eef2ff;">
+                                                            +@night.TyLePhuCap.ToString("N0")% đơn giá giờ
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-end pe-2 font-monospace fw-semibold text-dark">
+                                                        @night.ThanhTien.ToString("N0") đ
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                        <tfoot class="table-light fw-semibold">
+                                            <tr>
+                                                <td colspan="3" class="ps-2">Tổng cộng (@Model.NightShiftDetails.Count ca làm đêm)</td>
+                                                <td class="text-center font-monospace text-primary">@(Model.NightShiftDetails.Sum(x => x.GioChuan).ToString("N0"))h</td>
+                                                <td></td>
+                                                <td class="text-end pe-2 font-monospace text-dark">@Model.TienCaDem.ToString("N0") đ</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            }
+                            else if (Model.NightShiftItem != null && Model.NightShiftItem.SoTien > 0)
+                            {
+                                <div class="bg-light rounded-3 p-2 small">
+                                    <div class="d-flex justify-content-between align-items-center py-1">
+                                        <span class="text-muted">&bull; @Model.NightShiftItem.TenKhoan (@Model.NightShiftItem.GhiChu)</span>
+                                        <span class="font-monospace fw-semibold">@Model.NightShiftItem.SoTien.ToString("N0") đ</span>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="text-muted text-center py-3 small">
+                                    <i class="bi bi-moon me-1"></i> Không phát sinh ca làm việc ban đêm trong kỳ lương này.
+                                </div>
+                            }
+                        </div>
+                    </div>
                 </div>
 
                 <!-- 4. Phụ cấp ăn ca (Khoản miễn thuế TNCN) -->

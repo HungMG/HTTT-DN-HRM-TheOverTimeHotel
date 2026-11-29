@@ -111,9 +111,11 @@ public class PhieuLuongDetailViewModel
 
     public List<ChiTietKhoanItemViewModel> OvertimeItems { get; set; } = [];
     public decimal TienTangCa { get; set; }
+    public List<OvertimeShiftDetailItemViewModel> OvertimeShiftDetails { get; set; } = [];
 
     public ChiTietKhoanItemViewModel? NightShiftItem { get; set; }
     public decimal TienCaDem => NightShiftItem?.SoTien ?? 0m;
+    public List<NightShiftDetailItemViewModel> NightShiftDetails { get; set; } = [];
 
     public ChiTietKhoanItemViewModel? MealAllowanceItem { get; set; }
     public decimal TienAnCa => MealAllowanceItem?.SoTien ?? 0m;
@@ -229,5 +231,57 @@ public class PublishDraftPayrollInput
     public int SoNgayPhanHoi { get; set; } = 3;
 
     public DateTime? HanPhanHoiTuyChinh { get; set; }
+}
+
+public class OvertimeShiftDetailItemViewModel
+{
+    public DateOnly NgayLamViec { get; set; }
+    public string ThuTrongTuan => NgayLamViec.DayOfWeek switch
+    {
+        DayOfWeek.Monday => "Thứ Hai",
+        DayOfWeek.Tuesday => "Thứ Ba",
+        DayOfWeek.Wednesday => "Thứ Tư",
+        DayOfWeek.Thursday => "Thứ Năm",
+        DayOfWeek.Friday => "Thứ Sáu",
+        DayOfWeek.Saturday => "Thứ Bảy",
+        DayOfWeek.Sunday => "Chủ Nhật",
+        _ => ""
+    };
+    public string TenCa { get; set; } = string.Empty;
+    public TimeOnly? GioBatDau { get; set; }
+    public TimeOnly? GioKetThuc { get; set; }
+    public decimal SoGioOt { get; set; }
+    public string LoaiOt { get; set; } = string.Empty;
+    public decimal HeSo { get; set; } = 1.5m;
+    public decimal DonGiaGio { get; set; }
+    public decimal ThanhTien { get; set; }
+    public DateTimeOffset? GioCheckIn { get; set; }
+    public DateTimeOffset? GioCheckOut { get; set; }
+    public string? GhiChu { get; set; }
+}
+
+public class NightShiftDetailItemViewModel
+{
+    public DateOnly NgayLamViec { get; set; }
+    public string ThuTrongTuan => NgayLamViec.DayOfWeek switch
+    {
+        DayOfWeek.Monday => "Thứ Hai",
+        DayOfWeek.Tuesday => "Thứ Ba",
+        DayOfWeek.Wednesday => "Thứ Tư",
+        DayOfWeek.Thursday => "Thứ Năm",
+        DayOfWeek.Friday => "Thứ Sáu",
+        DayOfWeek.Saturday => "Thứ Bảy",
+        DayOfWeek.Sunday => "Chủ Nhật",
+        _ => ""
+    };
+    public string TenCa { get; set; } = string.Empty;
+    public TimeOnly? GioBatDau { get; set; }
+    public TimeOnly? GioKetThuc { get; set; }
+    public decimal GioChuan { get; set; } = 8m;
+    public decimal TyLePhuCap { get; set; } = 30m;
+    public decimal DonGiaGio { get; set; }
+    public decimal ThanhTien { get; set; }
+    public DateTimeOffset? GioCheckIn { get; set; }
+    public DateTimeOffset? GioCheckOut { get; set; }
 }
 

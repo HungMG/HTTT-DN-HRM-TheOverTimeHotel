@@ -380,6 +380,10 @@ public class BangLuongController(
         decimal gioOtThuong = 0;
         decimal gioOtCuoiTuan = 0;
         decimal gioOtNgayLe = 0;
+        var overtimeShiftDetails = new List<OvertimeShiftDetailItemViewModel>();
+        var nightShiftDetails = new List<NightShiftDetailItemViewModel>();
+        var donGiaNgay = payslip.LuongCoBan > 0 ? (payslip.LuongCoBan / 26m) : 0m;
+        var donGiaGio = donGiaNgay > 0 ? (donGiaNgay / 8m) : 0m;
 
         if (ky != null)
         {
@@ -423,16 +427,74 @@ public class BangLuongController(
                     soCaBo = empShifts.Count(s => s.TrangThai == "VANG_MAT" || (s.ChamCong != null && s.ChamCong.TrangThai == "VANG_MAT"));
                 }
 
-                foreach (var s in empShifts.Where(s => s.ChamCong is { GioTangCaOt: > 0 }))
+                foreach (var s in empShifts.Where(s => s.ChamCong is { GioTangCaOt: > 0 }).OrderBy(s => s.NgayLamViec))
                 {
                     var ot = s.ChamCong!.GioTangCaOt;
                     tongGioOt += ot;
+                    string loaiOt;
+                    decimal heSo;
                     if (IsHoliday(s.NgayLamViec))
+                    {
                         gioOtNgayLe += ot;
+                        loaiOt = "Làm thêm ngày Lễ, Tết";
+                        heSo = 3.0m;
+                    }
                     else if (s.NgayLamViec.DayOfWeek == DayOfWeek.Sunday)
+                    {
                         gioOtCuoiTuan += ot;
+                        loaiOt = "Làm thêm ngày nghỉ tuần";
+                        heSo = 2.0m;
+                    }
                     else
+                    {
                         gioOtThuong += ot;
+                        loaiOt = "Làm thêm ngày thường";
+                        heSo = 1.5m;
+                    }
+
+                    var thanhTien = Math.Round(ot * donGiaGio * heSo, MidpointRounding.AwayFromZero);
+                    overtimeShiftDetails.Add(new OvertimeShiftDetailItemViewModel
+                    {
+                        NgayLamViec = s.NgayLamViec,
+                        TenCa = s.CaLamViec?.TenCa ?? "Ca làm việc",
+                        GioBatDau = s.CaLamViec?.GioBatDau,
+                        GioKetThuc = s.CaLamViec?.GioKetThuc,
+                        SoGioOt = ot,
+                        LoaiOt = loaiOt,
+                        HeSo = heSo,
+                        DonGiaGio = donGiaGio,
+                        ThanhTien = thanhTien,
+                        GioCheckIn = s.ChamCong.GioCheckIn,
+                        GioCheckOut = s.ChamCong.GioCheckOut,
+                        GhiChu = s.GhiChuOt
+                    });
+                }
+
+                var nightShifts = empShifts.Where(s =>
+                    (s.CaLamViec is { QuaDem: true } ||
+                     (s.CaLamViec?.TenCa != null && s.CaLamViec.TenCa.Contains("đêm", StringComparison.OrdinalIgnoreCase)) ||
+                     (s.CaLamViec != null && s.CaLamViec.GioBatDau >= new TimeOnly(21, 0))) &&
+                    ((s.ChamCong != null && s.ChamCong.GioCheckIn != null && s.ChamCong.GioCheckOut != null) ||
+                     (s.ChamCong != null && (s.ChamCong.TrangThai == "CO_MAT" || s.ChamCong.TrangThai == "DUNG_GIO" || s.ChamCong.TrangThai == "DI_TRE")))
+                ).OrderBy(s => s.NgayLamViec);
+
+                foreach (var s in nightShifts)
+                {
+                    var gioChuan = s.CaLamViec?.GioLamChuan ?? 8m;
+                    var thanhTien = Math.Round(gioChuan * donGiaGio * 0.30m, MidpointRounding.AwayFromZero);
+                    nightShiftDetails.Add(new NightShiftDetailItemViewModel
+                    {
+                        NgayLamViec = s.NgayLamViec,
+                        TenCa = s.CaLamViec?.TenCa ?? "Ca đêm",
+                        GioBatDau = s.CaLamViec?.GioBatDau,
+                        GioKetThuc = s.CaLamViec?.GioKetThuc,
+                        GioChuan = gioChuan,
+                        TyLePhuCap = 30m,
+                        DonGiaGio = donGiaGio,
+                        ThanhTien = thanhTien,
+                        GioCheckIn = s.ChamCong?.GioCheckIn,
+                        GioCheckOut = s.ChamCong?.GioCheckOut
+                    });
                 }
             }
             else
@@ -500,6 +562,7 @@ public class BangLuongController(
             TongPhutVeSom = tongPhutVeSom,
             TienLuongCong = payslip.TienLuongCong,
             OvertimeItems = overtimeItems,
+            OvertimeShiftDetails = overtimeShiftDetails,
             TienTangCa = payslip.TienTangCa,
             NightShiftItem = nightItem != null ? new ChiTietKhoanItemViewModel
             {
@@ -509,6 +572,7 @@ public class BangLuongController(
                 SoTien = nightItem.SoTien,
                 GhiChu = nightItem.GhiChu
             } : null,
+            NightShiftDetails = nightShiftDetails,
             MealAllowanceItem = mealItem != null ? new ChiTietKhoanItemViewModel
             {
                 MaChiTiet = mealItem.MaChiTiet,
