@@ -62,8 +62,7 @@ public class NhanVienController : Controller
             {
                 var value = keyword.ToLower();
                 filtered = filtered.Where(employee =>
-                    employee.Ho.ToLower().Contains(value) ||
-                    employee.Ten.ToLower().Contains(value) ||
+                    employee.HoTen.ToLower().Contains(value) ||
                     employee.EmailCongVu.ToLower().Contains(value) ||
                     (employee.EmailCaNhan != null && employee.EmailCaNhan.ToLower().Contains(value)) ||
                     employee.DienThoai.Contains(value));

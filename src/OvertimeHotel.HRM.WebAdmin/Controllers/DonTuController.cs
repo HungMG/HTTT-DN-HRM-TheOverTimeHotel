@@ -171,7 +171,7 @@ public class DonTuController : Controller
         {
             var kw = keyword.Trim().ToLower();
             filteredQuery = filteredQuery.Where(d =>
-                (d.NhanVien != null && (d.NhanVien.Ho.ToLower().Contains(kw) || d.NhanVien.Ten.ToLower().Contains(kw))) ||
+                (d.NhanVien != null && d.NhanVien.HoTen.ToLower().Contains(kw)) ||
                 d.MaDon.ToString().Contains(kw) ||
                 d.MaNhanVien.ToString().Contains(kw) ||
                 d.LyDo.ToLower().Contains(kw));

@@ -83,8 +83,7 @@ public class YeuCauTaiKhoanController : Controller
             query = query.Where(item =>
                 item.TenDangNhap.ToLower().Contains(value) ||
                 (item.NhanVien != null &&
-                 (item.NhanVien.Ho.ToLower().Contains(value) ||
-                  item.NhanVien.Ten.ToLower().Contains(value) ||
+                 (item.NhanVien.HoTen.ToLower().Contains(value) ||
                   item.NhanVien.EmailCongVu.ToLower().Contains(value))));
         }
 

@@ -66,7 +66,7 @@ public partial class HopDongController : Controller
                     contract.SoHopDong.ToLower().Contains(value) ||
                     maLoaiKhop.Contains(contract.LoaiHopDong) ||
                     contract.LoaiHopDong.ToLower().Contains(value) ||
-                    (contract.NhanVien != null && (contract.NhanVien.Ho.ToLower().Contains(value) || contract.NhanVien.Ten.ToLower().Contains(value))));
+                    (contract.NhanVien != null && contract.NhanVien.HoTen.ToLower().Contains(value)));
             }
 
             if (departmentId is > 0)

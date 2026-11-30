@@ -54,8 +54,7 @@ public class UserAccountsController : Controller
                 query = query.Where(account =>
                     account.TenDangNhap.ToLower().Contains(loweredKeyword) ||
                     (account.NhanVien != null &&
-                     (account.NhanVien.Ho.ToLower().Contains(loweredKeyword) ||
-                      account.NhanVien.Ten.ToLower().Contains(loweredKeyword) ||
+                     (account.NhanVien.HoTen.ToLower().Contains(loweredKeyword) ||
                       account.NhanVien.EmailCongVu.ToLower().Contains(loweredKeyword))));
             }
 
