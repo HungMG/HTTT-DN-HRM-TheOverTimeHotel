@@ -5,6 +5,80 @@
     const money = new Intl.NumberFormat('vi-VN');
     const field = (form, contract, amendment) => form.elements[contract] || form.elements[amendment];
 
+    function initPromotionForm(body, close, onSuccess) {
+        const denied = body.querySelector('[data-promotion-denied]');
+        if (denied) {
+            denied.querySelector('[data-promotion-denied-back]').addEventListener('click', close);
+            return;
+        }
+        const form = body.querySelector('[data-promotion-form]');
+        if (!form) return;
+        const employee = form.querySelector('[data-promotion-employee]');
+        const contract = form.querySelector('[data-promotion-contract]');
+        const filterContracts = () => {
+            for (const option of contract.options) {
+                if (!option.value) continue;
+                option.hidden = option.disabled = option.dataset.employeeId !== employee.value;
+            }
+            if (contract.selectedOptions[0]?.disabled) contract.value = '';
+        };
+        employee.addEventListener('change', filterContracts);
+        filterContracts();
+        form.querySelector('[data-promotion-cancel]').addEventListener('click', close);
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = form.querySelector('[type="submit"]');
+            button.disabled = true;
+            try {
+                const response = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+                if (!response.ok) throw new Error('Không thể gửi đề xuất. Vui lòng thử lại.');
+                if ((response.headers.get('content-type') || '').includes('application/json')) {
+                    const result = await response.json();
+                    if (!result.success) throw new Error(result.message || 'Không thể gửi đề xuất.');
+                    onSuccess(result.message);
+                } else {
+                    body.innerHTML = await response.text();
+                    initPromotionForm(body, close, onSuccess);
+                }
+            } catch (error) {
+                const alert = document.createElement('div');
+                alert.className = 'alert alert-danger';
+                alert.setAttribute('role', 'alert');
+                alert.textContent = error.message || 'Không thể gửi đề xuất.';
+                form.prepend(alert);
+                button.disabled = false;
+            }
+        });
+    }
+
+    function openPromotionPopup(url, region) {
+        const modalEl = document.getElementById('amendmentPromotionModal');
+        const detailsEl = document.getElementById('contractDetailsModal');
+        if (!modalEl || !detailsEl) return;
+        const body = modalEl.querySelector('[data-promotion-content]');
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        const details = bootstrap.Modal.getOrCreateInstance(detailsEl);
+        body.textContent = 'Đang tải biểu mẫu...';
+        detailsEl.addEventListener('hidden.bs.modal', () => modal.show(), { once: true });
+        modalEl.addEventListener('hidden.bs.modal', () => details.show(), { once: true });
+        details.hide();
+        fetch(url).then(response => {
+            if (!response.ok) throw new Error('Không thể tải biểu mẫu đề xuất thăng chức.');
+            return response.text();
+        }).then(html => {
+            body.innerHTML = html;
+            initPromotionForm(body, () => modal.hide(), message => {
+                const notice = document.createElement('div');
+                notice.className = 'alert alert-success';
+                notice.setAttribute('role', 'status');
+                notice.textContent = message;
+                region.querySelector('[data-amendment-promotion]')?.remove();
+                region.prepend(notice);
+                modal.hide();
+            });
+        }).catch(error => { body.textContent = error.message; });
+    }
+
     function formatCommas(val) {
         if (val === null || val === undefined || val === '') return '';
         const digits = String(val).replace(/\D/g, '');
@@ -318,16 +392,19 @@
             await loadAmendments(region);
             const notice = document.createElement('p'); notice.className = 'alert alert-success'; notice.setAttribute('role', 'status');
             notice.textContent = data.message || 'Đã lưu phụ lục.';
-            if (data.promotionUrl) {
-                const link = document.createElement('a');
-                link.href = data.promotionUrl; link.className = 'd-block mt-2 fw-semibold';
-                link.textContent = 'Đề xuất thăng chức sang IT'; notice.append(link);
-            }
             region.prepend(notice);
+            notice.scrollIntoView({ block: 'nearest' });
         } catch (failure) {
             error.textContent = failure.message || 'Mất kết nối. Vui lòng thử lại.';
             error.classList.remove('d-none'); error.focus();
         } finally { form.dataset.submitting = 'false'; submit.disabled = false; form.removeAttribute('aria-busy'); }
+    });
+    document.addEventListener('click', event => {
+        const link = event.target.closest('[data-amendment-promotion]');
+        if (!link) return;
+        event.preventDefault();
+        const region = link.closest('[data-salary-amendments-url]');
+        openPromotionPopup(link.dataset.promotionUrl, region);
     });
     window.SalaryContract = { init, refresh, setEducation, formatCommas };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => init());

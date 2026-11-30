@@ -11,6 +11,14 @@
     }
 </div>
 <p class="text-muted small">Mỗi phụ lục thay thế mức lương từ ngày hiệu lực. Lương gốc hợp đồng và phiếu lương đã khóa được giữ nguyên.</p>
+@if (Model.ShowPromotionAction)
+{
+    <button type="button" data-promotion-url="@Url.Action("CreatePromotion", "YeuCauTaiKhoan", new { popup = true, employeeId = Model.EmployeeId })"
+       class="btn btn-sm btn-outline-warning text-dark rounded-pill mb-3" data-amendment-promotion>
+        <i class="bi bi-award me-1" aria-hidden="true"></i>Đề xuất thăng chức sang IT
+    </button>
+    <p class="text-muted small">Lưu phụ lục đổi chức vụ sang Quản lý trước khi gửi đề xuất. Phụ lục cần có hiệu lực để IT tiếp nhận yêu cầu.</p>
+}
 @if (Model.Items.Count == 0)
 {
     <p class="small text-muted mb-3">Chưa có phụ lục. Lương gốc hợp đồng được dùng khi chưa có điều chỉnh có hiệu lực.</p>

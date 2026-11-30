@@ -19,6 +19,10 @@
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
 </div>
 <div class="modal-body baocao-detail-body">
+    @if (!string.IsNullOrWhiteSpace(Model.GhiChuTongQuat))
+    {
+        <div class="alert alert-warning" role="status">@Model.GhiChuTongQuat</div>
+    }
     <div class="baocao-detail-toolbar">
         <div>
             <h3>Danh sách chi tiết</h3>

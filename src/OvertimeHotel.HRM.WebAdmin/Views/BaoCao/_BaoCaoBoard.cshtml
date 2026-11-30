@@ -49,7 +49,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-box-arrow-in-right"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Tuyển mới trong kỳ</span>
-                    <h3 class="catalog-kpi-value"><span data-count-to="@Model.BienDong.TuyenMoi">@Model.BienDong.TuyenMoi</span> <small>người</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="tuyen-moi" aria-label="Xem chi tiết Tuyển mới trong kỳ"><span data-count-to="@Model.BienDong.TuyenMoi">@Model.BienDong.TuyenMoi</span> <small>người</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">
                         @if (!string.IsNullOrEmpty(Model.BienDong.KyTruocLabel))
                         {
@@ -62,7 +62,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-box-arrow-right"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Thôi việc trong kỳ</span>
-                    <h3 class="catalog-kpi-value"><span data-count-to="@Model.BienDong.NghiViec">@Model.BienDong.NghiViec</span> <small>người</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="thoi-viec" aria-label="Xem chi tiết Thôi việc trong kỳ"><span data-count-to="@Model.BienDong.NghiViec">@Model.BienDong.NghiViec</span> <small>người</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">
                         @if (!string.IsNullOrEmpty(Model.BienDong.KyTruocLabel))
                         {
@@ -75,7 +75,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-people-fill"></i></div>
                 <div>
                     <span class="catalog-kpi-label">@(isMonthly ? "Nhân sự cuối tháng" : "Nhân sự cuối kỳ")</span>
-                    <h3 class="catalog-kpi-value"><span data-count-to="@Model.BienDong.CuoiKy">@Model.BienDong.CuoiKy</span> <small>người</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="cuoi-ky" aria-label="Danh sách nhân sự cuối kỳ"><span data-count-to="@Model.BienDong.CuoiKy">@Model.BienDong.CuoiKy</span> <small>người</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">Đầu kỳ @Model.BienDong.DauKy · biến động ròng @(Model.BienDong.BienDongRong >= 0 ? "+" : "")@Model.BienDong.BienDongRong</p>
                 </div>
             </div>
@@ -83,7 +83,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-graph-down-arrow"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Tỷ lệ thôi việc</span>
-                    <h3 class="catalog-kpi-value">@Model.BienDong.TyLeThoiViec.ToString("0.#") <small>%</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="thoi-viec" aria-label="Xem chi tiết Tỷ lệ thôi việc">@Model.BienDong.TyLeThoiViec.ToString("0.#") <small>%</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">Thôi việc trên quân số bình quân</p>
                 </div>
             </div>
@@ -241,7 +241,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-mortarboard-fill"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Từ đại học trở lên</span>
-                    <h3 class="catalog-kpi-value"><span data-count-to="@Model.HocVanThamNien.SoDaiHocTroLen">@Model.HocVanThamNien.SoDaiHocTroLen</span> <small>người</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="dai-hoc" aria-label="Xem chi tiết Từ đại học trở lên"><span data-count-to="@Model.HocVanThamNien.SoDaiHocTroLen">@Model.HocVanThamNien.SoDaiHocTroLen</span> <small>người</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">Gồm bậc Đại học và Sau Đại học (chuẩn PRD 10.3)</p>
                 </div>
             </div>
@@ -249,7 +249,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-percent"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Tỷ lệ đại học trở lên</span>
-                    <h3 class="catalog-kpi-value">@Model.HocVanThamNien.TyLeDaiHocTroLen.ToString("0.#") <small>%</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="thong-tin-nhan-su" aria-label="Xem chi tiết Tỷ lệ đại học trở lên">@Model.HocVanThamNien.TyLeDaiHocTroLen.ToString("0.#") <small>%</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">Chỉ số chất lượng nhân sự</p>
                 </div>
             </div>
@@ -257,7 +257,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-hourglass-split"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Thâm niên trung bình</span>
-                    <h3 class="catalog-kpi-value">@Model.HocVanThamNien.ThamNienTrungBinh.ToString("0.#") <small>năm</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="thong-tin-nhan-su" aria-label="Xem chi tiết Thâm niên trung bình">@Model.HocVanThamNien.ThamNienTrungBinh.ToString("0.#") <small>năm</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">Tính tại mốc @Model.DenNgay.ToString("dd/MM/yyyy")</p>
                 </div>
             </div>
@@ -267,7 +267,7 @@
                     <div class="catalog-kpi-icon"><i class="bi bi-cash-stack"></i></div>
                     <div>
                         <span class="catalog-kpi-label">Lương cơ bản TB</span>
-                        <h3 class="catalog-kpi-value">@(Model.HocVanThamNien.SoNhanSuCoLuong > 0 ? Model.HocVanThamNien.LuongCoBanTrungBinh.ToString("N0") + " đ" : "Chưa có dữ liệu")</h3>
+                        <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="muc-luong" aria-label="Xem chi tiết Lương cơ bản TB">@(Model.HocVanThamNien.SoNhanSuCoLuong > 0 ? Model.HocVanThamNien.LuongCoBanTrungBinh.ToString("N0") + " đ" : "Chưa có dữ liệu") <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                         <p class="catalog-kpi-desc">
                             <span>Có lương: @Model.HocVanThamNien.SoNhanSuCoLuong người; chưa có: @Model.HocVanThamNien.SoNhanSuThieuLuong người</span>
                         </p>
@@ -369,7 +369,7 @@
                     <div class="catalog-kpi-icon"><i class="bi bi-wallet2"></i></div>
                     <div>
                         <span class="catalog-kpi-label">Tổng lương đã tính</span>
-                        <h3 class="catalog-kpi-value">@Model.QuyLuong.ThucChiGross.ToString(Money) <small>đ</small></h3>
+                        <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="phieu-luong" aria-label="Xem chi tiết Tổng lương đã tính">@Model.QuyLuong.ThucChiGross.ToString(Money) <small>đ</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                         <p class="catalog-kpi-desc">Lương công + tăng ca + phụ cấp + thưởng</p>
                     </div>
                 </div>
@@ -377,10 +377,10 @@
                     <div class="catalog-kpi-icon"><i class="bi bi-cash-stack"></i></div>
                     <div>
                         <span class="catalog-kpi-label">Thực nhận đã tính</span>
-                        <h3 class="catalog-kpi-value">@Model.QuyLuong.ThucChi.ToString(Money) <small>đ</small></h3>
+                        <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="thuc-nhan" aria-label="Xem chi tiết Thực nhận đã tính">@Model.QuyLuong.ThucChi.ToString(Money) <small>đ</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                         <p class="catalog-kpi-desc">
                             Sau khấu trừ, gồm cả phiếu nháp · @Model.QuyLuong.SoPhieuLuong phiếu &bull;
-                            <a href="javascript:void(0)" class="text-decoration-none fw-semibold" data-baocao-drill="phieu-luong"><i class="bi bi-zoom-in"></i> Chi tiết</a>
+                            <a href="javascript:void(0)" class="text-decoration-none fw-semibold" data-baocao-drill="thuc-nhan"><i class="bi bi-zoom-in"></i> Chi tiết</a>
                         </p>
                     </div>
                 </div>
@@ -388,7 +388,7 @@
                     <div class="catalog-kpi-icon"><i class="bi bi-bullseye"></i></div>
                     <div>
                         <span class="catalog-kpi-label">@Model.QuyLuong.NhanDinhMucThamChieu</span>
-                        <h3 class="catalog-kpi-value">@Model.QuyLuong.NganSachThamChieu.ToString(Money) <small>đ</small></h3>
+                        <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="dinh-muc" aria-label="Xem chi tiết định mức lương">@Model.QuyLuong.NganSachThamChieu.ToString(Money) <small>đ</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                         <p class="catalog-kpi-desc">@Model.QuyLuong.SoHopDong hợp đồng hiệu lực trong @Model.QuyLuong.SoThangTrongKy tháng</p>
                     </div>
                 </div>
@@ -396,7 +396,7 @@
                     <div class="catalog-kpi-icon"><i class="bi bi-speedometer2"></i></div>
                     <div>
                         <span class="catalog-kpi-label">Tỷ lệ so với định mức</span>
-                        <h3 class="catalog-kpi-value">@Model.QuyLuong.PhanTramGiaiNgan.ToString("0.#") <small>%</small></h3>
+                        <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="dinh-muc" aria-label="Xem căn cứ định mức">@Model.QuyLuong.PhanTramGiaiNgan.ToString("0.#") <small>%</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                         <p class="catalog-kpi-desc">
                             Chênh lệch @Model.QuyLuong.ChenhLech.ToString(Money) đ
                             @if (Model.QuyLuong.VuotNguong)
@@ -679,7 +679,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-fingerprint"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Tỷ lệ chuyên cần</span>
-                    <h3 class="catalog-kpi-value">@Model.ChuyenCan.TyLeChuyenCan.ToString("0.#") <small>%</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="chuyen-can" aria-label="Xem chi tiết Tỷ lệ chuyên cần">@Model.ChuyenCan.TyLeChuyenCan.ToString("0.#") <small>%</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">Đúng giờ trên tổng lượt chấm công</p>
                 </div>
             </div>
@@ -687,7 +687,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-check2-circle"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Lượt đúng giờ</span>
-                    <h3 class="catalog-kpi-value"><span data-count-to="@Model.ChuyenCan.DungGio">@Model.ChuyenCan.DungGio</span> <small>lượt</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="dung-gio" aria-label="Xem chi tiết Lượt đúng giờ"><span data-count-to="@Model.ChuyenCan.DungGio">@Model.ChuyenCan.DungGio</span> <small>lượt</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">Trên tổng @Model.ChuyenCan.TongBanGhi lượt trong kỳ</p>
                 </div>
             </div>
@@ -696,7 +696,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-exclamation-triangle"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Lượt vi phạm</span>
-                    <h3 class="catalog-kpi-value"><span data-count-to="@viPham">@viPham</span> <small>lượt</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="vi-pham" aria-label="Xem chi tiết Lượt vi phạm"><span data-count-to="@viPham">@viPham</span> <small>lượt</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">
                         Trễ @Model.ChuyenCan.DiTre · sớm @Model.ChuyenCan.VeSom &bull;
                         <a href="javascript:void(0)" class="text-decoration-none fw-semibold" data-baocao-drill="vi-pham"><i class="bi bi-zoom-in"></i> Chi tiết</a>
@@ -707,7 +707,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-clock-history"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Tổng giờ tăng ca</span>
-                    <h3 class="catalog-kpi-value">@Model.ChuyenCan.TongGioOt.ToString("0.#") <small>giờ</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="tang-ca" aria-label="Xem chi tiết Tổng giờ tăng ca">@Model.ChuyenCan.TongGioOt.ToString("0.#") <small>giờ</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">Trễ @Model.ChuyenCan.TongPhutTre phút · sớm @Model.ChuyenCan.TongPhutVeSom phút</p>
                 </div>
             </div>
@@ -793,7 +793,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-calendar-event"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Sự kiện trong kỳ</span>
-                    <h3 class="catalog-kpi-value"><span data-count-to="@Model.SuKien.TongSuKien">@Model.SuKien.TongSuKien</span> <small>sự kiện</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="danh-sach-su-kien" aria-label="Xem chi tiết Sự kiện trong kỳ"><span data-count-to="@Model.SuKien.TongSuKien">@Model.SuKien.TongSuKien</span> <small>sự kiện</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">Đang diễn ra @Model.SuKien.DangDienRa · hoàn thành @Model.SuKien.DaHoanThanh · hủy @Model.SuKien.DaHuy</p>
                 </div>
             </div>
@@ -801,10 +801,10 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-person-workspace"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Lượt điều động nhân sự</span>
-                    <h3 class="catalog-kpi-value"><span data-count-to="@Model.SuKien.TongLuotPhanCong">@Model.SuKien.TongLuotPhanCong</span> <small>lượt</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="phan-cong-su-kien" aria-label="Xem chi tiết Lượt điều động nhân sự"><span data-count-to="@Model.SuKien.TongLuotPhanCong">@Model.SuKien.TongLuotPhanCong</span> <small>lượt</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">
                         Tổng số phân công &bull;
-                        <a href="javascript:void(0)" class="text-decoration-none fw-semibold" data-baocao-drill="su-kien"><i class="bi bi-zoom-in"></i> Chi tiết</a>
+                        <a href="javascript:void(0)" class="text-decoration-none fw-semibold" data-baocao-drill="phan-cong-su-kien"><i class="bi bi-zoom-in"></i> Chi tiết</a>
                     </p>
                 </div>
             </div>
@@ -812,7 +812,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-cash-coin"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Tiền sự kiện phát sinh trong kỳ</span>
-                    <h3 class="catalog-kpi-value">@Model.SuKien.TongPhuCapDaPhanBo.ToString(Money) <small>đ</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="su-kien" aria-label="Xem chi tiết Tiền sự kiện phát sinh trong kỳ">@Model.SuKien.TongPhuCapDaPhanBo.ToString(Money) <small>đ</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">Trên ngân sách dự kiến @Model.SuKien.TongNganSach.ToString(Money) đ</p>
                 </div>
             </div>
@@ -820,7 +820,7 @@
                 <div class="catalog-kpi-icon"><i class="bi bi-star-fill"></i></div>
                 <div>
                     <span class="catalog-kpi-label">Tỷ lệ xuất sắc</span>
-                    <h3 class="catalog-kpi-value">@Model.SuKien.TyLeXuatSac.ToString("0.#") <small>%</small></h3>
+                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="phan-cong-su-kien" aria-label="Xem chi tiết Tỷ lệ xuất sắc">@Model.SuKien.TyLeXuatSac.ToString("0.#") <small>%</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
                     <p class="catalog-kpi-desc">Đạt hoàn thành trở lên: @Model.SuKien.TyLeHoanThanh.ToString("0.#")%</p>
                 </div>
             </div>

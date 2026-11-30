@@ -711,6 +711,7 @@ public class BaoCaoChiTietViewModel
     public string PhamViLabel { get; set; } = string.Empty;
     public int TongSoDong => DanhSach.Count;
     public decimal? TongTien { get; set; }
+    public string? GhiChuTongQuat { get; set; }
     public IReadOnlyList<ChiTietDongItem> DanhSach { get; set; } = [];
 }
 

@@ -69,6 +69,7 @@ public class HopDongSalaryAmendmentsViewModel
     public bool NextMonthOutsideContract { get; init; }
     public bool CanAdd { get; init; } = true;
     public bool RequiresBaselineConfirmation { get; init; }
+    public bool ShowPromotionAction { get; init; }
     public IReadOnlyList<HopDongSalaryAmendmentItemViewModel> Items { get; init; } = [];
     public IReadOnlyList<SelectListItem> DepartmentOptions { get; init; } = [];
     public IReadOnlyList<SelectListItem> PositionOptions { get; init; } = [];

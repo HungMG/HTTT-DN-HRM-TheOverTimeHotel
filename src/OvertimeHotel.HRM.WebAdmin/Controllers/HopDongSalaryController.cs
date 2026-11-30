@@ -275,14 +275,11 @@ public partial class HopDongController
         var promotionChange = oldPosition != positionId &&
             IsManagerPosition((await _context.ChucVus.FindAsync(positionId))?.TenChucVu) &&
             await _context.TaiKhoans.AnyAsync(t => t.MaNhanVien == employee.MaNhanVien && t.VaiTro != null && t.VaiTro.TenVaiTro == "Employee");
-        var promotionUrl = promotionChange && effectiveDate <= today &&
-            (User.IsInRole("HR") || User.IsInRole("Admin"))
-            ? Url.Action("CreatePromotion", "YeuCauTaiKhoan", new { employeeId = employee.MaNhanVien }) : null;
         var message = promotionChange && effectiveDate > today
             ? $"Đã lập phụ lục. Có thể gửi đề xuất thăng chức sang IT từ ngày {effectiveDate:dd/MM/yyyy}, khi phụ lục có hiệu lực."
             : "Đã lập phụ lục điều chỉnh lương.";
         TempData["Success"] = message;
-        return Json(new { success = true, message, promotionUrl });
+        return Json(new { success = true, message });
     }
     [HttpGet]
     public async Task<IActionResult> SalaryAmendments(int id)
@@ -298,6 +295,7 @@ public partial class HopDongController
             || (contract.NgayKetThuc.HasValue && defaultDate > contract.NgayKetThuc.Value);
         var eligibleContract = contract.HinhThucHopDong != "THU_VIEC" && contract.TrangThai == "HIEU_LUC"
             && (contract.NgayKetThuc == null || contract.NgayKetThuc >= today);
+        var showPromotionAction = eligibleContract && (User.IsInRole("HR") || User.IsInRole("Admin"));
 
         decimal? currentSalary = null;
         bool currentIsCustomSalary = contract.LuongNgoaiKhung;
@@ -316,6 +314,7 @@ public partial class HopDongController
         return PartialView("_SalaryAmendments", new HopDongSalaryAmendmentsViewModel
         {
             RequiresBaselineConfirmation = contract.MaChucVuKyKet == null,
+            ShowPromotionAction = showPromotionAction,
             ContractId = id, EmployeeId = contract.MaNhanVien, ContractNumber = contract.SoHopDong,
             EmployeeName = contract.NhanVien.HoTen, Education = contract.NhanVien.TrinhDo,
             PositionId = contract.NhanVien.MaChucVu, DepartmentId = contract.NhanVien.MaPhongBan,

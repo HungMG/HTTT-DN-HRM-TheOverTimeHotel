@@ -1427,12 +1427,15 @@ public sealed class BaoCaoReportService
                 break;
             case "thong-tin-nhan-su":
             case "thong-tin-tat-ca":
+            case "dai-hoc":
                 var includeFormer = type.Equals("thong-tin-tat-ca", StringComparison.OrdinalIgnoreCase);
-                result.TieuDe = includeFormer ? "Thông tin nhân sự (gồm người đã nghỉ việc)" : "Thông tin nhân sự còn làm việc cuối kỳ";
+                var higherEducation = type.Equals("dai-hoc", StringComparison.OrdinalIgnoreCase);
+                result.TieuDe = higherEducation ? "Nhân sự có trình độ từ đại học trở lên" : includeFormer ? "Thông tin nhân sự (gồm người đã nghỉ việc)" : "Thông tin nhân sự còn làm việc cuối kỳ";
                 var canSeeSalary = canViewPayroll && scope.IsWholeHotel;
                 var personnel = await LoadEmployeesAsync(departmentId, to, canSeeSalary);
                 result.DanhSach = personnel
                     .Where(n => includeFormer ? n.NgayVaoLam <= to : ReportPolicy.IsEmployedAt(n.NgayVaoLam, n.TrangThai, n.NgayThoiViec, to))
+                    .Where(n => !higherEducation || ReportPolicy.NormalizeEducation(n.TrinhDo) == ReportPolicy.EducationLevels[0] || ReportPolicy.NormalizeEducation(n.TrinhDo) == ReportPolicy.EducationLevels[1])
                     .OrderBy(n => n.TenPhongBan).ThenBy(n => n.HoTen)
                     .Select(n => new ChiTietDongItem
                     {
@@ -1596,34 +1599,39 @@ public sealed class BaoCaoReportService
                 break;
 
             case "vi-pham":
-                result.TieuDe = "Danh sách các lượt vi phạm kỷ luật (trễ/sớm)";
+            case "dung-gio":
+            case "chuyen-can":
+            case "tang-ca":
+                result.TieuDe = type switch { "dung-gio" => "Danh sách lượt đúng giờ", "chuyen-can" => "Các lượt tính tỷ lệ chuyên cần", "tang-ca" => "Các lượt có giờ tăng ca", _ => "Danh sách lượt đi trễ / về sớm" };
                 var rawAtt = await LoadAttendanceAsync(from, to, departmentId);
                 var violations = rawAtt
-                    .Where(r => ReportPolicy.IsViolation(r.TrangThai))
+                    .Where(r => type switch { "dung-gio" => ReportPolicy.IsOnTime(r.TrangThai), "chuyen-can" => r.TrangThai is not ("NGHI_DA_DUYET" or "THIEU_QUET"), "tang-ca" => r.GioTangCaOt != 0, _ => ReportPolicy.IsViolation(r.TrangThai) })
                     .OrderByDescending(r => r.Ngay)
                     .Select(r => new ChiTietDongItem
                     {
                         MaDinhDanh = "NV-" + r.MaNhanVien,
                         TenDoiTuong = r.HoTen,
                         BoPhan = r.PhongBan,
-                        ChucVuHoacLoai = r.TrangThai == "DI_TRE" ? "Đi trễ" : (r.TrangThai == "VE_SOM" ? "Về sớm" : "Trễ và sớm"),
+                        ChucVuHoacLoai = "Chấm công",
                         NgayThang = r.Ngay,
                         SoLuong = r.PhutDiTre + r.PhutVeSom,
                         TrangThai = r.TrangThai,
-                        GhiChu = $"Trễ {r.PhutDiTre}p, sớm {r.PhutVeSom}p"
+                        GhiChu = $"Trễ {r.PhutDiTre} phút, sớm {r.PhutVeSom} phút • Tăng ca {r.GioTangCaOt:0.##} giờ"
                     })
                     .ToList();
                 result.DanhSach = violations;
                 break;
 
             case "phieu-luong":
+            case "thuc-nhan":
                 if (!(canViewPayroll && scope.IsWholeHotel))
                 {
                     result.TieuDe = "Không có quyền truy cập chi tiết quỹ lương";
                     result.DanhSach = [];
                     break;
                 }
-                result.TieuDe = "Danh sách phiếu lương trong kỳ";
+                var showNet = type == "thuc-nhan";
+                result.TieuDe = showNet ? "Thực nhận theo phiếu lương trong kỳ" : "Lương gộp theo phiếu lương trong kỳ";
                 var slips = await _context.PhieuLuongs
                     .AsNoTracking()
                     .Where(p => p.KyLuong != null && p.KyLuong.Nam == year
@@ -1637,7 +1645,7 @@ public sealed class BaoCaoReportService
                         TenDoiTuong = p.NhanVien != null ? p.NhanVien.Ho + " " + p.NhanVien.Ten : "Không tên",
                         BoPhan = p.NhanVien != null && p.NhanVien.PhongBan != null ? p.NhanVien.PhongBan.TenPhongBan : "Chưa xếp",
                         ChucVuHoacLoai = $"Tháng {p.KyLuong!.Thang:00}/{p.KyLuong.Nam}",
-                        SoTien = p.TienLuongCong + p.TienTangCa + p.TongPhuCap + p.TongThuong,
+                        SoTien = showNet ? p.ThucNhan : p.TienLuongCong + p.TienTangCa + p.TongPhuCap + p.TongThuong,
                         TrangThai = p.TrangThai,
                         GhiChu = $"Thực nhận: {p.ThucNhan:N0} đ"
                     })
@@ -1646,11 +1654,85 @@ public sealed class BaoCaoReportService
                 result.TongTien = slips.Sum(s => s.SoTien ?? 0m);
                 break;
 
+            case "dinh-muc":
+                if (!(canViewPayroll && scope.IsWholeHotel))
+                {
+                    result.TieuDe = "Không có quyền truy cập định mức lương";
+                    break;
+                }
+                result.TieuDe = "Căn cứ định mức lương theo hợp đồng";
+                var referenceContracts = await _context.HopDongs.AsNoTracking()
+                    .Include(h => h.PhuLucLuongs).Include(h => h.NhanVien)
+                    .Where(ReportPolicy.ReferenceContractFilter)
+                    .Where(h => h.NgayBatDau <= to && (h.NgayKetThuc == null || h.NgayKetThuc >= from))
+                    .ToArrayAsync();
+                var departmentNames = await _context.PhongBans.AsNoTracking().ToDictionaryAsync(d => d.MaPhongBan, d => d.TenPhongBan);
+                var referenceRows = new List<ChiTietDongItem>();
+                var missingReference = 0;
+                foreach (var group in referenceContracts.GroupBy(h => h.MaNhanVien))
+                {
+                    if (departmentId != null && !group.Any(h => (h.MaPhongBanKyKet ?? h.NhanVien?.MaPhongBan) == departmentId || h.PhuLucLuongs.Any(a => a.NgayHieuLuc <= to && a.MaPhongBanMoi == departmentId))) continue;
+                    var segments = SalarySegmentsForReport(group, from, to);
+                    if (segments == null) { missingReference++; continue; }
+                    foreach (var segment in segments)
+                    {
+                        var employee = segment.Salary.Contract.NhanVien;
+                        var dept = segment.Salary.DepartmentId ?? employee?.MaPhongBan;
+                        if (departmentId != null && dept != departmentId) continue;
+                        for (var m = from.Month; m <= to.Month; m++)
+                        {
+                            var first = new DateOnly(year, m, 1);
+                            var last = new DateOnly(year, m, DateTime.DaysInMonth(year, m));
+                            var startSegment = segment.From > first ? segment.From : first;
+                            var endSegment = segment.To < last ? segment.To : last;
+                            if (startSegment > endSegment) continue;
+                            referenceRows.Add(new ChiTietDongItem {
+                                MaDinhDanh = "HD-" + segment.Salary.Contract.MaHopDong,
+                                TenDoiTuong = employee?.HoTen ?? "Không rõ",
+                                BoPhan = dept.HasValue ? departmentNames.GetValueOrDefault(dept.Value, "Chưa xếp") : "Chưa xếp",
+                                ChucVuHoacLoai = $"Tháng {m:00}/{year}", NgayThang = startSegment,
+                                SoTien = (segment with { From = startSegment, To = endSegment }).CalendarProratedAmount,
+                                TrangThai = "Định mức tham chiếu",
+                                GhiChu = $"Đến {endSegment:dd/MM/yyyy} · tính theo ngày lịch"
+                            });
+                        }
+                    }
+                }
+                result.DanhSach = referenceRows;
+                result.TongTien = referenceRows.Sum(r => r.SoTien ?? 0m);
+                if (missingReference > 0) result.GhiChuTongQuat = $"Có {missingReference} nhân sự chưa xác định được căn cứ lương, không có trong bảng này.";
+                break;
+
             case "su-kien":
                 result.TieuDe = "Các khoản tiền sự kiện phát sinh trong kỳ";
                 var money = await LoadEventMoneyAsync(from, to, departmentId);
                 result.DanhSach = money.Select(m => m.Detail).ToArray();
                 result.TongTien = money.Sum(m => m.Detail.SoTien ?? 0m);
+                break;
+            case "danh-sach-su-kien":
+                result.TieuDe = "Danh sách sự kiện trong kỳ";
+                var eventsReport = await BuildSuKienAsync(from, to, scope, departmentId);
+                result.DanhSach = eventsReport.DanhSach.Select(e => new ChiTietDongItem {
+                    MaDinhDanh = "SK-" + e.MaDuAn, TenDoiTuong = e.TenDuAn, BoPhan = result.PhamViLabel,
+                    ChucVuHoacLoai = e.LoaiLabel, NgayThang = e.TuNgay, TrangThai = e.TrangThaiLabel,
+                    GhiChu = $"Đến {e.DenNgay:dd/MM/yyyy} • {e.SoNhanSu} nhân sự"
+                }).ToArray();
+                break;
+            case "phan-cong-su-kien":
+                result.TieuDe = "Danh sách phân công sự kiện";
+                var start = HotelEventRules.ToUtc(from.ToDateTime(TimeOnly.MinValue));
+                var end = HotelEventRules.ToUtc(to.AddDays(1).ToDateTime(TimeOnly.MinValue));
+                result.DanhSach = await _context.PhanCongDuAns.AsNoTracking()
+                    .Where(p => p.DuAn != null && p.DuAn.NgayBatDau < end && p.DuAn.NgayKetThuc > start
+                        && p.TrangThaiThamGia != "HUY_PHAN_CONG" && p.TrangThaiThamGia != "DA_HUY"
+                        && (departmentId == null || (p.NhanVien != null && p.NhanVien.MaPhongBan == departmentId)))
+                    .Select(p => new ChiTietDongItem {
+                        MaDinhDanh = "PC-" + p.MaPhanCong,
+                        TenDoiTuong = p.NhanVien != null ? p.NhanVien.Ho + " " + p.NhanVien.Ten : "Không rõ",
+                        BoPhan = p.NhanVien != null && p.NhanVien.PhongBan != null ? p.NhanVien.PhongBan.TenPhongBan : "Chưa xếp",
+                        ChucVuHoacLoai = p.DuAn!.TenDuAn, TrangThai = p.TrangThaiThamGia,
+                        GhiChu = "Đánh giá: " + p.DanhGia
+                    }).ToArrayAsync();
                 break;
         }
 
