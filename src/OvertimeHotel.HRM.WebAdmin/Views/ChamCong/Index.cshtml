@@ -131,6 +131,8 @@
     <div class="card border-0 rounded-4 shadow-sm p-3 bg-white mb-4">
         <form id="formAttendanceFilter" method="get" onsubmit="event.preventDefault(); applyAttendanceFilters(1);">
             <input type="hidden" name="page" id="attendanceFilterPage" value="@Model.PageNumber" />
+            <input type="hidden" name="pageSize" id="attendanceFilterPageSize" value="@Model.PageSize" />
+            <input type="hidden" name="nhanVienId" id="attendanceFilterNhanVienId" value="@Model.NhanVienId" />
             <input type="hidden" name="rangeType" id="attendanceFilterRangeType" value="@Model.RangeType" />
 
             <!-- Hàng 1: Preset chọn khoảng ngày -->
@@ -448,11 +450,15 @@
     // 4. Đặt lại toàn bộ bộ lọc
     function resetAttendanceFilters() {
         document.getElementById('attendanceFilterKeyword').value = '';
+        const empIdInput = document.getElementById('attendanceFilterNhanVienId');
+        if (empIdInput) empIdInput.value = '';
         document.getElementById('attendanceFilterPhongBan').value = '';
         document.getElementById('attendanceFilterCa').value = '';
         document.getElementById('attendanceFilterTrangThai').value = '';
         document.getElementById('attendanceFilterRangeType').value = 'today';
         document.getElementById('attendanceFilterPage').value = '1';
+        const pageSizeInput = document.getElementById('attendanceFilterPageSize');
+        if (pageSizeInput) pageSizeInput.value = '15';
 
         document.querySelectorAll('.range-preset-btn').forEach(btn => {
             btn.className = 'btn btn-sm rounded-pill px-3 py-1 fw-semibold range-preset-btn btn-light border';
@@ -616,6 +622,8 @@
         if (kwInput) {
             let kwTimer;
             kwInput.addEventListener('input', function () {
+                const empIdInput = document.getElementById('attendanceFilterNhanVienId');
+                if (empIdInput) empIdInput.value = '';
                 clearTimeout(kwTimer);
                 kwTimer = setTimeout(() => {
                     applyAttendanceFilters(1);

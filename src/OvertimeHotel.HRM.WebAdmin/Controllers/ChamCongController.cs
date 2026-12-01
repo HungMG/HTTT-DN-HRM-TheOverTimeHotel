@@ -41,6 +41,7 @@ public class ChamCongController : Controller
         DateOnly? date,
         DateOnly? fromDate,
         DateOnly? toDate,
+        int? nhanVienId,
         int? phongBanId,
         int? caId,
         string? trangThai,
@@ -92,6 +93,7 @@ public class ChamCongController : Controller
             NgayChon = startDate,
             TuNgay = startDate,
             DenNgay = endDate,
+            NhanVienId = nhanVienId,
             PhongBanId = phongBanId,
             CaId = caId,
             TrangThai = trangThai,
@@ -140,8 +142,13 @@ public class ChamCongController : Controller
                 query = query.Where(p => p.MaCa == caId.Value);
             }
 
+            if (nhanVienId.HasValue && nhanVienId.Value > 0)
+            {
+                query = query.Where(p => p.MaNhanVien == nhanVienId.Value);
+            }
+
             // One snapshot prevents stale shift IDs from poisoning a freshly loaded event map.
-            var snapshot = await this.SearchDataAsync($"attendance:list:{startDate:yyyyMMdd}:{endDate:yyyyMMdd}:scope:{scopeDept}:department:{phongBanId}:shift:{caId}", async () =>
+            var snapshot = await this.SearchDataAsync($"attendance:list:{startDate:yyyyMMdd}:{endDate:yyyyMMdd}:scope:{scopeDept}:department:{phongBanId}:shift:{caId}:emp:{nhanVienId}", async () =>
             {
                 var shifts = await query.OrderByDescending(p => p.NgayLamViec)
                     .ThenBy(p => p.BatDauDuKien).ToListAsync();

@@ -233,10 +233,9 @@ public class PublishDraftPayrollInput
     public DateTime? HanPhanHoiTuyChinh { get; set; }
 }
 
-public class OvertimeShiftDetailItemViewModel
+public static class PayrollDisplayFormat
 {
-    public DateOnly NgayLamViec { get; set; }
-    public string ThuTrongTuan => NgayLamViec.DayOfWeek switch
+    public static string GetVietnameseDayOfWeek(DateOnly date) => date.DayOfWeek switch
     {
         DayOfWeek.Monday => "Thứ Hai",
         DayOfWeek.Tuesday => "Thứ Ba",
@@ -247,6 +246,12 @@ public class OvertimeShiftDetailItemViewModel
         DayOfWeek.Sunday => "Chủ Nhật",
         _ => ""
     };
+}
+
+public class OvertimeShiftDetailItemViewModel
+{
+    public DateOnly NgayLamViec { get; set; }
+    public string ThuTrongTuan => PayrollDisplayFormat.GetVietnameseDayOfWeek(NgayLamViec);
     public string TenCa { get; set; } = string.Empty;
     public TimeOnly? GioBatDau { get; set; }
     public TimeOnly? GioKetThuc { get; set; }
@@ -263,17 +268,7 @@ public class OvertimeShiftDetailItemViewModel
 public class NightShiftDetailItemViewModel
 {
     public DateOnly NgayLamViec { get; set; }
-    public string ThuTrongTuan => NgayLamViec.DayOfWeek switch
-    {
-        DayOfWeek.Monday => "Thứ Hai",
-        DayOfWeek.Tuesday => "Thứ Ba",
-        DayOfWeek.Wednesday => "Thứ Tư",
-        DayOfWeek.Thursday => "Thứ Năm",
-        DayOfWeek.Friday => "Thứ Sáu",
-        DayOfWeek.Saturday => "Thứ Bảy",
-        DayOfWeek.Sunday => "Chủ Nhật",
-        _ => ""
-    };
+    public string ThuTrongTuan => PayrollDisplayFormat.GetVietnameseDayOfWeek(NgayLamViec);
     public string TenCa { get; set; } = string.Empty;
     public TimeOnly? GioBatDau { get; set; }
     public TimeOnly? GioKetThuc { get; set; }

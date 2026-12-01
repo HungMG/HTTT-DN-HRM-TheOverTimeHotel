@@ -1,8 +1,25 @@
+@using OvertimeHotel.HRM.WebAdmin.Security
 @model OvertimeHotel.HRM.WebAdmin.Models.PhieuLuongDetailViewModel
 @{
     // Thân phiếu lương dùng chung cho cả trang riêng (/BangLuong/Detail) và popup nhiều tab
     // ở trang danh sách. Nhờ vậy hai nơi không bao giờ lệch số liệu.
     var tabBase = $"payslip-tab-{Model.MaPhieuLuong}";
+    var attendanceFrom = Model.TuNgay != DateOnly.MinValue
+        ? Model.TuNgay
+        : (Model.Nam > 0 && Model.Thang >= 1 && Model.Thang <= 12 ? new DateOnly(Model.Nam, Model.Thang, 1) : DateOnly.FromDateTime(DateTime.Today));
+    var attendanceTo = Model.DenNgay != DateOnly.MinValue
+        ? Model.DenNgay
+        : attendanceFrom.AddMonths(1).AddDays(-1);
+    var attendanceLogUrl = Url.Action("Index", "ChamCong", new
+    {
+        rangeType = "custom",
+        fromDate = attendanceFrom.ToString("yyyy-MM-dd"),
+        toDate = attendanceTo.ToString("yyyy-MM-dd"),
+        nhanVienId = Model.MaNhanVien,
+        keyword = Model.HoTen,
+        pageSize = 35
+    });
+    var canViewAttendanceLog = User.HasPermission(PermissionCodes.ViewDepartmentAttendance);
 }
 
 <!-- THÔNG BÁO FLASH MESSAGE CHO TOAST POPUP -->
@@ -241,12 +258,47 @@
 
             <div class="p-3 p-md-4">
                 <!-- 1. Lương ngày công thực tế -->
-                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                    <div>
-                        <div class="fw-semibold text-dark">1. Lương ngày công thực tế</div>
-                        <div class="small text-muted">(@Model.LuongCoBan.ToString("N0") / 26) x @Model.NgayCongThucTe.ToString("N1") ngày</div>
-                    </div>
-                    <div class="font-monospace fw-bold fs-6 text-dark">@Model.TienLuongCong.ToString("N0") đ</div>
+                <div class="py-2 border-bottom">
+                    @if (canViewAttendanceLog && !string.IsNullOrEmpty(attendanceLogUrl))
+                    {
+                        <a href="@attendanceLogUrl"
+                           class="d-flex justify-content-between align-items-center text-decoration-none text-reset payslip-expandable-item"
+                           title="Mở nhật ký chấm công của @Model.HoTen trong tháng @Model.Thang.ToString("D2")/@Model.Nam">
+                            <div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="fw-semibold text-dark">1. Lương ngày công thực tế</span>
+                                    @if (Model.NgayCongThucTe > 0)
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle rounded-pill px-2 py-0.5" style="font-size: 0.72rem;">
+                                            @Model.NgayCongThucTe.ToString("N1") ngày công
+                                        </span>
+                                    }
+                                </div>
+                                <div class="small text-muted d-flex align-items-center gap-2 flex-wrap mt-0.5">
+                                    <span>(@Model.LuongCoBan.ToString("N0") / 26) x @Model.NgayCongThucTe.ToString("N1") ngày</span>
+                                    <span class="text-primary fs-7 d-inline-flex align-items-center gap-1 fw-medium">
+                                        <i class="bi bi-calendar2-check"></i>
+                                        <span>Xem nhật ký chấm công tháng @Model.Thang.ToString("D2")/@Model.Nam</span>
+                                        <i class="bi bi-arrow-up-right" style="font-size: 0.72rem;"></i>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="font-monospace fw-bold fs-6 text-dark">@Model.TienLuongCong.ToString("N0") đ</span>
+                                <i class="bi bi-box-arrow-up-right text-primary small"></i>
+                            </div>
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-semibold text-dark">1. Lương ngày công thực tế</div>
+                                <div class="small text-muted">(@Model.LuongCoBan.ToString("N0") / 26) x @Model.NgayCongThucTe.ToString("N1") ngày</div>
+                            </div>
+                            <div class="font-monospace fw-bold fs-6 text-dark">@Model.TienLuongCong.ToString("N0") đ</div>
+                        </div>
+                    }
                 </div>
 
                 <!-- 2. Tiền tăng ca (OT) -->
@@ -267,8 +319,41 @@
                                     </span>
                                 }
                             </div>
-                            <div class="small text-muted d-flex align-items-center gap-2 mt-0.5">
-                                <span>Đơn giá giờ: @((Model.LuongCoBan / (26 * 8)).ToString("N0")) đ/h</span>
+                            <div class="small text-muted d-flex align-items-center gap-2 flex-wrap mt-0.5">
+                                @{
+                                    var baseHourlyRate = Model.LuongCoBan / (26m * 8m);
+                                    var activeOtRates = Model.OvertimeShiftDetails
+                                        .Select(x => x.HeSo)
+                                        .Distinct()
+                                        .OrderBy(h => h)
+                                        .ToList();
+                                    if (activeOtRates.Count == 0)
+                                    {
+                                        if (Model.GioOtThuong > 0) activeOtRates.Add(1.5m);
+                                        if (Model.GioOtCuoiTuan > 0) activeOtRates.Add(2.0m);
+                                        if (Model.GioOtNgayLe > 0) activeOtRates.Add(3.0m);
+                                    }
+                                }
+                                @if (activeOtRates.Count == 1)
+                                {
+                                    var rate = activeOtRates[0];
+                                    <span>Đơn giá OT (@((rate * 100m).ToString("0"))%): @((baseHourlyRate * rate).ToString("N0")) đ/h</span>
+                                }
+                                else if (activeOtRates.Count > 1)
+                                {
+                                    <span>
+                                        Đơn giá OT:
+                                        @string.Join(" · ", activeOtRates.Select(r => $"{(baseHourlyRate * r):N0} đ/h ({r * 100m:0}%)"))
+                                    </span>
+                                }
+                                else if (Model.TongGioOt > 0 && Model.TienTangCa > 0)
+                                {
+                                    <span>Đơn giá OT: @((Model.TienTangCa / Model.TongGioOt).ToString("N0")) đ/h</span>
+                                }
+                                else
+                                {
+                                    <span>Đơn giá OT (150%): @((baseHourlyRate * 1.5m).ToString("N0")) đ/h</span>
+                                }
                                 <span class="text-primary fs-7 d-inline-flex align-items-center">
                                     <i class="bi bi-chevron-down me-1 payslip-chevron"></i> Xem chi tiết ngày &amp; giờ làm thêm
                                 </span>

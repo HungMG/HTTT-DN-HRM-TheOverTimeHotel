@@ -14,6 +14,7 @@ public class ChamCongIndexViewModel
     public string RangeType { get; set; } = "today"; // today, yesterday, week, month, custom
 
     // Bộ lọc khác
+    public int? NhanVienId { get; set; }
     public int? PhongBanId { get; set; }
     public int? CaId { get; set; }
     public string? TrangThai { get; set; }
