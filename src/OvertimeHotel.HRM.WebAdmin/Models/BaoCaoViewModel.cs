@@ -15,6 +15,7 @@ public class BaoCaoViewModel
 {
     public string? CungKyLabel { get; set; }
     public IReadOnlyList<ReportComparisonItem> SoSanhCungKy { get; set; } = [];
+    public IReadOnlyList<QuarterlyReportMetric> SoSanhCacQuy { get; set; } = [];
     // ── Bộ lọc ─────────────────────────────────────────────────────────────
     /// <summary>Kiểu kỳ đang chọn: <c>THANG</c>, <c>QUY</c> hoặc <c>NAM</c>.</summary>
     public string KyBaoCao { get; set; } = "THANG";
@@ -107,6 +108,14 @@ public class BaoCaoViewModel
 
     /// <summary>Báo cáo 10.6 — Hiệu quả nhân sự dự án/sự kiện.</summary>
     public HieuQuaSuKienReport SuKien { get; set; } = new();
+}
+
+public class QuarterlyReportMetric
+{
+    public string Tab { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public string Unit { get; set; } = string.Empty;
+    public IReadOnlyList<decimal?> Values { get; set; } = [];
 }
 
 /// <summary>Một lát cắt phân bổ dùng chung cho biểu đồ tròn: nhãn + giá trị + tỷ lệ phần trăm.</summary>

@@ -279,6 +279,10 @@
   var CHART_BUILDERS = {
     "bien-dong-series": function () {
       var rows = (chartData.BienDong && chartData.BienDong.Series) || [];
+      var quarterly = (chartData.SoSanhCacQuy || []).filter(function (item) { return item.Tab === "bien-dong"; });
+      if (quarterly.length) rows = [0, 1, 2, 3].map(function (i) {
+        return { Nhan: "Quý " + (i + 1), CuoiKy: quarterly[0].Values[i], TuyenMoi: quarterly[1].Values[i], NghiViec: quarterly[2].Values[i] };
+      });
       return {
         grid: baseGrid(),
         tooltip: { trigger: "axis", confine: true },
@@ -321,14 +325,11 @@
             data: rows.map(function (row) { return row.NghiViec; })
           },
           {
-            name: "Quân số cuối tháng",
-            type: "line",
+            name: quarterly.length ? "Quân số cuối quý" : "Quân số cuối tháng",
+            type: "bar",
             yAxisIndex: 1,
-            smooth: true,
-            symbolSize: 6,
-            lineStyle: { width: 3, color: COLORS.gold },
-            itemStyle: { color: COLORS.gold },
-            areaStyle: { opacity: 0.08, color: COLORS.gold },
+            barMaxWidth: 18,
+            itemStyle: { color: COLORS.gold, borderRadius: [4, 4, 0, 0] },
             data: rows.map(function (row) { return row.CuoiKy; })
           }
         ]
@@ -501,6 +502,10 @@
 
     "chuyen-can-series": function () {
       var rows = (chartData.ChuyenCan && chartData.ChuyenCan.Series) || [];
+      var quarterly = (chartData.SoSanhCacQuy || []).filter(function (item) { return item.Tab === "chuyen-can"; });
+      if (quarterly.length) rows = [0, 1, 2, 3].map(function (i) {
+        return { Nhan: "Quý " + (i + 1), TyLeChuyenCan: quarterly[0].Values[i], ViPham: quarterly[1].Values[i] };
+      });
       return {
         grid: baseGrid(),
         tooltip: { trigger: "axis", confine: true },
@@ -631,9 +636,24 @@
     var panel = visiblePanel();
     if (!panel) return;
 
-    Array.prototype.forEach.call(panel.querySelectorAll(".baocao-chart"), function (el) {
+    var quarterSection = boardHost.querySelector('[data-quarter-comparison="' + activeTab + '"]');
+    var chartElements = Array.from(panel.querySelectorAll(".baocao-chart"));
+    if (quarterSection) chartElements.push.apply(chartElements, quarterSection.querySelectorAll(".baocao-chart"));
+    chartElements.forEach(function (el) {
       var key = el.getAttribute("data-chart");
       var builder = CHART_BUILDERS[key];
+      if (key === "quarter-" + activeTab) builder = function () {
+        var metrics = (chartData.SoSanhCacQuy || []).filter(function (item) { return item.Tab === activeTab; });
+        var select = quarterSection.querySelector("[data-quarter-metric]");
+        var metric = metrics[Number(select.value)] || metrics[0];
+        return {
+          grid: baseGrid(), tooltip: { trigger: "axis", confine: true },
+          xAxis: { type: "category", data: ["Quý 1", "Quý 2", "Quý 3", "Quý 4"] },
+          yAxis: { type: "value", name: metric.Unit, splitLine: { lineStyle: { color: "#e2e8f0" } } },
+          series: [{ name: metric.Label, type: "bar", barMaxWidth: 42,
+            itemStyle: { color: COLORS.royal, borderRadius: [4, 4, 0, 0] }, data: metric.Values }]
+        };
+      };
       if (!key || !builder) return;
 
       var instance = chartInstances.get(key);
@@ -645,6 +665,10 @@
       instance.resize();
     });
   }
+
+  boardHost.addEventListener("change", function (event) {
+    if (event.target.matches("[data-quarter-metric]")) renderCharts();
+  });
 
   // ═══════════════════════════════════════════════════════════════════════
   //  CHUYỂN TAB (phía client, KHÔNG gọi mạng)
@@ -672,6 +696,9 @@
     }
 
     activeTab = tab;
+    boardHost.querySelectorAll("[data-quarter-comparison]").forEach(function (section) {
+      section.hidden = section.dataset.quarterComparison !== tab;
+    });
     boardHost.querySelectorAll("[data-comparison-payroll]").forEach(function (row) {
       if (tab === "quy-luong") row.hidden = row.dataset.comparisonPayroll !== "true";
       else if (tab === "chuyen-can" || tab === "su-kien" || tab === "hoc-van") row.hidden = row.dataset.comparisonTab !== tab;

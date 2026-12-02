@@ -16,7 +16,7 @@
     var cardData = Model.Events.Select(item => new {
         id = item.MaDuAn,
         name = item.TenDuAn, venue = HotelEventRules.VenueLabel(item.DiaDiem),
-        type = HotelEventRules.TypeLabels.GetValueOrDefault(item.LoaiDuAn, item.LoaiDuAn),
+        type = HotelEventRules.TypeLabels.GetValueOrDefault(item.LoaiDuAn, item.LoaiDuAn), typeCode = item.LoaiDuAn,
         status = item.TrangThai, statusLabel = HotelEventRules.StatusLabels.GetValueOrDefault(item.TrangThai, item.TrangThai),
         count = HotelEventRules.CountEffectiveStaff(item.PhanCongs), time = HotelEventRules.Local(item.NgayBatDau).ToString("HH:mm"),
         days = days.Where(day => Intersects(item, day)).Select(day => day.ToString("yyyy-MM-dd")),
@@ -80,6 +80,24 @@
                             <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </a>
                     </div>
+                    <div class="event-toolbar-filters">
+                        <label class="visually-hidden" for="eventTypeFilter">Lọc theo loại sự kiện</label>
+                        <select id="eventTypeFilter" class="event-type-filter" data-event-type-filter>
+                            <option value="">Tất cả loại sự kiện</option>
+                            @foreach (var type in HotelEventRules.CreationTypeLabels)
+                            {
+                                <option value="@type.Key">@type.Value</option>
+                            }
+                        </select>
+                        <label class="visually-hidden" for="eventStatusFilter">Lọc theo trạng thái sự kiện</label>
+                        <select id="eventStatusFilter" class="event-type-filter" data-event-status-filter>
+                            <option value="">Tất cả trạng thái</option>
+                            @foreach (var status in HotelEventRules.StatusLabels)
+                            {
+                                <option value="@status.Key">@status.Value</option>
+                            }
+                        </select>
+                    </div>
                     <div class="event-toolbar-actions">
                         <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3"
                                 onclick="window.openHolidayCalendarModal && window.openHolidayCalendarModal(@Model.Year)"
@@ -96,7 +114,7 @@
                     </div>
                 </header>
                 <div class="event-calendar-subbar d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <span>@Model.Events.Count sự kiện trong tháng · giờ Việt Nam</span>
+                    <span data-calendar-count>@Model.Events.Count sự kiện trong tháng · giờ Việt Nam</span>
                     <span class="text-muted small" data-subbar-hint>Nhấp vào một ngày hoặc sự kiện để xem chi tiết bên cạnh</span>
                 </div>
                 <div class="event-calendar" role="grid" aria-label="Lịch tháng" aria-multiselectable="true" data-event-calendar data-year="@Model.Year" data-month="@Model.Month" data-selected="@Model.SelectedDate.ToString("yyyy-MM-dd")" data-index-url="@Url.Action("Index")" data-create-url="@Url.Action("Create")" data-today="@today.ToString("yyyy-MM-dd")" data-earliest-event-date="@earliestEventDate.ToString("yyyy-MM-dd")">
@@ -124,13 +142,13 @@
                                         <span>@holIcon @holiday.TenNgayLe</span>
                                     </div>
                                 }
-                                @foreach (var item in events.Take(2))
+                                @foreach (var item in events)
                                 {
-                                    <a data-event-link data-event-id="@item.MaDuAn" class="event-calendar-chip event-chip-@item.TrangThai" asp-action="Details" asp-route-id="@item.MaDuAn" asp-route-returnYear="@Model.Year" asp-route-returnMonth="@Model.Month" asp-route-returnDate="@Model.SelectedDate.ToString("yyyy-MM-dd")" title="@item.TenDuAn · @HotelEventRules.StatusLabels.GetValueOrDefault(item.TrangThai, item.TrangThai)">
+                                    <a data-event-link data-event-id="@item.MaDuAn" data-event-type="@item.LoaiDuAn" hidden="@(events.IndexOf(item) >= 2)" class="event-calendar-chip event-chip-@item.TrangThai" asp-action="Details" asp-route-id="@item.MaDuAn" asp-route-returnYear="@Model.Year" asp-route-returnMonth="@Model.Month" asp-route-returnDate="@Model.SelectedDate.ToString("yyyy-MM-dd")" title="@item.TenDuAn · @HotelEventRules.StatusLabels.GetValueOrDefault(item.TrangThai, item.TrangThai)">
                                         <span class="event-chip-time">@HotelEventRules.Local(item.NgayBatDau).ToString("HH:mm")</span><strong>@item.TenDuAn</strong><span class="event-chip-meta">@HotelEventRules.StatusLabels.GetValueOrDefault(item.TrangThai, item.TrangThai) · @HotelEventRules.CountEffectiveStaff(item.PhanCongs) người</span>
                                     </a>
                                 }
-                                @if (events.Count > 2) { <span class="event-day-more">+@(events.Count - 2) sự kiện</span> }
+                                <span class="event-day-more" data-event-day-more hidden="@(events.Count <= 2)">+@(Math.Max(0, events.Count - 2)) sự kiện</span>
                             </div>
                         }
                         </div>

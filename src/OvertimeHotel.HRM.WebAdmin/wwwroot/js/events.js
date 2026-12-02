@@ -214,6 +214,12 @@
         const cards = JSON.parse(document.getElementById('event-calendar-data').textContent);
         const dayMetaEl = document.getElementById('event-calendar-day-meta');
         const dayMetaMap = dayMetaEl ? JSON.parse(dayMetaEl.textContent) : {};
+        const typeFilter = document.querySelector('[data-event-type-filter]');
+        const statusFilter = document.querySelector('[data-event-status-filter]');
+        const cardsById = new Map(cards.map(item => [String(item.id), item]));
+        const matchesFilter = item => item && (!typeFilter.value || item.typeCode === typeFilter.value)
+            && (!statusFilter.value || item.status === statusFilter.value);
+        const calendarCount = document.querySelector('[data-calendar-count]');
         const datesQuery = new URLSearchParams(window.location.search).get('dates');
         let selectedDates = datesQuery === null ? [] : [...new Set(datesQuery.split(','))].filter(date =>
             /^\d{4}-\d{2}-\d{2}$/.test(date) && calendar.querySelector('[data-date="' + date + '"]'));
@@ -265,7 +271,7 @@
                     }
                 }
             }
-            const events = selectedOccurrences(cards, selectedDates);
+            const events = selectedOccurrences(cards.filter(matchesFilter), selectedDates);
             selectedCount.textContent = selectedDates.map(formatDay).join(', ') + (selectedDates.length ? ' · ' : '') + events.length + ' sự kiện';
             selectedList.replaceChildren();
             if (!events.length) {
@@ -333,6 +339,25 @@
                 closeSidePane();
             }
         });
+        function applyFilters() {
+            calendarCount.textContent = cards.filter(matchesFilter).length + ' sự kiện · giờ Việt Nam';
+            calendar.querySelectorAll('[data-calendar-day]').forEach(cell => {
+                let count = 0;
+                cell.querySelectorAll('[data-event-link]').forEach(link => {
+                    const matches = matchesFilter(cardsById.get(link.dataset.eventId));
+                    link.hidden = !matches || count >= 2;
+                    if (matches) count++;
+                });
+                const more = cell.querySelector('[data-event-day-more]');
+                more.hidden = count <= 2;
+                more.textContent = '+' + (count - 2) + ' sự kiện';
+                cell.setAttribute('aria-label', cell.getAttribute('aria-label').replace(/\d+ sự kiện/, count + ' sự kiện'));
+            });
+            const selected = new URLSearchParams(window.location.search).get('date') || calendar.dataset.selected;
+            renderSelection(selected);
+        }
+        typeFilter.addEventListener('change', applyFilters);
+        statusFilter.addEventListener('change', applyFilters);
         function select(date, focus = false, toggle = true) {
             if (window.HotelEventSubform?.isOpen()) {
                 window.HotelEventSubform.showAgenda();
@@ -473,8 +498,7 @@
                 const meta = link.querySelector('.event-chip-meta');
                 if (meta) meta.textContent = item.statusLabel + ' · ' + item.count + ' người';
             });
-            const selected = new URLSearchParams(window.location.search).get('date') || calendar.dataset.selected;
-            renderSelection(selected);
+            applyFilters();
         });
     });
 })();

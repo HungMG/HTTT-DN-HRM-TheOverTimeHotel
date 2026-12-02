@@ -91,7 +91,7 @@
 
         <div class="baocao-grid-2">
             <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Diễn biến 12 tháng năm @Model.Nam</h2></div>
+                <div class="catalog-toolbar"><h2 class="baocao-card-title">@(Model.KyBaoCao == "QUY" && Model.Quy == null ? "Diễn biến theo quý" : "Diễn biến theo tháng") · @Model.NhanKy</h2></div>
                 <div class="baocao-chart" data-chart="bien-dong-series" style="height:320px"></div>
             </section>
             <section class="catalog-card shadow-sm">
@@ -719,7 +719,7 @@
 
         <div class="baocao-grid-2">
             <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Chuyên cần và vi phạm theo tháng</h2></div>
+                <div class="catalog-toolbar"><h2 class="baocao-card-title">Chuyên cần và vi phạm theo @(Model.KyBaoCao == "QUY" && Model.Quy == null ? "quý" : "tháng")</h2></div>
                 @if (Model.ChuyenCan.Series.Count == 0)
                 {
                     <div class="baocao-empty"><i class="bi bi-inbox"></i> Kỳ này chưa có lượt chấm công nào.</div>
@@ -890,5 +890,61 @@
         }
     </section>
 
+    @if (Model.IsDatabaseOnline && Model.SoSanhCacQuy.Count > 0)
+    {
+        @foreach (var group in Model.SoSanhCacQuy.GroupBy(item => item.Tab))
+        {
+            <section class="catalog-card shadow-sm mb-3" data-quarter-comparison="@group.Key" hidden="@(tab != group.Key)">
+                <div class="catalog-toolbar"><h2 class="baocao-card-title">Số liệu 4 quý năm @Model.Nam</h2></div>
+                <p class="small text-muted">Nhân sự, cơ cấu và học vấn được tính tại cuối mỗi quý; các chỉ số phát sinh được tính trong từng quý.</p>
+                @if (group.Key == "su-kien")
+                {
+                    <p class="small text-muted">Sự kiện kéo dài qua nhiều quý được tính trong từng quý mà sự kiện diễn ra.</p>
+                }
+                @if (group.Key != "bien-dong")
+                {
+                    <label for="quarter-metric-@group.Key" class="form-label">Chỉ số trên biểu đồ</label>
+                    <select id="quarter-metric-@group.Key" class="form-select form-select-sm mb-2" data-quarter-metric="@group.Key" style="max-width: 320px">
+                        @for (var i = 0; i < group.Count(); i++)
+                        {
+                            var metric = group.ElementAt(i);
+                            <option value="@i">@metric.Label (@metric.Unit)</option>
+                        }
+                    </select>
+                    <div class="baocao-chart" data-chart="quarter-@group.Key" style="height:300px"></div>
+                }
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Chỉ số</th><th>Đơn vị</th>@for (var q = 1; q <= 4; q++) { <th class="text-end">Quý @q</th> }</tr></thead>
+                        <tbody>
+                        @foreach (var metric in group)
+                        {
+                            <tr><th scope="row">@metric.Label</th><td>@metric.Unit</td>@foreach (var value in metric.Values) { <td class="text-end">@(value.HasValue ? value.Value.ToString("N1").TrimEnd('0').TrimEnd(',', '.') : "—")</td> }</tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                <h3 class="baocao-card-title mt-3">So sánh giữa các quý</h3>
+                <p class="small text-muted">Chênh lệch so với quý liền trước; tỷ lệ phần trăm được so sánh bằng điểm phần trăm.</p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Chỉ số</th><th>Đơn vị</th><th class="text-end">Quý 2 − Quý 1</th><th class="text-end">Quý 3 − Quý 2</th><th class="text-end">Quý 4 − Quý 3</th></tr></thead>
+                        <tbody>
+                        @foreach (var metric in group)
+                        {
+                            <tr><th scope="row">@metric.Label</th><td>@(metric.Unit == "%" ? "điểm %" : metric.Unit)</td>
+                            @for (var i = 1; i < metric.Values.Count; i++)
+                            {
+                                var delta = metric.Values[i] - metric.Values[i - 1];
+                                <td class="text-end">@(delta.HasValue ? (delta.Value > 0 ? "+" : "") + delta.Value.ToString("N1").TrimEnd('0').TrimEnd(',', '.') : "—")</td>
+                            }
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    }
     @if (Model.IsDatabaseOnline) { <partial name="_ReportComparisons" model="Model" /> }
 </div>

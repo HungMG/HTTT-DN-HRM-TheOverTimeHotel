@@ -169,6 +169,48 @@ public sealed class BaoCaoReportService
 
             model.SuKien = await BuildSuKienAsync(from, to, scope, departmentId);
 
+            if (periodKind == "QUY" && quarter is null)
+            {
+                var quarterly = new List<(BienDongNhanSuReport Staff, CoCauNhanLucReport Structure,
+                    HocVanThamNienReport Education, ChuyenCanViPhamReport Attendance, HieuQuaSuKienReport Events)>();
+                for (var q = 1; q <= 4; q++)
+                {
+                    var (qFrom, qTo, _) = ReportPolicy.ResolvePeriodRange(year, q, null);
+                    var personnel = await LoadEmployeesAsync(departmentId, qTo, model.CanViewPayrollFund);
+                    var structure = BuildCoCau(personnel, qTo);
+                    structure.CoNghiPhepTrongKy = await ApprovedLeaveQuery(qFrom, qTo, departmentId)
+                        .Select(d => d.MaNhanVien).Distinct().CountAsync();
+                    quarterly.Add((BuildBienDong(personnel, qFrom, qTo, year, q, null), structure,
+                        BuildHocVanThamNien(personnel, qTo, model.CanViewPayrollFund),
+                        await BuildChuyenCanAsync(qFrom, qTo, year, q, null, departmentId),
+                        await BuildSuKienAsync(qFrom, qTo, scope, departmentId)));
+                }
+                var metrics = new List<QuarterlyReportMetric>();
+                void Add(string tabName, string label, string unit, Func<int, decimal?> value) =>
+                    metrics.Add(new QuarterlyReportMetric { Tab = tabName, Label = label, Unit = unit,
+                        Values = Enumerable.Range(0, 4).Select(value).ToArray() });
+                Add("bien-dong", "Nhân sự cuối kỳ", "người", i => quarterly[i].Staff.CuoiKy);
+                Add("bien-dong", "Tuyển mới", "người", i => quarterly[i].Staff.TuyenMoi);
+                Add("bien-dong", "Thôi việc", "người", i => quarterly[i].Staff.NghiViec);
+                Add("co-cau", "Tổng nhân sự cuối kỳ", "người", i => quarterly[i].Structure.TongNhanSu);
+                Add("co-cau", "Đang làm việc cuối kỳ", "người", i => quarterly[i].Structure.DangLam);
+                Add("co-cau", "Có nghỉ phép trong kỳ", "người", i => quarterly[i].Structure.CoNghiPhepTrongKy);
+                Add("hoc-van", "Nhân sự từ đại học trở lên", "người", i => quarterly[i].Education.SoDaiHocTroLen);
+                Add("hoc-van", "Tỷ lệ đại học trở lên", "%", i => quarterly[i].Education.TyLeDaiHocTroLen);
+                Add("hoc-van", "Thâm niên trung bình", "năm", i => quarterly[i].Education.ThamNienTrungBinh);
+                if (model.CanViewPayrollFund)
+                    Add("hoc-van", "Lương cơ bản trung bình", "đ", i => quarterly[i].Education.SoNhanSuCoLuong > 0 ? quarterly[i].Education.LuongCoBanTrungBinh : null);
+                Add("chuyen-can", "Tỷ lệ chuyên cần", "%", i => quarterly[i].Attendance.TyLeChuyenCan);
+                Add("chuyen-can", "Lượt vi phạm trễ / sớm", "lượt", i => quarterly[i].Attendance.DiTre + quarterly[i].Attendance.VeSom + quarterly[i].Attendance.TreVaSom);
+                Add("chuyen-can", "Số ca vắng", "ca", i => quarterly[i].Attendance.Vang);
+                Add("chuyen-can", "Giờ tăng ca", "giờ", i => quarterly[i].Attendance.TongGioOt);
+                Add("su-kien", "Số sự kiện", "sự kiện", i => quarterly[i].Events.TongSuKien);
+                Add("su-kien", "Lượt phân công", "lượt", i => quarterly[i].Events.TongLuotPhanCong);
+                Add("su-kien", "Phụ cấp sự kiện phát sinh", "đ", i => quarterly[i].Events.TongPhuCapDaPhanBo);
+                Add("su-kien", "Tỷ lệ đánh giá xuất sắc", "%", i => quarterly[i].Events.TyLeXuatSac);
+                model.SoSanhCacQuy = metrics;
+            }
+
             var (yoyFrom, yoyTo, yoyLabel) = ReportPolicy.ResolveSamePeriodLastYearRange(year, quarter, month);
             model.CungKyLabel = yoyLabel;
             var yoyStaff = BuildBienDong(nhanSu, yoyFrom, yoyTo, year - 1, quarter, month);
@@ -237,7 +279,8 @@ public sealed class BaoCaoReportService
                 model.HocVanThamNien,
                 model.QuyLuong,
                 model.ChuyenCan,
-                model.SuKien
+                model.SuKien,
+                model.SoSanhCacQuy
             });
 
             model.IsDatabaseOnline = true;
@@ -326,8 +369,8 @@ public sealed class BaoCaoReportService
             TyLeThoiViecThayDoi = currentTurnover - prevTurnover
         };
 
-        var series = new List<BienDongSeriesItem>(12);
-        for (var m = 1; m <= 12; m++)
+        var series = new List<BienDongSeriesItem>();
+        for (var m = from.Month; m <= to.Month; m++)
         {
             var monthStart = new DateOnly(year, m, 1);
             var monthEnd = new DateOnly(year, m, DateTime.DaysInMonth(year, m));
