@@ -678,7 +678,7 @@
         document.addEventListener("click", function (event) {
             var trigger = event.target.closest("[data-payslip-id]");
             if (!trigger) return;
-            if (event.target.closest(".btn, button")) return;
+            if (!trigger.hasAttribute("data-payslip-trigger") && event.target.closest(".btn, button")) return;
             event.preventDefault();
             openDetail(trigger);
         });

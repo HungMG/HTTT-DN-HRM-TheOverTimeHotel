@@ -15,14 +15,49 @@ else
         {
             <p class="fs-4 fw-bold text-primary mb-2" data-current-salary>@current.MonthlySalary.ToString("N0") đ<span class="fs-6 fw-normal text-secondary"> / tháng</span></p>
             <p class="small mb-2">Áp dụng từ <strong>@((current.Amendment?.NgayHieuLuc ?? current.Contract.NgayBatDau).ToString("dd/MM/yyyy"))</strong>.</p>
-            <p class="small text-secondary mb-3">
+            <p class="small text-secondary mb-0">
                 Căn cứ: @current.Contract.SoHopDong@(current.Amendment != null ? $" · Phụ lục #{current.Amendment.MaPhuLuc}" : " · Lương khi ký hợp đồng")
             </p>
-            <a asp-controller="HopDong" asp-action="Index" asp-route-employeeId="@Model.Employee.MaNhanVien" asp-route-keyword="@current.Contract.SoHopDong" class="btn btn-sm btn-outline-primary">Xem hợp đồng &amp; phụ lục</a>
         }
         else
         {
             <p class="text-secondary mb-0" data-no-current-salary>Chưa có mức lương áp dụng hôm nay. Vui lòng kiểm tra thời hạn hợp đồng.</p>
+        }
+        @if (current != null || Model.CanViewPayslipDetail)
+        {
+            <div class="d-flex flex-wrap align-items-center mt-3 salary-card-actions">
+                @if (current != null)
+                {
+                    <a asp-controller="HopDong" asp-action="Index" asp-route-employeeId="@Model.Employee.MaNhanVien" asp-route-keyword="@current.Contract.SoHopDong" class="btn btn-sm btn-salary-contract">
+                        <i class="bi bi-file-earmark-text" aria-hidden="true"></i><span>Xem hợp đồng &amp; phụ lục</span>
+                    </a>
+                }
+                @if (Model.CanViewPayslipDetail)
+                {
+                    if (Model.LatestPayslipId.HasValue)
+                    {
+                        <button type="button"
+                                class="btn btn-sm btn-hotel-primary btn-salary-detail"
+                                data-payslip-trigger
+                                data-payslip-id="@Model.LatestPayslipId.Value"
+                                data-payslip-name="@Model.Employee.HoTen"
+                                data-payslip-code="@($"NV{Model.Employee.MaNhanVien:D4}")"
+                                data-payslip-dept="@(Model.Department?.TenPhongBan ?? "N/A")"
+                                data-payslip-role="@(Model.Position?.TenChucVu ?? "N/A")"
+                                data-payslip-page="@Url.Action("Detail", "BangLuong", new { id = Model.LatestPayslipId.Value })"
+                                data-payslip-print="@Url.Action("Print", "BangLuong", new { id = Model.LatestPayslipId.Value })"
+                                title="@(string.IsNullOrEmpty(Model.LatestPayslipPeriodLabel) ? "Xem chi tiết phiếu lương" : $"Xem chi tiết phiếu lương ({Model.LatestPayslipPeriodLabel})")">
+                            <i class="bi bi-receipt-cutoff" aria-hidden="true"></i><span>Xem chi tiết lương</span>
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-sm btn-salary-empty" disabled title="Nhân viên chưa có phiếu lương nào được tính">
+                            <i class="bi bi-receipt-cutoff" aria-hidden="true"></i><span>Chưa có phiếu lương</span>
+                        </button>
+                    }
+                }
+            </div>
         }
     </div>
     @if (upcoming != null)

@@ -1180,12 +1180,14 @@
 
   .employee-split-layout.is-detail-open .employee-detail-pane {
     position: sticky;
-    top: 1rem;
-    max-height: calc(100vh - 2rem);
+    top: var(--employee-detail-top, 84px);
+    max-height: var(--employee-detail-max-h, calc(100vh - 100px));
   }
 
   .employee-split-layout.is-detail-open .employee-detail-body {
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
     flex: 1 1 auto;
     min-height: 0;
   }
@@ -1420,4 +1422,78 @@
 .tab-chip--muted {
   background: #e2e8f0;
   color: #64748b;
+}
+
+.salary-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding-top: 0.9rem;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.salary-card-actions .btn-salary-contract,
+.salary-card-actions .btn-salary-detail,
+.salary-card-actions .btn-salary-empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-height: 36px;
+  padding: 0.42rem 0.95rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.salary-card-actions .btn-salary-contract {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  font-weight: 600;
+}
+
+.salary-card-actions .btn-salary-contract i {
+  color: #1e3a8a;
+  font-size: 0.9rem;
+}
+
+.salary-card-actions .btn-salary-contract:hover {
+  background: #eff6ff;
+  border-color: #1e3a8a;
+  color: #1e3a8a;
+  box-shadow: 0 4px 12px rgba(30, 58, 138, 0.12);
+  transform: translateY(-1px);
+}
+
+.salary-card-actions .btn-salary-contract:focus-visible {
+  background: #eff6ff;
+  border-color: #1e3a8a;
+  color: #1e3a8a;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #1e3a8a;
+}
+
+.salary-card-actions .btn-salary-detail {
+  font-weight: 700;
+}
+
+.salary-card-actions .btn-salary-detail:focus-visible {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #d4af37;
+}
+
+.salary-card-actions .btn-salary-empty {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  color: #64748b;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .salary-card-actions .btn-salary-contract,
+  .salary-card-actions .btn-salary-detail {
+    transition: none;
+    transform: none;
+  }
 }

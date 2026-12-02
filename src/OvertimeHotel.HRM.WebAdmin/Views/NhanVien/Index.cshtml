@@ -1,3 +1,4 @@
+@using OvertimeHotel.HRM.WebAdmin.Security
 @model OvertimeHotel.HRM.WebAdmin.Models.NhanVienIndexViewModel
 @{
     ViewData["Title"] = "Hồ sơ nhân viên · The OverTime Hotel";
@@ -255,12 +256,21 @@
     </div>
 </div>
 
+@if (User.HasPermission(PermissionCodes.ViewPayroll))
+{
+    <partial name="_PayslipDetailModal" />
+}
+
 @section Scripts {
     <script src="~/js/employee-create-modal.js" asp-append-version="true"></script>
     <script src="~/js/employee-edit-modal.js" asp-append-version="true"></script>
     <script src="~/js/entry-validation.js" asp-append-version="true"></script>
 <script src="~/js/employee-hide.js" asp-append-version="true"></script>
 <script src="~/js/account-request-popup.js" asp-append-version="true"></script>
+@if (User.HasPermission(PermissionCodes.ViewPayroll))
+{
+    <script src="~/js/payroll.js" asp-append-version="true"></script>
+}
 <script>
     let currentEmployeeProfileId = null;
     let profileFetchController = null;
@@ -292,6 +302,70 @@
         `;
     }
 
+    let detailViewportRaf = 0;
+
+    function syncEmployeeDetailViewport() {
+        detailViewportRaf = 0;
+        const splitEl = document.getElementById('employeeWorkspaceSplit');
+        const panelEl = document.getElementById('employeeProfilePanel');
+        if (!splitEl || !panelEl) return;
+
+        if (window.innerWidth < 1200 || !splitEl.classList.contains('is-detail-open') || panelEl.hidden) {
+            panelEl.style.removeProperty('--employee-detail-top');
+            panelEl.style.removeProperty('--employee-detail-max-h');
+            return;
+        }
+
+        const topbarRect = document.querySelector('.app-topbar')?.getBoundingClientRect();
+        const stickyTop = Math.ceil((topbarRect ? topbarRect.bottom : 0) + 12);
+        const visibleTop = Math.max(splitEl.getBoundingClientRect().top, stickyTop);
+        const maxHeight = Math.max(320, Math.floor(window.innerHeight - visibleTop - 16));
+
+        panelEl.style.setProperty('--employee-detail-top', stickyTop + 'px');
+        panelEl.style.setProperty('--employee-detail-max-h', maxHeight + 'px');
+    }
+
+    function scheduleEmployeeDetailViewportSync() {
+        if (detailViewportRaf) return;
+        detailViewportRaf = window.requestAnimationFrame(syncEmployeeDetailViewport);
+    }
+
+    function initEmployeeDetailWheelIsolation() {
+        const panelEl = document.getElementById('employeeProfilePanel');
+        const panelBody = document.getElementById('employeeProfilePanelBody');
+        const splitEl = document.getElementById('employeeWorkspaceSplit');
+        if (!panelEl || !panelBody || !splitEl) return;
+
+        panelEl.addEventListener('wheel', (event) => {
+            if (window.innerWidth < 1200 || panelEl.hidden || !splitEl.classList.contains('is-detail-open')) return;
+            if (event.ctrlKey || document.body.classList.contains('modal-open')) return;
+            if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+
+            let deltaY = event.deltaY;
+            if (event.deltaMode === 1) deltaY *= 16;
+            else if (event.deltaMode === 2) deltaY *= panelBody.clientHeight;
+            if (!deltaY) return;
+
+            let node = event.target instanceof Element ? event.target : null;
+            while (node && node !== panelBody && node !== panelEl) {
+                const style = window.getComputedStyle(node);
+                const canScrollY = (style.overflowY === 'auto' || style.overflowY === 'scroll')
+                    && node.scrollHeight > node.clientHeight + 1;
+                if (canScrollY) {
+                    const movingUp = deltaY < 0 && node.scrollTop > 0;
+                    const movingDown = deltaY > 0 && node.scrollTop + node.clientHeight < node.scrollHeight - 1;
+                    if (movingUp || movingDown) return;
+                }
+                node = node.parentElement;
+            }
+
+            event.preventDefault();
+            if (panelBody.scrollHeight > panelBody.clientHeight) {
+                panelBody.scrollTop += deltaY;
+            }
+        }, { passive: false });
+    }
+
     function closeEmployeeProfile() {
         profileFetchController?.abort();
         profileFetchController = null;
@@ -304,6 +378,7 @@
         }
         if (panelEl) panelEl.hidden = true;
         syncSelectedEmployeeRow();
+        syncEmployeeDetailViewport();
     }
 
     function refreshEmployeeDetailAfterTableChange(affectedEmployeeId) {
@@ -352,6 +427,7 @@
         delete panelBody.dataset.inlineEmployeeId;
         if (panelLabel) panelLabel.textContent = 'Chi Tiết Hồ Sơ Nhân Sự';
         syncSelectedEmployeeRow();
+        scheduleEmployeeDetailViewportSync();
 
         if (!options.silent && window.innerWidth < 1200) {
             panelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -417,6 +493,7 @@
                 if (window.HotelMotion && window.HotelMotion.applyEntrance) {
                     window.HotelMotion.applyEntrance(panelBody);
                 }
+                scheduleEmployeeDetailViewportSync();
             })
             .catch(err => {
                 if (err?.name === 'AbortError') return;
@@ -714,6 +791,10 @@
     document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('employeeProfileCloseBtn')?.addEventListener('click', closeEmployeeProfile);
         document.getElementById('employeeProfileFooterCloseBtn')?.addEventListener('click', closeEmployeeProfile);
+        initEmployeeDetailWheelIsolation();
+        syncEmployeeDetailViewport();
+        window.addEventListener('scroll', scheduleEmployeeDetailViewportSync, { passive: true });
+        window.addEventListener('resize', scheduleEmployeeDetailViewportSync, { passive: true });
 
         const tableContainer = document.getElementById('employeeTableContainer');
         if (tableContainer) {

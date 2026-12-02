@@ -1,5 +1,6 @@
 using OvertimeHotel.HRM.WebAdmin.Services;
 using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
@@ -683,6 +684,56 @@ public class NhanVienController : Controller
             salaryHistory.Clear();
         }
 
+        var principal = User;
+        var canViewPayslip = principal?.HasPermission(PermissionCodes.ViewPayroll) ?? false;
+        int? latestPayslipId = null;
+        string? latestPayslipPeriodLabel = null;
+        if (canViewPayslip)
+        {
+            var isManager = principal!.IsInRole("Manager");
+            int? managerEmployeeId = null;
+            if (isManager)
+            {
+                var accountId = int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var parsedAccountId)
+                    ? parsedAccountId
+                    : (int?)null;
+                managerEmployeeId = await _context.TaiKhoans.AsNoTracking()
+                    .Where(a => a.MaTaiKhoan == accountId && a.TrangThai)
+                    .Select(a => (int?)a.MaNhanVien)
+                    .FirstOrDefaultAsync();
+                if (managerEmployeeId != id)
+                    canViewPayslip = false;
+            }
+
+            if (canViewPayslip)
+            {
+                var candidatePayslips = await _context.PhieuLuongs
+                    .AsNoTracking()
+                    .Where(p => p.MaNhanVien == id && p.KyLuong != null)
+                    .OrderByDescending(p => p.KyLuong!.Nam)
+                    .ThenByDescending(p => p.KyLuong!.Thang)
+                    .ThenByDescending(p => p.MaPhieuLuong)
+                    .Select(p => new
+                    {
+                        p.MaPhieuLuong,
+                        p.MaNhanVien,
+                        p.TrangThai,
+                        p.KyLuong!.Thang,
+                        p.KyLuong!.Nam,
+                        HasNgayDuyet = p.KyLuong!.NgayDuyet.HasValue
+                    })
+                    .ToListAsync();
+
+                var latestPayslip = candidatePayslips.FirstOrDefault(p =>
+                    !isManager || ManagerPayrollAccess.CanView(principal, managerEmployeeId, p.MaNhanVien, p.TrangThai, p.HasNgayDuyet));
+                if (latestPayslip != null)
+                {
+                    latestPayslipId = latestPayslip.MaPhieuLuong;
+                    latestPayslipPeriodLabel = $"T{latestPayslip.Thang:D2}/{latestPayslip.Nam}";
+                }
+            }
+        }
+
         var model = new NhanVienProfileModalViewModel
         {
             Employee = employee,
@@ -694,7 +745,10 @@ public class NhanVienController : Controller
             ResignationContracts = FindResignationContracts(contracts, today),
             CurrentSalary = salaryError == null ? currentSalary : null,
             SalaryError = salaryError,
-            SalaryHistory = salaryHistory.OrderByDescending(x => x.EffectiveDate).ToList()
+            SalaryHistory = salaryHistory.OrderByDescending(x => x.EffectiveDate).ToList(),
+            LatestPayslipId = latestPayslipId,
+            LatestPayslipPeriodLabel = latestPayslipPeriodLabel,
+            CanViewPayslipDetail = canViewPayslip
         };
 
         return PartialView("_EmployeeProfileModalContent", model);

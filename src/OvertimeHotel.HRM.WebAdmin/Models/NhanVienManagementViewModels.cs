@@ -56,6 +56,9 @@ public class NhanVienProfileModalViewModel
     public OvertimeHotel.HRM.Core.Policies.EffectiveSalary? CurrentSalary { get; init; }
     public string? SalaryError { get; init; }
     public IReadOnlyList<EmployeeSalaryHistoryItem> SalaryHistory { get; init; } = [];
+    public int? LatestPayslipId { get; init; }
+    public string? LatestPayslipPeriodLabel { get; init; }
+    public bool CanViewPayslipDetail { get; init; }
     public TaiKhoan? Account { get; init; }
     public int? ContractDaysRemaining { get; init; }
     public string ContractState { get; init; } = "CHUA_CO";
