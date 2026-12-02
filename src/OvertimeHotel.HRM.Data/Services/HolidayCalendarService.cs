@@ -24,40 +24,22 @@ public sealed class HolidayCalendarService(AppDbContext context) : IHolidayCalen
     {
         if (end < start)
         {
-            return new Dictionary<DateOnly, ResolvedHolidayInfo>();
+            return [];
         }
-
-        var merged = new Dictionary<DateOnly, ResolvedHolidayInfo>();
 
         // 1. Nạp danh mục tự động cho mọi năm giao với khoảng [start, end]
-        for (var year = start.Year; year <= end.Year; year++)
-        {
-            foreach (var auto in VietnamLunarCalendar.GetDefaultHolidaysForYear(year))
-            {
-                if (auto.Date < start || auto.Date > end)
-                {
-                    continue;
-                }
-
-                merged[auto.Date] = new ResolvedHolidayInfo(
-                    Date: auto.Date,
-                    TenNgayLe: auto.TenNgayLe,
-                    LoaiNgay: auto.LoaiNgay,
-                    PhamViApDung: auto.PhamViApDung,
-                    HeLich: auto.HeLich,
-                    ApDungHeSoLe: auto.ApDungHeSoLe,
-                    DangHieuLuc: true,
-                    LaTuyChinh: false,
-                    TuDongSinh: true,
-                    GhiChu: auto.GhiChu,
-                    LunarDate: VietnamLunarCalendar.FromSolar(auto.Date));
-            }
-        }
+        var merged = VietnamLunarCalendar.GetResolvedHolidaysInRange(start, end);
 
         // 2. Đọc các dòng cấu hình / ghi đè trong CSDL (nếu bảng đã sẵn sàng)
         var dbRows = await LoadOverridesSafeAsync(start, end, cancellationToken);
         foreach (var row in dbRows)
         {
+            // Bỏ qua các dòng nghỉ bù tự sinh cũ không còn khớp quy tắc hiện hành (VD: nghỉ bù trùng Thứ 7 trước đây)
+            if (row.TuDongSinh && row.LoaiNgay == HolidayTypes.NGHI_BU_LE && !merged.ContainsKey(row.Ngay))
+            {
+                continue;
+            }
+
             var resolved = new ResolvedHolidayInfo(
                 Date: row.Ngay,
                 TenNgayLe: row.TenNgayLe,
@@ -221,7 +203,18 @@ public sealed class HolidayCalendarService(AppDbContext context) : IHolidayCalen
                 .ToDictionaryAsync(x => x.Ngay, cancellationToken);
 
             var defaults = VietnamLunarCalendar.GetDefaultHolidaysForYear(year);
+            var defaultDates = defaults.Select(d => d.Date).ToHashSet();
             var added = 0;
+            var removed = 0;
+
+            foreach (var staleAuto in existingMap.Values
+                .Where(x => x.TuDongSinh && x.LoaiNgay == HolidayTypes.NGHI_BU_LE && !defaultDates.Contains(x.Ngay))
+                .ToList())
+            {
+                _context.LichNgayLes.Remove(staleAuto);
+                existingMap.Remove(staleAuto.Ngay);
+                removed++;
+            }
 
             foreach (var item in defaults)
             {
@@ -246,13 +239,13 @@ public sealed class HolidayCalendarService(AppDbContext context) : IHolidayCalen
                 added++;
             }
 
-            if (added > 0)
+            if (added > 0 || removed > 0)
             {
                 await _context.SaveChangesAsync(cancellationToken);
             }
 
-            return (true, added > 0
-                ? $"Đã đồng bộ {added} ngày lễ & nghỉ bù tự động năm {year} vào CSDL."
+            return (true, (added > 0 || removed > 0)
+                ? $"Đã đồng bộ lịch lễ năm {year} vào CSDL (thêm {added}, dọn {removed} nghỉ bù cũ)."
                 : $"Lịch ngày lễ năm {year} đã được đồng bộ đầy đủ trong CSDL.");
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedTable)

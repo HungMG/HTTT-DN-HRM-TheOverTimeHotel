@@ -519,7 +519,7 @@ Bên cạnh 30 bảng nghiệp vụ cốt lõi, CSDL Supabase Cloud của khách
 - `loai_ngay` (VARCHAR(30), NOT NULL, DEFAULT `'LE_CHINH_THUC'`, CHECK IN `('LE_CHINH_THUC', 'NGHI_BU_LE')`): Phân biệt ngày lễ chính thức và ngày nghỉ bù lễ.
 - `pham_vi_ap_dung` (VARCHAR(30), NOT NULL, DEFAULT `'TOAN_CONG_TY'`, CHECK IN `('TOAN_CONG_TY', 'HANH_CHINH')`):
   - `TOAN_CONG_TY`: Áp dụng toàn khách sạn (cả khối Ca Hành chính lẫn khối xoay ca 24/7 — mặc định cho ngày lễ chính thức).
-  - `HANH_CHINH`: Chỉ áp dụng nhân sự xếp **Ca Hành chính** (`ca_lam_viec.loai_ca = 'HANH_CHINH'` / `chuc_vu.che_do_lam_viec = 'HANH_CHINH'`); khối đi ca 24/7 làm việc & tính công ngày thường bình thường (mặc định cho ngày nghỉ bù lễ trùng T7/CN).
+  - `HANH_CHINH`: Chỉ áp dụng nhân sự xếp **Ca Hành chính** (`ca_lam_viec.loai_ca = 'HANH_CHINH'` / `chuc_vu.che_do_lam_viec = 'HANH_CHINH'`); khối đi ca 24/7 làm việc & tính công ngày thường bình thường (mặc định cho ngày nghỉ bù lễ trùng Chủ nhật vì khối Hành chính vẫn làm việc Thứ 7).
 - `he_lich` (VARCHAR(20), NOT NULL, DEFAULT `'DUONG_LICH'`, CHECK IN `('DUONG_LICH', 'AM_LICH', 'NGHI_BU')`): Hệ lịch nguồn gốc của ngày lễ.
 - `ap_dung_he_so_le` (BOOLEAN, NOT NULL, DEFAULT `TRUE`): Xác định ngày này có áp dụng hệ số lương ngày Lễ (300%) khi nhân sự thuộc phạm vi áp dụng đi làm thực tế hay không.
 - `tu_dong_sinh` (BOOLEAN, NOT NULL, DEFAULT `FALSE`): Đánh dấu bản ghi được đồng bộ từ bộ tính tự động `VietnamLunarCalendar` (UTC+7) hay do HR/Admin chỉnh sửa thủ công.

@@ -23,7 +23,7 @@ public static class HolidayTypes
 /// <list type="bullet">
 ///   <item><see cref="TOAN_CONG_TY"/>: Áp dụng cho toàn khách sạn (cả khối Hành chính lẫn khối đi ca 24/7).</item>
 ///   <item><see cref="HANH_CHINH"/>: Chỉ áp dụng cho khối Hành chính (<see cref="ShiftWorkModes.HANH_CHINH"/>);
-///   khối đi ca xoay 24/7 không áp dụng ngày nghỉ bù cuối tuần của khối Hành chính.</item>
+///   khối đi ca xoay 24/7 không áp dụng ngày nghỉ bù Chủ nhật của khối Hành chính.</item>
 /// </list>
 /// </summary>
 public static class HolidayScopes

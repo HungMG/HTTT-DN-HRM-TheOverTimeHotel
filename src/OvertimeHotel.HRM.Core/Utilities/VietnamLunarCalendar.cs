@@ -99,7 +99,7 @@ public static class VietnamLunarCalendar
 
     /// <summary>
     /// Tự động sinh đầy đủ danh sách ngày lễ Dương lịch, Âm lịch và ngày nghỉ bù
-    /// (khối Hành chính khi lễ trùng T7/CN) cho một năm Dương lịch bất kỳ.
+    /// (khối Hành chính khi lễ trùng Chủ nhật; Thứ 7 vẫn làm việc bình thường) cho một năm Dương lịch bất kỳ.
     /// </summary>
     public static IReadOnlyList<AutoHolidayEntry> GetDefaultHolidaysForYear(int year)
     {
@@ -163,20 +163,20 @@ public static class VietnamLunarCalendar
             }
         }
 
-        // 3. Tự động gợi ý Nghỉ bù lễ cho khối Hành chính khi lễ Dương lịch / Giỗ Tổ rơi vào T7 hoặc CN.
-        // Không tự tạo nghỉ bù cho Tết Nguyên Đán vì lịch nghỉ bù Tết do Chính phủ ấn định riêng từng năm
-        // (HR có thể bổ sung ngay trên lịch).
+        // 3. Tự động gợi ý Nghỉ bù lễ cho khối Hành chính khi lễ Dương lịch / Giỗ Tổ rơi vào Chủ nhật.
+        // Khối Hành chính vẫn làm việc Thứ 7 bình thường (chỉ nghỉ hằng tuần Chủ nhật), nên lễ rơi vào Thứ 7
+        // không tự sinh nghỉ bù. Tết Nguyên Đán không tự sinh nghỉ bù vì theo thông báo riêng từng năm của Chính phủ.
         var compCandidates = entries.Values
             .Where(e => e.LoaiNgay == HolidayTypes.LE_CHINH_THUC
-                && e.HeLich != HolidayCalendarSystems.AM_LICH || e.TenNgayLe.Contains("Giỗ Tổ", StringComparison.OrdinalIgnoreCase))
-            .Where(e => e.Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                && (e.HeLich != HolidayCalendarSystems.AM_LICH || e.TenNgayLe.Contains("Giỗ Tổ", StringComparison.OrdinalIgnoreCase)))
+            .Where(e => e.Date.DayOfWeek == DayOfWeek.Sunday)
             .OrderBy(e => e.Date)
             .ToList();
 
         foreach (var holiday in compCandidates)
         {
             var candidate = holiday.Date.AddDays(1);
-            while (candidate.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday || entries.ContainsKey(candidate))
+            while (candidate.DayOfWeek == DayOfWeek.Sunday || entries.ContainsKey(candidate))
             {
                 candidate = candidate.AddDays(1);
             }
@@ -186,7 +186,6 @@ public static class VietnamLunarCalendar
                 continue;
             }
 
-            var thuLabel = holiday.Date.DayOfWeek == DayOfWeek.Saturday ? "Thứ 7" : "Chủ nhật";
             entries[candidate] = new AutoHolidayEntry(
                 candidate,
                 $"Nghỉ bù {holiday.TenNgayLe}",
@@ -194,10 +193,51 @@ public static class VietnamLunarCalendar
                 HolidayScopes.HANH_CHINH,
                 HolidayCalendarSystems.NGHI_BU,
                 true,
-                $"Nghỉ bù do {holiday.TenNgayLe} ({holiday.Date:dd/MM}) rơi vào {thuLabel}. Chỉ áp dụng khối Hành chính; khối đi ca 24/7 làm việc bình thường.");
+                $"Nghỉ bù do {holiday.TenNgayLe} ({holiday.Date:dd/MM}) rơi vào Chủ nhật. Chỉ áp dụng khối Hành chính (Thứ 7 vẫn làm việc bình thường); khối đi ca 24/7 làm việc bình thường.");
         }
 
         return entries.Values.OrderBy(e => e.Date).ToList();
+    }
+
+    /// <summary>
+    /// Tổng hợp từ điển ngày lễ tự động (chưa gồm ghi đè CSDL) trong khoảng [<paramref name="start"/>, <paramref name="end"/>].
+    /// Dùng chung cho <c>HolidayCalendarService</c> và bước fallback nội bộ khi không có kết nối CSDL.
+    /// </summary>
+    public static Dictionary<DateOnly, Services.ResolvedHolidayInfo> GetResolvedHolidaysInRange(
+        DateOnly start,
+        DateOnly end)
+    {
+        var resolved = new Dictionary<DateOnly, Services.ResolvedHolidayInfo>();
+        if (end < start)
+        {
+            return resolved;
+        }
+
+        for (var year = start.Year; year <= end.Year; year++)
+        {
+            foreach (var auto in GetDefaultHolidaysForYear(year))
+            {
+                if (auto.Date < start || auto.Date > end)
+                {
+                    continue;
+                }
+
+                resolved[auto.Date] = new Services.ResolvedHolidayInfo(
+                    Date: auto.Date,
+                    TenNgayLe: auto.TenNgayLe,
+                    LoaiNgay: auto.LoaiNgay,
+                    PhamViApDung: auto.PhamViApDung,
+                    HeLich: auto.HeLich,
+                    ApDungHeSoLe: auto.ApDungHeSoLe,
+                    DangHieuLuc: true,
+                    LaTuyChinh: false,
+                    TuDongSinh: true,
+                    GhiChu: auto.GhiChu,
+                    LunarDate: FromSolar(auto.Date));
+            }
+        }
+
+        return resolved;
     }
 
     // =========================================================================

@@ -238,7 +238,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
         public decimal ServiceChargePool { get; set; } = 1000000m;
         public Dictionary<int, string> PositionNames { get; set; } = [];
         public Dictionary<int, string> DepartmentNames { get; set; } = [];
-        public Dictionary<DateOnly, ResolvedHolidayInfo> Holidays { get; set; } = [];
+        public Dictionary<DateOnly, ResolvedHolidayInfo>? Holidays { get; set; }
     }
 
     private async Task<PayrollConfigContext> LoadPayrollConfigAsync(CancellationToken cancellationToken)
@@ -319,8 +319,10 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
 
         // 1. Phụ cấp đi làm ngày Lễ, Tết (+200% cho giờ trong ca chuẩn để đạt tổng 300%)
         // Áp dụng theo lịch ngày lễ thống nhất (TOAN_CONG_TY cho mọi ca; HANH_CHINH chỉ cho Ca Hành chính)
+        var periodHolidays = config.Holidays
+            ?? Core.Utilities.VietnamLunarCalendar.GetResolvedHolidaysInRange(period.TuNgay, period.DenNgay);
         bool ShiftIsHoliday(PhanCa s) =>
-            _holidayService.IsHolidayForShift(s.NgayLamViec, s.CaLamViec?.LoaiCa ?? nv.ChucVu?.CheDoLamViec, config.Holidays);
+            _holidayService.IsHolidayForShift(s.NgayLamViec, s.CaLamViec?.LoaiCa ?? nv.ChucVu?.CheDoLamViec, periodHolidays);
 
         var holidayWorkShifts = empShifts
             .Where(s => ShiftIsHoliday(s) && s.ChamCong is { GioCheckIn: not null, GioCheckOut: not null })

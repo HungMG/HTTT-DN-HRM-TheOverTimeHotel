@@ -510,7 +510,7 @@ public class BangLuongController(
                     var thanhTien = Math.Round(gioChuan * donGiaGio * heSoPhuTroiLe, MidpointRounding.AwayFromZero);
                     var tenNgayLe = periodHolidays.TryGetValue(s.NgayLamViec, out var holInfo)
                         ? holInfo.TenNgayLe
-                        : (HolidayCalendar.GetHolidayName(s.NgayLamViec) ?? "Ngày Lễ, Tết");
+                        : "Ngày Lễ, Tết";
                     holidayShiftDetails.Add(new HolidayShiftDetailItemViewModel
                     {
                         NgayLamViec = s.NgayLamViec,
