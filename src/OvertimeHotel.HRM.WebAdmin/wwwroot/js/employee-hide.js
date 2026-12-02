@@ -12,10 +12,10 @@
     const contractMessage = 'Nhân viên còn hợp đồng đang hoặc sắp có hiệu lực. Vui lòng chấm dứt hợp đồng cần xử lý trước khi đánh dấu nghỉ việc.';
     let currentUrl = null;
     let currentTrigger = null;
+    let currentEmployeeId = null;
     let saving = false;
     let blocked = false;
     let saved = false;
-    let profileModal = null;
 
     function getAntiForgeryToken() {
         return hideModal.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
@@ -40,8 +40,8 @@
         e.stopPropagation();
         currentUrl = btn.dataset.employeeHideUrl;
         currentTrigger = btn;
+        currentEmployeeId = currentUrl?.match(/\/(\d+)(\?|$)/)?.[1] ?? null;
         saved = false;
-        profileModal = btn.closest('#employeeProfileModal');
         if (nameEl) nameEl.textContent = btn.dataset.employeeHideName ?? '';
         updateContractWarning(btn.dataset.employeeHideContractBlocked === 'true' ? contractMessage : null,
             btn.dataset.employeeHideContractUrl);
@@ -53,11 +53,7 @@
             confirmBtn.disabled = false;
             confirmBtn.innerHTML = '<i class="bi bi-eye-slash me-1" aria-hidden="true"></i>Xác nhận nghỉ việc';
         }
-        if (profileModal) {
-            hideEmployeeProfileThen(profileModal, () => bsHideModal.show());
-        } else {
-            bsHideModal.show();
-        }
+        bsHideModal.show();
     }, true);
 
     hideModal.addEventListener('hide.bs.modal', event => { if (saving) event.preventDefault(); });
@@ -65,9 +61,6 @@
     hideModal.addEventListener('hidden.bs.modal', () => {
         if (saved) {
             document.querySelector('[data-employee-hide-notice]')?.focus();
-        } else if (profileModal) {
-            profileModal.addEventListener('shown.bs.modal', () => currentTrigger?.focus(), { once: true });
-            bootstrap.Modal.getOrCreateInstance(profileModal).show();
         } else {
             currentTrigger?.focus();
         }
@@ -105,12 +98,15 @@
                 saving = false;
                 bsHideModal.hide();
 
-                // Làm mới bảng danh sách nhân viên
-                const filters = document.querySelector('.employee-workspace .catalog-filter-form');
-                if (filters && typeof filters.requestSubmit === 'function') {
-                    filters.requestSubmit();
-                } else if (typeof loadEmployeeTable === 'function') {
-                    loadEmployeeTable({}, false);
+                // Làm mới bảng danh sách nhân viên và đồng bộ khung chi tiết bên phải
+                if (typeof window.loadEmployeeTable === 'function') {
+                    await window.loadEmployeeTable({}, false);
+                    window.refreshEmployeeDetailAfterTableChange?.(currentEmployeeId);
+                } else {
+                    const filters = document.querySelector('.employee-workspace .catalog-filter-form');
+                    if (filters && typeof filters.requestSubmit === 'function') {
+                        filters.requestSubmit();
+                    }
                 }
 
                 // Hiển thị thông báo toast thành công

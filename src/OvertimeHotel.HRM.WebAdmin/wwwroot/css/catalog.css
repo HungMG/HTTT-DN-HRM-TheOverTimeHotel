@@ -1134,6 +1134,77 @@
   background: #fef2f2 !important;
 }
 
+/* Master-Detail 2 khung cho Hồ sơ nhân sự */
+.employee-split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.employee-split-layout:not(.is-detail-open) .employee-detail-pane {
+  display: none;
+}
+
+.employee-master-pane,
+.employee-detail-pane {
+  min-width: 0;
+}
+
+.employee-detail-pane {
+  display: flex;
+  flex-direction: column;
+}
+
+.employee-detail-body {
+  min-width: 0;
+}
+
+.employee-workspace .catalog-table tbody tr.employee-row.is-selected,
+.employee-workspace .catalog-table tbody tr.employee-row.is-selected > td {
+  background: #eff6ff;
+}
+
+.employee-workspace .catalog-table tbody tr.employee-row.is-selected > td:first-child {
+  box-shadow: inset 3px 0 0 #1d4ed8;
+}
+
+.employee-workspace .catalog-table tbody tr.employee-row.is-selected .employee-name-link {
+  color: #1e3a8a !important;
+}
+
+@media (min-width: 1200px) {
+  .employee-split-layout.is-detail-open {
+    grid-template-columns: minmax(0, 1.15fr) minmax(440px, 0.95fr);
+  }
+
+  .employee-split-layout.is-detail-open .employee-detail-pane {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+  }
+
+  .employee-split-layout.is-detail-open .employee-detail-body {
+    overflow-y: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .employee-split-layout.is-detail-open .employee-col-contact,
+  .employee-split-layout.is-detail-open .employee-col-account {
+    display: none;
+  }
+
+  .employee-split-layout.is-detail-open .catalog-table thead th,
+  .employee-split-layout.is-detail-open .catalog-table tbody td {
+    padding: 0.75rem 0.6rem;
+  }
+
+  .employee-split-layout.is-detail-open .catalog-table thead th {
+    width: auto !important;
+  }
+}
+
 #createEmployeeModal .modal-content {
   border: 1px solid #e2e8f0 !important;
   box-shadow: 0 22px 60px rgba(15, 23, 42, .22) !important;
@@ -1179,9 +1250,19 @@
   .catalog-action-btn,
   .catalog-toast-stack,
   .catalog-kpi-card,
+  .employee-detail-pane,
   th:last-child,
   td:last-child {
     display: none !important;
+  }
+
+  .employee-split-layout {
+    display: block !important;
+  }
+
+  .employee-split-layout .employee-col-contact,
+  .employee-split-layout .employee-col-account {
+    display: table-cell !important;
   }
 
   body {

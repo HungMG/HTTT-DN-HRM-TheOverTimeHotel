@@ -31,8 +31,8 @@
                     <th style="width: 90px" class="text-center">Mã NV</th>
                     <th>Nhân sự</th>
                     <th>Phòng ban / Chức vụ</th>
-                    <th>Liên hệ</th>
-                    <th>Tài khoản</th>
+                    <th class="employee-col-contact">Liên hệ</th>
+                    <th class="employee-col-account">Tài khoản</th>
                     <th style="width: 140px">Trạng thái</th>
                     <th class="text-end" style="width: 180px">Thao tác</th>
                 </tr>
@@ -65,7 +65,7 @@
                 @foreach (var item in Model.Employees)
                 {
                     var employee = item.Employee;
-                    <tr class="employee-row" style="cursor: pointer;" onclick="if (!event.target.closest('a, button, form, select, input, details')) openEmployeeProfile(@employee.MaNhanVien)">
+                    <tr class="employee-row" data-employee-id="@employee.MaNhanVien" style="cursor: pointer;" onclick="if (!event.target.closest('a, button, form, select, input, details')) openEmployeeProfile(@employee.MaNhanVien)">
                         <td class="text-center font-monospace small fw-bold text-muted">
                             <span class="badge bg-light text-secondary border px-2 py-1 font-monospace">NV-@employee.MaNhanVien</span>
                         </td>
@@ -90,11 +90,11 @@
                                 @(employee.ChucVu?.TenChucVu ?? "Chưa phân chức vụ")
                             </span>
                         </td>
-                        <td>
+                        <td class="employee-col-contact">
                             <div class="small text-dark"><i class="bi bi-envelope me-1 text-muted"></i>@employee.EmailCongVu</div>
                             <small class="text-muted font-monospace"><i class="bi bi-telephone me-1 text-muted"></i>@employee.DienThoai</small>
                         </td>
-                        <td>
+                        <td class="employee-col-account">
                             @switch (item.AccountStatus)
                             {
                                 case "DA_CAP":

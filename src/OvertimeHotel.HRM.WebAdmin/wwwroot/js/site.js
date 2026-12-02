@@ -489,6 +489,83 @@
   }
 
   // -------------------------------------------------------------
+  // 5.7. ĐÓNG / MỞ THANH SIDEBAR TOÀN HỆ THỐNG (NÚT ☰ TRÊN TOPBAR)
+  // -------------------------------------------------------------
+  function initSidebarToggle() {
+    const shell = document.getElementById('appShell');
+    const toggleBtn = document.getElementById('sidebarToggleBtn');
+    const sidebar = document.getElementById('appSidebar');
+    if (!shell || !toggleBtn || !sidebar) return;
+
+    const STORAGE_KEY = 'hotel_sidebar_hidden';
+    const desktopQuery = window.matchMedia('(min-width: 992px)');
+    const backdrop = document.getElementById('appSidebarBackdrop');
+    const drawerCloseBtn = sidebar.querySelector('.app-sidebar-drawer-close');
+
+    function syncButtonState() {
+      const expanded = desktopQuery.matches
+        ? !shell.classList.contains('is-sidebar-hidden')
+        : shell.classList.contains('is-sidebar-drawer-open');
+      toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      toggleBtn.title = expanded ? 'Thu gọn thanh điều hướng' : 'Mở thanh điều hướng';
+    }
+
+    function applySavedDesktopState() {
+      let hidden = false;
+      try {
+        hidden = localStorage.getItem(STORAGE_KEY) === '1';
+      } catch (e) { /* ignore storage errors */ }
+      shell.classList.toggle('is-sidebar-hidden', desktopQuery.matches && hidden);
+      if (desktopQuery.matches) {
+        shell.classList.remove('is-sidebar-drawer-open');
+      }
+      syncButtonState();
+    }
+
+    function closeMobileDrawer() {
+      if (!shell.classList.contains('is-sidebar-drawer-open')) return;
+      shell.classList.remove('is-sidebar-drawer-open');
+      syncButtonState();
+    }
+
+    toggleBtn.addEventListener('click', function () {
+      if (desktopQuery.matches) {
+        const isHidden = shell.classList.toggle('is-sidebar-hidden');
+        try {
+          localStorage.setItem(STORAGE_KEY, isHidden ? '1' : '0');
+        } catch (e) { /* ignore storage errors */ }
+        syncButtonState();
+        window.setTimeout(function () {
+          window.dispatchEvent(new Event('resize'));
+        }, 240);
+      } else {
+        shell.classList.toggle('is-sidebar-drawer-open');
+        syncButtonState();
+      }
+    });
+
+    backdrop?.addEventListener('click', closeMobileDrawer);
+    drawerCloseBtn?.addEventListener('click', closeMobileDrawer);
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        closeMobileDrawer();
+      }
+    });
+
+    if (typeof desktopQuery.addEventListener === 'function') {
+      desktopQuery.addEventListener('change', applySavedDesktopState);
+    }
+
+    applySavedDesktopState();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSidebarToggle);
+  } else {
+    initSidebarToggle();
+  }
+
+  // -------------------------------------------------------------
   // 6. XUẤT API GLOBAL CHO CÁC MODULE KHÁC DÙNG CHUNG (TSK-13, TSK-16...)
   // -------------------------------------------------------------
   window.HotelMotion = {

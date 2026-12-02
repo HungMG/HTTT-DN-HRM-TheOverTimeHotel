@@ -36,16 +36,21 @@
                       || canViewApproval || canViewAccounts || canViewSystem;
 }
 
-<aside class="app-sidebar">
-    <a class="app-sidebar-brand" asp-controller="Home" asp-action="Index">
-        <span class="app-sidebar-logo">
-            <img src="~/images/the-overtime-hotels-logo.png" asp-append-version="true" alt="The OverTime Hotels" />
-        </span>
-        <span class="app-sidebar-brand-text">
-            <span class="app-sidebar-brand-name">The OverTime</span>
-            <span class="app-sidebar-brand-sub">Hotels Management</span>
-        </span>
-    </a>
+<aside class="app-sidebar" id="appSidebar">
+    <div class="app-sidebar-header">
+        <a class="app-sidebar-brand" asp-controller="Home" asp-action="Index">
+            <span class="app-sidebar-logo">
+                <img src="~/images/the-overtime-hotels-logo.png" asp-append-version="true" alt="The OverTime Hotels" />
+            </span>
+            <span class="app-sidebar-brand-text">
+                <span class="app-sidebar-brand-name">The OverTime</span>
+                <span class="app-sidebar-brand-sub">Hotels Management</span>
+            </span>
+        </a>
+        <button type="button" class="app-sidebar-drawer-close" aria-label="Đóng thanh điều hướng">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+    </div>
 
     <nav class="app-sidebar-nav" aria-label="Điều hướng chính">
         <!-- 1. TỔNG QUAN -->

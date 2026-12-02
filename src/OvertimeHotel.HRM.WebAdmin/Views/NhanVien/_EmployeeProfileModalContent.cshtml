@@ -13,28 +13,26 @@
 <style>
 .profile-segmented-nav {
     display: flex;
+    flex-wrap: wrap;
     background: #f1f5f9;
     border: 1.5px solid #e2e8f0;
     border-radius: 16px;
     padding: 5px;
     gap: 4px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: thin;
     max-width: 100%;
 }
 .profile-tab-item {
-    flex: 1 1 0px;
+    flex: 1 1 auto;
     min-width: fit-content;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 9px 12px;
+    padding: 8px 11px;
     border: 0;
     background: transparent;
     border-radius: 12px;
-    font-size: 0.83rem;
+    font-size: 0.81rem;
     font-weight: 600;
     color: #475569;
     transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
@@ -42,7 +40,6 @@
     cursor: pointer;
     white-space: nowrap;
     text-decoration: none;
-    flex-shrink: 0;
 }
 .profile-tab-item:hover {
     color: #0f172a;
@@ -144,15 +141,33 @@
     transition: all 0.2s ease;
     border: 1px solid rgba(255, 255, 255, 0.6);
 }
-.profile-hero-edit-btn:hover {
+    .profile-hero-edit-btn:hover {
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2) !important;
     background: #ffffff !important;
 }
+.employee-profile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(295px, 1fr));
+    gap: 1rem;
+}
+.employee-profile-grid > .card {
+    min-width: 0;
+}
+.profile-prop-row {
+    gap: 0.75rem;
+}
+.profile-prop-row > :first-child {
+    flex-shrink: 0;
+}
+.profile-prop-row > :last-child {
+    text-align: right;
+    overflow-wrap: anywhere;
+}
 </style>
 
 <!-- HEADER HERO BANNER -->
-<div class="profile-modal-hero p-4 rounded-4 mb-4 position-relative overflow-hidden text-white">
+<div class="profile-modal-hero p-3 p-xl-4 rounded-4 mb-3 position-relative overflow-hidden text-white">
     <!-- HÌNH NỀN ICON CHÌM TRANG TRÍ (Được định vị lệch góc dưới phải với opacity tinh tế, không bao giờ che chữ hay nút) -->
     <div class="position-absolute end-0 bottom-0 pe-none opacity-5 pe-3 pb-1" style="font-size: 7.5rem; line-height: 1; pointer-events: none; opacity: 0.06; transform: translate(10px, 15px);">
         <i class="bi bi-building"></i>
@@ -282,8 +297,27 @@
 
 @if (emp.TrangThai is not ("DA_THOI_VIEC" or "CHO_HOP_DONG"))
 {
-    <div class="text-end mb-3">
+    <div class="d-flex justify-content-end align-items-center flex-wrap gap-2 mb-3">
+        <button type="button"
+                class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold"
+                data-employee-edit-open
+                data-employee-edit-url="@Url.Action("Edit", "NhanVien", new { id = emp.MaNhanVien })"
+                data-employee-name="@emp.HoTen">
+            <i class="bi bi-pencil me-1"></i>Chỉnh sửa hồ sơ
+        </button>
         <partial name="_EmployeeResignationAction" model="@(new EmployeeResignationAction(emp, Model.ResignationContracts, false))" />
+    </div>
+}
+else
+{
+    <div class="d-flex justify-content-end mb-3">
+        <button type="button"
+                class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold"
+                data-employee-edit-open
+                data-employee-edit-url="@Url.Action("Edit", "NhanVien", new { id = emp.MaNhanVien })"
+                data-employee-name="@emp.HoTen">
+            <i class="bi bi-pencil me-1"></i>Chỉnh sửa hồ sơ
+        </button>
     </div>
 }
 
@@ -350,9 +384,8 @@
 
     <!-- 1. TAB THÔNG TIN CÁ NHÂN -->
     <div class="tab-pane fade show active" id="tab-info-pane" role="tabpanel" aria-labelledby="tab-info-btn" tabindex="0">
-        <div class="row g-3">
-            <div class="col-md-6">
-                <div class="card border rounded-4 p-4 h-100 shadow-sm bg-white" style="border-color: #e2e8f0 !important;">
+        <div class="employee-profile-grid">
+            <div class="card border rounded-4 p-4 h-100 shadow-sm bg-white" style="border-color: #e2e8f0 !important;">
                     <h6 class="fw-bold text-primary mb-3 d-flex align-items-center gap-2">
                         <span class="rounded-circle bg-warning bg-opacity-15 text-warning d-inline-flex align-items-center justify-content-center" style="width: 28px; height: 28px;">
                             <i class="bi bi-person-vcard fs-6"></i>
@@ -385,11 +418,9 @@
                             <span class="text-muted">@(string.IsNullOrWhiteSpace(emp.EmailCaNhan) ? "Chưa cập nhật" : emp.EmailCaNhan)</span>
                         </div>
                     </div>
-                </div>
             </div>
 
-            <div class="col-md-6">
-                <div class="card border rounded-4 p-4 h-100 shadow-sm bg-white" style="border-color: #e2e8f0 !important;">
+            <div class="card border rounded-4 p-4 h-100 shadow-sm bg-white" style="border-color: #e2e8f0 !important;">
                     <h6 class="fw-bold text-primary mb-3 d-flex align-items-center gap-2">
                         <span class="rounded-circle bg-success bg-opacity-15 text-success d-inline-flex align-items-center justify-content-center" style="width: 28px; height: 28px;">
                             <i class="bi bi-briefcase fs-6"></i>
@@ -451,7 +482,6 @@
                             }
                         </div>
                     </div>
-                </div>
             </div>
         </div>
     </div>
@@ -496,19 +526,19 @@
                 </div>
 
                 <div class="row g-3 small">
-                    <div class="col-sm-6 col-md-3">
+                    <div class="col-6">
                         <span class="text-muted d-block">Loại hợp đồng:</span>
                         <strong class="text-dark">@ContractTypes.ToDisplayName(contract.LoaiHopDong)</strong>
                     </div>
-                    <div class="col-sm-6 col-md-3">
+                    <div class="col-6">
                         <span class="text-muted d-block">Lương cơ bản khi ký:</span>
                         <strong class="text-primary fs-6 font-monospace">@contract.LuongCoBan.ToString("N0") đ</strong>
                     </div>
-                    <div class="col-sm-6 col-md-3">
+                    <div class="col-6">
                         <span class="text-muted d-block">Ngày bắt đầu:</span>
                         <strong class="text-dark">@contract.NgayBatDau.ToString("dd/MM/yyyy")</strong>
                     </div>
-                    <div class="col-sm-6 col-md-3">
+                    <div class="col-6">
                         <span class="text-muted d-block">Ngày kết thúc:</span>
                         <strong class="text-dark">@(contract.NgayKetThuc.HasValue ? contract.NgayKetThuc.Value.ToString("dd/MM/yyyy") : "Vô thời hạn")</strong>
                     </div>
@@ -610,26 +640,22 @@
                     </div>
                 </div>
 
-                <div class="row g-3 small">
-                    <div class="col-md-6">
-                        <div class="p-3 bg-light rounded-3 border" style="border-color: #e2e8f0 !important;">
-                            <span class="text-muted d-block mb-1">Vai trò phân quyền (Role):</span>
-                            <span class="badge bg-primary fs-6 px-3 py-1">
-                                <i class="bi bi-shield-shaded me-1"></i>@(account.VaiTro?.TenVaiTro ?? "Chưa gán vai trò")
-                            </span>
-                            <small class="d-block text-muted mt-2">Mã vai trò: @account.MaVaiTro</small>
-                        </div>
+                <div class="employee-profile-grid small">
+                    <div class="p-3 bg-light rounded-3 border" style="border-color: #e2e8f0 !important;">
+                        <span class="text-muted d-block mb-1">Vai trò phân quyền (Role):</span>
+                        <span class="badge bg-primary fs-6 px-3 py-1">
+                            <i class="bi bi-shield-shaded me-1"></i>@(account.VaiTro?.TenVaiTro ?? "Chưa gán vai trò")
+                        </span>
+                        <small class="d-block text-muted mt-2">Mã vai trò: @account.MaVaiTro</small>
                     </div>
-                    <div class="col-md-6">
-                        <div class="p-3 bg-light rounded-3 border" style="border-color: #e2e8f0 !important;">
-                            <span class="text-muted d-block mb-1">Kênh truy cập ủy quyền:</span>
-                            <div class="d-flex flex-wrap gap-2 mt-2">
-                                <span class="badge bg-dark rounded-pill px-2 py-1"><i class="bi bi-laptop me-1"></i>Web Admin</span>
-                                <span class="badge bg-info text-dark rounded-pill px-2 py-1"><i class="bi bi-phone me-1"></i>Mobile App</span>
-                                <span class="badge bg-success rounded-pill px-2 py-1"><i class="bi bi-cloud-check me-1"></i>Supabase Auth</span>
-                            </div>
-                            <small class="d-block text-muted mt-2">Đăng nhập bằng Email: @emp.EmailCongVu</small>
+                    <div class="p-3 bg-light rounded-3 border" style="border-color: #e2e8f0 !important;">
+                        <span class="text-muted d-block mb-1">Kênh truy cập ủy quyền:</span>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            <span class="badge bg-dark rounded-pill px-2 py-1"><i class="bi bi-laptop me-1"></i>Web Admin</span>
+                            <span class="badge bg-info text-dark rounded-pill px-2 py-1"><i class="bi bi-phone me-1"></i>Mobile App</span>
+                            <span class="badge bg-success rounded-pill px-2 py-1"><i class="bi bi-cloud-check me-1"></i>Supabase Auth</span>
                         </div>
+                        <small class="d-block text-muted mt-2">Đăng nhập bằng Email: @emp.EmailCongVu</small>
                     </div>
                 </div>
 
@@ -662,39 +688,35 @@
 
     <!-- 4. TAB PHÒNG BAN & CHỨC VỤ -->
     <div class="tab-pane fade" id="tab-org-pane" role="tabpanel" aria-labelledby="tab-org-btn" tabindex="0">
-        <div class="row g-3">
-            <div class="col-md-6">
-                <div class="card border rounded-4 p-4 h-100 shadow-sm bg-white" style="border-color: #e2e8f0 !important;">
-                    <div class="d-flex align-items-center gap-3 mb-3">
-                        <div class="rounded-circle bg-warning bg-opacity-20 text-warning d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; font-size: 1.4rem;">
-                            <i class="bi bi-building"></i>
-                        </div>
-                        <div>
-                            <span class="text-muted small text-uppercase fw-bold" style="font-size: 0.72rem;">Phòng ban trực thuộc</span>
-                            <h5 class="mb-0 fw-bold text-dark font-serif">@(emp.PhongBan?.TenPhongBan ?? "Chưa phân bổ phòng")</h5>
-                        </div>
+        <div class="employee-profile-grid">
+            <div class="card border rounded-4 p-4 h-100 shadow-sm bg-white" style="border-color: #e2e8f0 !important;">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="rounded-circle bg-warning bg-opacity-20 text-warning d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; font-size: 1.4rem;">
+                        <i class="bi bi-building"></i>
                     </div>
-                    <p class="small text-muted mb-0">
-                        @(string.IsNullOrWhiteSpace(emp.PhongBan?.MoTa) ? "Đơn vị vận hành trực thuộc cơ cấu khách sạn The OverTime Hotel." : emp.PhongBan.MoTa)
-                    </p>
+                    <div>
+                        <span class="text-muted small text-uppercase fw-bold" style="font-size: 0.72rem;">Phòng ban trực thuộc</span>
+                        <h5 class="mb-0 fw-bold text-dark font-serif">@(emp.PhongBan?.TenPhongBan ?? "Chưa phân bổ phòng")</h5>
+                    </div>
                 </div>
+                <p class="small text-muted mb-0">
+                    @(string.IsNullOrWhiteSpace(emp.PhongBan?.MoTa) ? "Đơn vị vận hành trực thuộc cơ cấu khách sạn The OverTime Hotel." : emp.PhongBan.MoTa)
+                </p>
             </div>
 
-            <div class="col-md-6">
-                <div class="card border rounded-4 p-4 h-100 shadow-sm bg-white" style="border-color: #e2e8f0 !important;">
-                    <div class="d-flex align-items-center gap-3 mb-3">
-                        <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; font-size: 1.4rem;">
-                            <i class="bi bi-person-vcard"></i>
-                        </div>
-                        <div>
-                            <span class="text-muted small text-uppercase fw-bold" style="font-size: 0.72rem;">Chức vụ đảm nhiệm</span>
-                            <h5 class="mb-0 fw-bold text-dark font-serif">@(emp.ChucVu?.TenChucVu ?? "Chưa phân chức vụ")</h5>
-                        </div>
+            <div class="card border rounded-4 p-4 h-100 shadow-sm bg-white" style="border-color: #e2e8f0 !important;">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; font-size: 1.4rem;">
+                        <i class="bi bi-person-vcard"></i>
                     </div>
-                    <p class="small text-muted mb-0">
-                        @(string.IsNullOrWhiteSpace(emp.ChucVu?.MoTa) ? "Đảm nhận nhiệm vụ chuyên môn theo hợp đồng lao động và quy chế vận hành 24/7." : emp.ChucVu.MoTa)
-                    </p>
+                    <div>
+                        <span class="text-muted small text-uppercase fw-bold" style="font-size: 0.72rem;">Chức vụ đảm nhiệm</span>
+                        <h5 class="mb-0 fw-bold text-dark font-serif">@(emp.ChucVu?.TenChucVu ?? "Chưa phân chức vụ")</h5>
+                    </div>
                 </div>
+                <p class="small text-muted mb-0">
+                    @(string.IsNullOrWhiteSpace(emp.ChucVu?.MoTa) ? "Đảm nhận nhiệm vụ chuyên môn theo hợp đồng lao động và quy chế vận hành 24/7." : emp.ChucVu.MoTa)
+                </p>
             </div>
         </div>
 

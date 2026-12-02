@@ -17,6 +17,7 @@
   display: flex;
   min-height: 100vh;
   background: var(--app-surface);
+  overflow-x: clip;
 }
 
 .app-sidebar {
@@ -31,6 +32,46 @@
   height: 100vh;
   overflow-y: auto;
   isolation: isolate;
+  transition: margin-left .22s cubic-bezier(.16, 1, .3, 1), visibility .22s;
+}
+
+.app-sidebar-backdrop {
+  display: none;
+}
+
+.app-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(212, 175, 55, .18);
+}
+
+.app-sidebar-drawer-close {
+  display: none;
+  width: 32px;
+  height: 32px;
+  margin-right: 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 175, 55, .3);
+  background: rgba(255, 255, 255, .06);
+  color: #cbd5e1;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.app-sidebar-drawer-close:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, .12);
+}
+
+@media (min-width: 992px) {
+  .app-shell.is-sidebar-hidden .app-sidebar {
+    margin-left: calc(var(--app-sidebar-w) * -1);
+    visibility: hidden;
+    pointer-events: none;
+  }
 }
 
 /* Hoa tiết Art Deco: nan quạt cách điệu, chỉ hiện trên nền navy sâu */
@@ -60,7 +101,8 @@
   gap: 11px;
   padding: 18px 16px;
   text-decoration: none;
-  border-bottom: 1px solid rgba(212, 175, 55, .18);
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .app-sidebar-logo {
@@ -367,6 +409,32 @@
 }
 
 .app-topbar-title { font-family: var(--font-display); font-size: 1.18rem; font-weight: 700; color: var(--hotel-navy); margin: 0; }
+
+.app-topbar-menu-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--hotel-navy);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color .18s ease, background .18s ease, color .18s ease;
+}
+
+.app-topbar-menu-btn:hover {
+  border-color: var(--hotel-gold);
+  background: #f8fafc;
+  color: #1e3a8a;
+}
+
+.app-topbar-menu-btn:focus-visible {
+  outline: 2px solid #1e3a8a;
+  outline-offset: 2px;
+}
 .app-topbar-actions { display: flex; align-items: center; gap: 12px; }
 
 .app-user-wrap { flex-shrink: 0; }
@@ -844,21 +912,39 @@ a.stat-card { text-decoration: none; }
   .app-shell { flex-direction: column; }
 
   .app-sidebar {
-    width: 100%;
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: min(var(--app-sidebar-w), 85vw);
     flex: 0 0 auto;
-    height: auto;
-    position: relative;
-    flex-direction: row;
-    align-items: center;
-    overflow-x: auto;
-    padding-right: 8px;
+    height: 100vh;
+    z-index: 1045;
+    transform: translateX(-100%);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform .22s cubic-bezier(.16, 1, .3, 1), visibility .22s;
   }
 
-  .app-sidebar-brand { border-bottom: 0; border-right: 1px solid rgba(212, 175, 55, .18); padding: 12px 14px; }
-  .app-sidebar-nav { flex-direction: row; padding: 10px 8px; }
-  .app-sidebar-footer { border-top: 0; flex-direction: row; padding: 10px 8px; }
-  .app-nav-item { white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; }
-  .app-nav-item.is-active { border-left: 0; border-bottom-color: var(--hotel-gold); }
+  .app-shell.is-sidebar-drawer-open .app-sidebar {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    box-shadow: 12px 0 36px rgba(15, 23, 42, .35);
+  }
+
+  .app-shell.is-sidebar-drawer-open .app-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .45);
+    z-index: 1040;
+  }
+
+  .app-sidebar-drawer-close {
+    display: inline-flex;
+  }
+
   .app-content { padding: 16px; }
   /* Footer phải theo đúng lề của .app-content, nếu không sẽ lệch 8px */
   .app-shell > .app-main > footer { padding-inline: 16px; }
@@ -874,4 +960,20 @@ a.stat-card { text-decoration: none; }
   .dash-module-strip { grid-template-columns: 1fr; padding: 2px 0; }
   .dash-module-cell { border-left: 0; border-top: 1px solid #f1f5f9; padding: 14px 18px; }
   .dash-module-cell:first-child { border-top: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar { transition: none; }
+}
+
+@media print {
+  .app-sidebar,
+  .app-sidebar-backdrop,
+  .app-topbar-menu-btn {
+    display: none !important;
+  }
+
+  .app-shell.is-sidebar-hidden .app-sidebar {
+    margin-left: 0;
+  }
 }

@@ -20,16 +20,38 @@
     <link rel="stylesheet" href="~/OvertimeHotel.HRM.WebAdmin.styles.css" asp-append-version="true" />
 </head>
 <body>
-    <div class="app-shell">
+    <div class="app-shell" id="appShell">
 
         @if (User.Identity?.IsAuthenticated == true)
         {
+            <script>
+                (function () {
+                    try {
+                        if (window.innerWidth >= 992 && localStorage.getItem('hotel_sidebar_hidden') === '1') {
+                            document.getElementById('appShell')?.classList.add('is-sidebar-hidden');
+                        }
+                    } catch (e) { }
+                })();
+            </script>
             <partial name="_SidebarNav" />
+            <div class="app-sidebar-backdrop" id="appSidebarBackdrop" aria-hidden="true"></div>
         }
 
         <div class="app-main">
             <header class="app-topbar">
                 <div class="d-flex align-items-center gap-3">
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <button type="button"
+                                class="app-topbar-menu-btn"
+                                id="sidebarToggleBtn"
+                                aria-controls="appSidebar"
+                                aria-expanded="true"
+                                aria-label="Đóng hoặc mở thanh điều hướng"
+                                title="Thu gọn thanh điều hướng">
+                            <i class="bi bi-list fs-5" aria-hidden="true"></i>
+                        </button>
+                    }
                     <h1 class="app-topbar-title">@ViewData["Title"]</h1>
                 </div>
 

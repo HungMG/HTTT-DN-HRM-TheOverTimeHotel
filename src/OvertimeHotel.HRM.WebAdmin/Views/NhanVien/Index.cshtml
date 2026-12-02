@@ -53,73 +53,109 @@
         </div>
     </div>
 
-    <!-- TABLE WORKSPACE CARD -->
-    <section class="catalog-card shadow-sm">
-        <div class="catalog-toolbar d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <form method="get" class="catalog-filter-form d-flex flex-wrap gap-2 flex-grow-1 align-items-center">
-                <div class="catalog-search-wrapper" style="min-width: 240px; flex: 2;">
-                    <i class="bi bi-search catalog-search-icon" aria-hidden="true"></i>
-                    <input name="keyword" value="@Model.Keyword" class="form-control catalog-search" placeholder="Tìm theo tên, email hoặc số điện thoại..." aria-label="Tìm kiếm nhân viên" />
-                    <span class="catalog-search-shortcut" aria-label="Tìm kiếm" title="Tìm kiếm">
-                        <i class="bi bi-search"></i>
+    @{
+        var initialSelectedEmployeeId = Model.Employees.FirstOrDefault()?.Employee.MaNhanVien;
+    }
+
+    <!-- MASTER-DETAIL WORKSPACE: DANH SÁCH (TRÁI) & HỒ SƠ CHI TIẾT (PHẢI) -->
+    <div id="employeeWorkspaceSplit" class="employee-split-layout is-detail-open" data-selected-employee-id="@initialSelectedEmployeeId">
+        <!-- TABLE WORKSPACE CARD -->
+        <section class="catalog-card shadow-sm employee-master-pane">
+            <div class="catalog-toolbar d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <form method="get" class="catalog-filter-form d-flex flex-wrap gap-2 flex-grow-1 align-items-center">
+                    <div class="catalog-search-wrapper" style="min-width: 240px; flex: 2;">
+                        <i class="bi bi-search catalog-search-icon" aria-hidden="true"></i>
+                        <input name="keyword" value="@Model.Keyword" class="form-control catalog-search" placeholder="Tìm theo tên, email hoặc số điện thoại..." aria-label="Tìm kiếm nhân viên" />
+                        <span class="catalog-search-shortcut" aria-label="Tìm kiếm" title="Tìm kiếm">
+                            <i class="bi bi-search"></i>
+                        </span>
+                    </div>
+                    
+                    <div style="min-width: 170px; flex: 1;">
+                        <select name="departmentId" id="employeeFilterDepartment" asp-items="Model.DepartmentOptions" class="form-select">
+                            <option value="">-- Tất cả phòng ban --</option>
+                        </select>
+                    </div>
+
+                    <div style="min-width: 170px; flex: 1;">
+                        @if (Model.DepartmentId.HasValue && Model.DepartmentId.Value > 0)
+                        {
+                            <select name="positionId" id="employeeFilterPosition" asp-items="Model.PositionOptions" class="form-select">
+                                <option value="">-- Tất cả chức vụ --</option>
+                            </select>
+                        }
+                        else
+                        {
+                            <select name="positionId" id="employeeFilterPosition" class="form-select" disabled>
+                                <option value="">-- Chọn phòng ban trước --</option>
+                            </select>
+                        }
+                    </div>
+
+                    <div style="min-width: 140px;">
+                        <select name="status" class="form-select">
+                            <option value="">-- Trạng thái --</option>
+                            <option value="DANG_LAM" selected="@(Model.Status == "DANG_LAM")">Đang làm</option>
+                            <option value="NGHI_PHEP" selected="@(Model.Status == "NGHI_PHEP")">Tạm nghỉ</option>
+                            <option value="DA_THOI_VIEC" selected="@(Model.Status == "DA_THOI_VIEC")">Đã nghỉ việc</option>
+                        </select>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.Keyword) || Model.DepartmentId.HasValue || Model.PositionId.HasValue || !string.IsNullOrWhiteSpace(Model.Status))
+                    {
+                        <a asp-action="Index" class="btn btn-outline-secondary" title="Đặt lại bộ lọc"><i class="bi bi-arrow-counterclockwise"></i></a>
+                    }
+                </form>
+
+                <div class="catalog-toolbar-actions d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-hotel-primary rounded-3 px-3 fw-semibold catalog-action-btn" data-bs-toggle="modal" data-bs-target="#createEmployeeModal">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Thêm nhân viên
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn" data-catalog-export="NhanVien" title="Xuất danh sách ra file CSV mở bằng Excel">
+                        <i class="bi bi-file-earmark-excel text-success me-1"></i> Xuất CSV
+                    </button>
+                    <a asp-action="Print" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn" title="In toàn bộ danh sách nhân viên theo từng phòng ban">
+                        <i class="bi bi-printer text-primary me-1"></i> In danh sách
+                    </a>
+                    <span class="catalog-badge" data-catalog-count>
+                        <i class="bi bi-people-fill me-1"></i> @Model.TotalFilteredEmployees nhân sự
                     </span>
                 </div>
-                
-                <div style="min-width: 170px; flex: 1;">
-                    <select name="departmentId" id="employeeFilterDepartment" asp-items="Model.DepartmentOptions" class="form-select">
-                        <option value="">-- Tất cả phòng ban --</option>
-                    </select>
-                </div>
-
-                <div style="min-width: 170px; flex: 1;">
-                    @if (Model.DepartmentId.HasValue && Model.DepartmentId.Value > 0)
-                    {
-                        <select name="positionId" id="employeeFilterPosition" asp-items="Model.PositionOptions" class="form-select">
-                            <option value="">-- Tất cả chức vụ --</option>
-                        </select>
-                    }
-                    else
-                    {
-                        <select name="positionId" id="employeeFilterPosition" class="form-select" disabled>
-                            <option value="">-- Chọn phòng ban trước --</option>
-                        </select>
-                    }
-                </div>
-
-                <div style="min-width: 140px;">
-                    <select name="status" class="form-select">
-                        <option value="">-- Trạng thái --</option>
-                        <option value="DANG_LAM" selected="@(Model.Status == "DANG_LAM")">Đang làm</option>
-                        <option value="NGHI_PHEP" selected="@(Model.Status == "NGHI_PHEP")">Tạm nghỉ</option>
-                        <option value="DA_THOI_VIEC" selected="@(Model.Status == "DA_THOI_VIEC")">Đã nghỉ việc</option>
-                    </select>
-                </div>
-
-                @if (!string.IsNullOrWhiteSpace(Model.Keyword) || Model.DepartmentId.HasValue || Model.PositionId.HasValue || !string.IsNullOrWhiteSpace(Model.Status))
-                {
-                    <a asp-action="Index" class="btn btn-outline-secondary" title="Đặt lại bộ lọc"><i class="bi bi-arrow-counterclockwise"></i></a>
-                }
-            </form>
-
-            <div class="catalog-toolbar-actions d-flex align-items-center gap-2">
-                <button type="button" class="btn btn-sm btn-hotel-primary rounded-3 px-3 fw-semibold catalog-action-btn" data-bs-toggle="modal" data-bs-target="#createEmployeeModal">
-                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Thêm nhân viên
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn" data-catalog-export="NhanVien" title="Xuất danh sách ra file CSV mở bằng Excel">
-                    <i class="bi bi-file-earmark-excel text-success me-1"></i> Xuất CSV
-                </button>
-                <a asp-action="Print" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn" title="In toàn bộ danh sách nhân viên theo từng phòng ban">
-                    <i class="bi bi-printer text-primary me-1"></i> In danh sách
-                </a>
-                <span class="catalog-badge" data-catalog-count>
-                    <i class="bi bi-people-fill me-1"></i> @Model.TotalFilteredEmployees nhân sự
-                </span>
             </div>
-        </div>
 
-        <!-- EMPLOYEE DATA TABLE & IN-PLACE PAGINATION PARTIAL -->
-        <partial name="_EmployeeTablePartial" model="Model" />
-    </section>
+            <!-- EMPLOYEE DATA TABLE & IN-PLACE PAGINATION PARTIAL -->
+            <partial name="_EmployeeTablePartial" model="Model" />
+        </section>
+
+        <!-- SUB MAIN-FORM CHI TIẾT HỒ SƠ NHÂN SỰ BÊN PHẢI -->
+        <aside id="employeeProfilePanel" class="catalog-card shadow-sm employee-detail-pane" aria-labelledby="employeeProfilePanelLabel" aria-live="polite">
+            <div class="employee-detail-header border-bottom py-3 px-4 bg-white d-flex justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px;">
+                        <i class="bi bi-person-badge-fill fs-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-uppercase text-primary fw-bold text-truncate" style="font-size: 0.72rem; letter-spacing: 0.5px;">The OverTime Hotel &bull; Hồ Sơ Điện Tử 5★</div>
+                        <h2 class="h5 mb-0 fw-bold font-serif text-dark text-truncate" id="employeeProfilePanelLabel">Chi Tiết Hồ Sơ Nhân Sự</h2>
+                    </div>
+                </div>
+                <button type="button" class="btn-close flex-shrink-0" id="employeeProfileCloseBtn" aria-label="Thu gọn khung chi tiết" title="Thu gọn khung chi tiết"></button>
+            </div>
+            <div class="employee-detail-body p-3 p-xl-4 bg-white" id="employeeProfilePanelBody">
+                <div class="text-center py-5 text-muted" data-employee-detail-empty>
+                    <i class="bi bi-person-lines-fill fs-1 opacity-50 d-block mb-2"></i>
+                    <div class="fw-semibold text-dark mb-1">Chưa chọn hồ sơ nhân sự</div>
+                    <p class="small mb-0">Nhấn vào một nhân viên ở bảng bên trái để xem thông tin chi tiết, hợp đồng, lương và tài khoản.</p>
+                </div>
+            </div>
+            <div class="employee-detail-footer bg-light border-top py-2 px-4 d-flex justify-content-between align-items-center gap-2">
+                <small class="text-muted"><i class="bi bi-shield-check text-success me-1"></i>Dữ liệu đồng bộ trực tiếp Supabase Cloud</small>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="employeeProfileFooterCloseBtn">
+                    Thu gọn
+                </button>
+            </div>
+        </aside>
+    </div>
 </div>
 
 <!-- MODAL THÊM NHÂN VIÊN MỚI -->
@@ -183,35 +219,6 @@
     </div>
 </div>
 
-<!-- MODAL XEM HỒ SƠ NHÂN VIÊN CHI TIẾT (4 TABS LUXURY) -->
-<div class="modal fade" id="employeeProfileModal" tabindex="-1" aria-labelledby="employeeProfileModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-            <div class="modal-header border-bottom py-3 px-4 bg-white">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
-                        <i class="bi bi-person-badge-fill fs-5"></i>
-                    </div>
-                    <div>
-                        <div class="text-uppercase text-primary fw-bold" style="font-size: 0.72rem; letter-spacing: 0.5px;">The OverTime Hotel &bull; Hồ Sơ Điện Tử 5★</div>
-                        <h5 class="modal-title mb-0 fw-bold font-serif text-dark" id="employeeProfileModalLabel">Chi Tiết Hồ Sơ Nhân Sự</h5>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
-            </div>
-            <div class="modal-body p-4 bg-white" id="employeeProfileModalBody">
-                <!-- Nội dung nạp động AJAX /NhanVien/ProfileModal/{id} -->
-            </div>
-            <div class="modal-footer bg-light border-top py-2 px-4 d-flex justify-content-between align-items-center">
-                <small class="text-muted"><i class="bi bi-shield-check text-success me-1"></i>Dữ liệu đồng bộ trực tiếp Supabase Cloud</small>
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">
-                    Đóng
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
 <!-- MODAL XÁC NHẬN ẨN HỒ SƠ NHÂN VIÊN -->
 <div class="modal fade" id="employeeHideModal" tabindex="-1" aria-labelledby="employeeHideModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -255,43 +262,122 @@
 <script src="~/js/employee-hide.js" asp-append-version="true"></script>
 <script src="~/js/account-request-popup.js" asp-append-version="true"></script>
 <script>
-    function hideEmployeeProfileThen(profile, showConfirmation) {
-        const dialog = bootstrap.Modal.getOrCreateInstance(profile);
-        let closing = false;
-        profile.addEventListener('hide.bs.modal', () => { closing = true; }, { once: true });
-        profile.addEventListener('hidden.bs.modal', showConfirmation, { once: true });
-        dialog.hide();
-        // Bootstrap ignores hide() while the opening transition is in progress.
-        if (!closing) profile.addEventListener('shown.bs.modal', () => dialog.hide(), { once: true });
+    let currentEmployeeProfileId = null;
+    let profileFetchController = null;
+
+    function syncSelectedEmployeeRow() {
+        const rows = document.querySelectorAll('#employeeTableContainer tr.employee-row[data-employee-id]');
+        rows.forEach(row => {
+            const isSelected = currentEmployeeProfileId !== null && row.dataset.employeeId === String(currentEmployeeProfileId);
+            row.classList.toggle('is-selected', isSelected);
+            if (isSelected) {
+                row.setAttribute('aria-current', 'true');
+            } else {
+                row.removeAttribute('aria-current');
+            }
+        });
     }
 
-    function openEmployeeProfile(id, message) {
-        const modalEl = document.getElementById('employeeProfileModal');
-        const modalBody = document.getElementById('employeeProfileModalBody');
-        if (!modalEl || !modalBody) return;
-        document.getElementById('employeeProfileModalLabel').textContent = 'Chi Tiết Hồ Sơ Nhân Sự';
+    function renderEmptyEmployeeProfileState() {
+        const panelBody = document.getElementById('employeeProfilePanelBody');
+        const panelLabel = document.getElementById('employeeProfilePanelLabel');
+        if (panelLabel) panelLabel.textContent = 'Chi Tiết Hồ Sơ Nhân Sự';
+        if (!panelBody) return;
+        panelBody.innerHTML = `
+            <div class="text-center py-5 text-muted" data-employee-detail-empty>
+                <i class="bi bi-person-lines-fill fs-1 opacity-50 d-block mb-2"></i>
+                <div class="fw-semibold text-dark mb-1">Chưa chọn hồ sơ nhân sự</div>
+                <p class="small mb-0">Nhấn vào một nhân viên ở bảng bên trái để xem thông tin chi tiết, hợp đồng, lương và tài khoản.</p>
+            </div>
+        `;
+    }
 
-        const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
-        bsModal.show();
+    function closeEmployeeProfile() {
+        profileFetchController?.abort();
+        profileFetchController = null;
+        currentEmployeeProfileId = null;
+        const splitEl = document.getElementById('employeeWorkspaceSplit');
+        const panelEl = document.getElementById('employeeProfilePanel');
+        if (splitEl) {
+            splitEl.classList.remove('is-detail-open');
+            delete splitEl.dataset.selectedEmployeeId;
+        }
+        if (panelEl) panelEl.hidden = true;
+        syncSelectedEmployeeRow();
+    }
+
+    function refreshEmployeeDetailAfterTableChange(affectedEmployeeId) {
+        if (!currentEmployeeProfileId) return;
+        const matchingRow = document.querySelector(`#employeeTableContainer tr.employee-row[data-employee-id="${currentEmployeeProfileId}"]`);
+        if (matchingRow) {
+            if (affectedEmployeeId && String(affectedEmployeeId) === String(currentEmployeeProfileId)) {
+                openEmployeeProfile(currentEmployeeProfileId, null, { silent: true, preserveTab: true });
+            }
+            return;
+        }
+        const firstRow = document.querySelector('#employeeTableContainer tr.employee-row[data-employee-id]');
+        if (firstRow?.dataset.employeeId) {
+            openEmployeeProfile(firstRow.dataset.employeeId, null, { silent: true });
+        } else {
+            currentEmployeeProfileId = null;
+            const splitEl = document.getElementById('employeeWorkspaceSplit');
+            if (splitEl) delete splitEl.dataset.selectedEmployeeId;
+            syncSelectedEmployeeRow();
+            renderEmptyEmployeeProfileState();
+        }
+    }
+
+    window.getActiveEmployeeProfileId = () => currentEmployeeProfileId;
+    window.closeEmployeeProfile = closeEmployeeProfile;
+    window.refreshEmployeeDetailAfterTableChange = refreshEmployeeDetailAfterTableChange;
+
+    function openEmployeeProfile(id, message, options = {}) {
+        const splitEl = document.getElementById('employeeWorkspaceSplit');
+        const panelEl = document.getElementById('employeeProfilePanel');
+        const panelBody = document.getElementById('employeeProfilePanelBody');
+        const panelLabel = document.getElementById('employeeProfilePanelLabel');
+        if (!panelEl || !panelBody) return;
+
+        const targetId = String(id);
+        const previousTabId = options.preserveTab && currentEmployeeProfileId === targetId
+            ? panelBody.querySelector('.profile-tab-item.active')?.id
+            : null;
+
+        currentEmployeeProfileId = targetId;
+        if (splitEl) {
+            splitEl.classList.add('is-detail-open');
+            splitEl.dataset.selectedEmployeeId = targetId;
+        }
+        panelEl.hidden = false;
+        delete panelBody.dataset.inlineEmployeeId;
+        if (panelLabel) panelLabel.textContent = 'Chi Tiết Hồ Sơ Nhân Sự';
+        syncSelectedEmployeeRow();
+
+        if (!options.silent && window.innerWidth < 1200) {
+            panelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        profileFetchController?.abort();
+        profileFetchController = new AbortController();
+        const signal = profileFetchController.signal;
 
         // Khung xương Skeleton Shimmer sang trọng 5 sao (Tuyệt đối không dùng ActivityIndicator)
-        modalBody.innerHTML = `
+        panelBody.innerHTML = `
             <div class="p-2">
                 <div class="d-flex align-items-center gap-3 p-4 rounded-4 mb-4" style="background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);">
-                    <div class="rounded-4 bg-white bg-opacity-25" style="width: 76px; height: 76px; animation: hotelPulse 1.2s infinite ease-in-out;"></div>
+                    <div class="rounded-4 bg-white bg-opacity-25" style="width: 72px; height: 72px; animation: hotelPulse 1.2s infinite ease-in-out;"></div>
                     <div class="flex-grow-1">
-                        <div class="rounded-pill bg-white bg-opacity-25 mb-2" style="width: 45%; height: 22px; animation: hotelPulse 1.2s infinite ease-in-out;"></div>
-                        <div class="rounded-pill bg-white bg-opacity-15" style="width: 65%; height: 16px; animation: hotelPulse 1.2s infinite ease-in-out;"></div>
+                        <div class="rounded-pill bg-white bg-opacity-25 mb-2" style="width: 55%; height: 22px; animation: hotelPulse 1.2s infinite ease-in-out;"></div>
+                        <div class="rounded-pill bg-white bg-opacity-15" style="width: 75%; height: 16px; animation: hotelPulse 1.2s infinite ease-in-out;"></div>
                     </div>
                 </div>
-                <div class="d-flex gap-2 mb-4 pb-2 border-bottom">
-                    <div class="rounded-pill bg-light border" style="width: 150px; height: 38px; animation: hotelPulse 1.2s infinite ease-in-out;"></div>
-                    <div class="rounded-pill bg-light border" style="width: 150px; height: 38px; animation: hotelPulse 1.2s infinite ease-in-out;"></div>
-                    <div class="rounded-pill bg-light border" style="width: 150px; height: 38px; animation: hotelPulse 1.2s infinite ease-in-out;"></div>
+                <div class="d-flex flex-wrap gap-2 mb-4 pb-2 border-bottom">
+                    <div class="rounded-pill bg-light border" style="width: 130px; height: 36px; animation: hotelPulse 1.2s infinite ease-in-out;"></div>
+                    <div class="rounded-pill bg-light border" style="width: 110px; height: 36px; animation: hotelPulse 1.2s infinite ease-in-out;"></div>
+                    <div class="rounded-pill bg-light border" style="width: 150px; height: 36px; animation: hotelPulse 1.2s infinite ease-in-out;"></div>
                 </div>
                 <div class="row g-3">
-                    <div class="col-md-6"><div class="rounded-4 bg-light border p-4" style="height: 180px; animation: hotelPulse 1.2s infinite ease-in-out;"></div></div>
-                    <div class="col-md-6"><div class="rounded-4 bg-light border p-4" style="height: 180px; animation: hotelPulse 1.2s infinite ease-in-out;"></div></div>
+                    <div class="col-12"><div class="rounded-4 bg-light border p-4" style="height: 180px; animation: hotelPulse 1.2s infinite ease-in-out;"></div></div>
                 </div>
             </div>
             <style>
@@ -302,28 +388,39 @@
             </style>
         `;
 
-        fetch('/NhanVien/ProfileModal/' + id)
+        fetch('/NhanVien/ProfileModal/' + encodeURIComponent(targetId), { signal })
             .then(res => {
                 if (!res.ok) throw new Error('Không thể tải thông tin nhân viên (Mã lỗi ' + res.status + ')');
                 return res.text();
             })
             .then(html => {
-                modalBody.innerHTML = html;
+                if (signal.aborted) return;
+                panelBody.innerHTML = html;
+                const empName = panelBody.querySelector('.profile-modal-hero h3')?.textContent?.trim();
+                if (panelLabel && empName) {
+                    panelLabel.textContent = empName;
+                }
                 if (message) {
                     const alert = document.createElement('div');
                     alert.className = 'alert alert-success';
                     alert.setAttribute('role', 'status');
                     alert.textContent = message;
-                    modalBody.prepend(alert);
-                    const tab = modalBody.querySelector('#tab-account-btn');
+                    panelBody.prepend(alert);
+                }
+                const targetTabSelector = options.tabSelector
+                    || (previousTabId ? '#' + previousTabId : null)
+                    || (message ? '#tab-account-btn' : null);
+                if (targetTabSelector) {
+                    const tab = panelBody.querySelector(targetTabSelector);
                     if (tab) bootstrap.Tab.getOrCreateInstance(tab).show();
                 }
                 if (window.HotelMotion && window.HotelMotion.applyEntrance) {
-                    window.HotelMotion.applyEntrance(modalBody);
+                    window.HotelMotion.applyEntrance(panelBody);
                 }
             })
             .catch(err => {
-                modalBody.innerHTML = `
+                if (err?.name === 'AbortError') return;
+                panelBody.innerHTML = `
                     <div class="alert alert-danger rounded-4 p-4 text-center my-3 border-0 shadow-sm">
                         <i class="bi bi-exclamation-triangle-fill fs-2 text-danger d-block mb-2"></i>
                         <h6 class="fw-bold">Lỗi tải dữ liệu hồ sơ</h6>
@@ -336,9 +433,9 @@
     function initPromotionPopup(body, employeeId) {
         const denied = body.querySelector('[data-promotion-denied]');
         if (denied) {
-            document.getElementById('employeeProfileModalLabel').textContent = 'Không thể gửi đề xuất';
+            document.getElementById('employeeProfilePanelLabel').textContent = 'Không thể gửi đề xuất';
             const back = denied.querySelector('[data-promotion-denied-back]');
-            back.addEventListener('click', () => openEmployeeProfile(employeeId));
+            back.addEventListener('click', () => openEmployeeProfile(employeeId, null, { tabSelector: '#tab-account-btn' }));
             back.focus();
             return;
         }
@@ -357,7 +454,7 @@
         };
         employee.addEventListener('change', filterContracts);
         filterContracts();
-        form.querySelector('[data-promotion-cancel]').addEventListener('click', () => openEmployeeProfile(employeeId));
+        form.querySelector('[data-promotion-cancel]').addEventListener('click', () => openEmployeeProfile(employeeId, null, { tabSelector: '#tab-account-btn' }));
         form.addEventListener('submit', async event => {
             event.preventDefault();
             const button = form.querySelector('[type="submit"]');
@@ -368,7 +465,7 @@
                 if ((response.headers.get('content-type') || '').includes('application/json')) {
                     const result = await response.json();
                     if (!result.success) throw new Error(result.message || 'Không thể gửi đề xuất.');
-                    openEmployeeProfile(employeeId, result.message);
+                    openEmployeeProfile(employeeId, result.message, { tabSelector: '#tab-account-btn' });
                     loadEmployeeTable({}, false);
                 } else {
                     body.innerHTML = await response.text();
@@ -385,13 +482,20 @@
         });
     }
 
-    document.getElementById('employeeProfileModalBody')?.addEventListener('click', async (event) => {
+    document.getElementById('employeeProfilePanelBody')?.addEventListener('click', async (event) => {
+        const inlineCancel = event.target.closest('[data-create-request-form] [data-bs-dismiss="modal"]');
+        if (inlineCancel) {
+            event.preventDefault();
+            const inlineEmpId = document.getElementById('employeeProfilePanelBody')?.dataset.inlineEmployeeId || currentEmployeeProfileId;
+            if (inlineEmpId) openEmployeeProfile(inlineEmpId, null, { tabSelector: '#tab-account-btn' });
+            return;
+        }
         const promotion = event.target.closest('[data-employee-promotion]');
         if (promotion) {
             event.preventDefault();
-            const body = document.getElementById('employeeProfileModalBody');
+            const body = document.getElementById('employeeProfilePanelBody');
             const employeeId = promotion.dataset.employeePromotion;
-            document.getElementById('employeeProfileModalLabel').textContent = 'Đề xuất thăng chức';
+            document.getElementById('employeeProfilePanelLabel').textContent = 'Đề xuất thăng chức';
             body.textContent = 'Đang tải biểu mẫu...';
             try {
                 const response = await fetch(promotion.href);
@@ -406,20 +510,27 @@
         const link = event.target.closest('[data-employee-request]');
         if (!link) return;
         event.preventDefault();
-        const body = document.getElementById('employeeProfileModalBody');
+        const body = document.getElementById('employeeProfilePanelBody');
         const employeeId = link.dataset.employeeRequest;
-        document.getElementById('employeeProfileModalLabel').textContent = 'Gửi yêu cầu cấp tài khoản';
+        body.dataset.inlineEmployeeId = employeeId;
+        document.getElementById('employeeProfilePanelLabel').textContent = 'Gửi yêu cầu cấp tài khoản';
         body.textContent = 'Đang tải biểu mẫu...';
         try {
             const response = await fetch(link.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             if (!response.ok) throw new Error('Không thể tải biểu mẫu gửi yêu cầu.');
             body.innerHTML = await response.text();
             if (body.querySelector('[data-account-request-unavailable]')) {
-                document.getElementById('employeeProfileModalLabel').textContent = 'Không thể yêu cầu cấp tài khoản';
+                document.getElementById('employeeProfilePanelLabel').textContent = 'Không thể yêu cầu cấp tài khoản';
+                const backBtn = document.createElement('button');
+                backBtn.type = 'button';
+                backBtn.className = 'btn btn-sm btn-outline-secondary rounded-pill px-3 mt-3';
+                backBtn.textContent = 'Quay lại hồ sơ';
+                backBtn.addEventListener('click', () => openEmployeeProfile(employeeId, null, { tabSelector: '#tab-account-btn' }));
+                body.appendChild(backBtn);
                 return;
             }
             window.initAccountRequestPopup(body, message => {
-                openEmployeeProfile(employeeId, message);
+                openEmployeeProfile(employeeId, message, { tabSelector: '#tab-account-btn' });
                 loadEmployeeTable({}, false);
             }, message => {
                 const alert = document.createElement('div');
@@ -490,7 +601,9 @@
             tempDiv.innerHTML = html;
             const newContainer = tempDiv.querySelector('#employeeTableContainer') || tempDiv.firstElementChild;
             if (!newContainer) throw new Error("Không tìm thấy bảng nhân sự.");
-            container.outerHTML = newContainer.outerHTML;
+            container.innerHTML = newContainer.innerHTML;
+            container.style.opacity = '1';
+            container.style.pointerEvents = 'auto';
 
             // Đồng bộ URL mà không reload trang web
             if (shouldPushState) {
@@ -504,10 +617,11 @@
                 toolbarCount.innerHTML = newBadge.innerHTML;
             }
 
+            syncSelectedEmployeeRow();
+
             // Kích hoạt hiệu ứng xuất hiện mượt mà
             if (window.HotelMotion && window.HotelMotion.applyEntrance) {
-                const updatedContainer = document.getElementById('employeeTableContainer');
-                if (updatedContainer) window.HotelMotion.applyEntrance(updatedContainer);
+                window.HotelMotion.applyEntrance(container);
             }
             return true;
         })
@@ -598,6 +712,19 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('employeeProfileCloseBtn')?.addEventListener('click', closeEmployeeProfile);
+        document.getElementById('employeeProfileFooterCloseBtn')?.addEventListener('click', closeEmployeeProfile);
+
+        const tableContainer = document.getElementById('employeeTableContainer');
+        if (tableContainer) {
+            new MutationObserver(() => syncSelectedEmployeeRow()).observe(tableContainer, { childList: true });
+        }
+
+        const initialEmployeeId = document.getElementById('employeeWorkspaceSplit')?.dataset.selectedEmployeeId;
+        if (initialEmployeeId) {
+            openEmployeeProfile(initialEmployeeId, null, { silent: true });
+        }
+
         // Chặn submit mặc định của form để không bị reload toàn trang
         const form = document.querySelector('.catalog-toolbar form[method="get"]');
         if (form) {

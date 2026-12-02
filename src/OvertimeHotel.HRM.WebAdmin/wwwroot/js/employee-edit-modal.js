@@ -11,7 +11,6 @@
 
     let currentForm = null;
     let isSaving = false;
-    let openedFromProfileModal = false;
     let currentEmployeeId = null;
 
     function showError(message) {
@@ -124,16 +123,6 @@
         const employeeIdMatch = editUrl.match(/\/(\d+)(\?|$)/);
         const employeeId = employeeIdMatch ? employeeIdMatch[1] : null;
 
-        // If profile modal is currently open, close it and record that we came from profile
-        const profileModalEl = document.getElementById('employeeProfileModal');
-        if (profileModalEl && profileModalEl.classList.contains('show')) {
-            openedFromProfileModal = true;
-            const profileModal = bootstrap.Modal.getInstance(profileModalEl);
-            if (profileModal) profileModal.hide();
-        } else {
-            openedFromProfileModal = false;
-        }
-
         void loadEditForm(editUrl, employeeName, employeeId);
     }, true);
 
@@ -200,11 +189,14 @@
                     window.location.reload();
                 }
 
-                // If opened from profile modal, reopen profile modal with updated data
-                if (openedFromProfileModal && currentEmployeeId && typeof window.openEmployeeProfile === 'function') {
-                    setTimeout(() => {
-                        window.openEmployeeProfile(currentEmployeeId, 'Đã cập nhật thông tin hồ sơ.');
-                    }, 400);
+                // Refresh right-hand profile sub main-form if this employee is currently selected
+                if (currentEmployeeId
+                    && window.getActiveEmployeeProfileId?.() === String(currentEmployeeId)
+                    && typeof window.openEmployeeProfile === 'function') {
+                    window.openEmployeeProfile(currentEmployeeId, 'Đã cập nhật thông tin hồ sơ.', {
+                        silent: true,
+                        preserveTab: true
+                    });
                 }
             } else {
                 throw new Error('Không thể lưu hồ sơ. Vui lòng kiểm tra lại dữ liệu.');
