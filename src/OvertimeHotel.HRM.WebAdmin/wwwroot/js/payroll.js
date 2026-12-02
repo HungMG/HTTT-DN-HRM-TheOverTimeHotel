@@ -5,6 +5,9 @@
     "use strict";
 
     var DETAIL_PARTIAL_URL = "/BangLuong/DetailPartial";
+    var DETAIL_PAGE_URL = "/BangLuong/Detail";
+    var PRINT_PAGE_URL = "/BangLuong/Print";
+    var reloadModalPayslip = null;
 
     // ------------------------------------------------------------------
     // TOAST POPUP THÔNG BÁO HOÀNG GIA (THE OVERTIME HOTEL)
@@ -483,6 +486,61 @@
         }
     }
 
+    // ------------------------------------------------------------------
+    // ĐỔI KỲ LƯƠNG (THÁNG / NĂM) CHO CÙNG NHÂN VIÊN TRONG POPUP & TRANG RIÊNG
+    // ------------------------------------------------------------------
+    function initPeriodSwitching() {
+        document.addEventListener("change", function (event) {
+            var control = event.target.closest("[data-payslip-period-month], [data-payslip-period-year]");
+            if (!control) return;
+
+            var switcher = control.closest("[data-payslip-period-switcher]");
+            if (!switcher) return;
+
+            var periods = [];
+            try {
+                periods = JSON.parse(switcher.getAttribute("data-payslip-periods") || "[]");
+            } catch (e) {
+                return;
+            }
+            if (!Array.isArray(periods) || periods.length === 0) return;
+
+            var yearSelect = switcher.querySelector("[data-payslip-period-year]");
+            var monthSelect = switcher.querySelector("[data-payslip-period-month]");
+            if (!yearSelect || !monthSelect) return;
+
+            var selectedYear = parseInt(yearSelect.value, 10);
+            var selectedMonth = parseInt(monthSelect.value, 10);
+            var targetPeriod = null;
+
+            if (control === yearSelect) {
+                targetPeriod = periods.find(function (p) {
+                    return p.nam === selectedYear && p.thang === selectedMonth;
+                }) || periods.find(function (p) {
+                    return p.nam === selectedYear;
+                });
+            } else {
+                targetPeriod = periods.find(function (p) {
+                    return p.nam === selectedYear && p.thang === selectedMonth;
+                });
+            }
+
+            var currentId = switcher.getAttribute("data-current-payslip-id");
+            if (!targetPeriod || String(targetPeriod.id) === String(currentId)) return;
+
+            var tabsBar = switcher.closest(".payslip-tabs");
+            var activeTab = tabsBar ? tabsBar.querySelector(".payslip-tab.is-active") : null;
+            var activeTabKey = activeTab ? (activeTab.getAttribute("data-payslip-tab") || "tongquan") : "tongquan";
+
+            if (switcher.closest("#payslipDetailModal") && typeof reloadModalPayslip === "function") {
+                reloadModalPayslip(targetPeriod.id, activeTabKey);
+            } else {
+                window.location.href = DETAIL_PAGE_URL + "/" + encodeURIComponent(targetPeriod.id)
+                    + "?tab=" + encodeURIComponent(activeTabKey);
+            }
+        });
+    }
+
     function initModal() {
         var modal = document.getElementById("payslipDetailModal");
         if (!modal) return;
@@ -504,6 +562,19 @@
             : null;
 
         var activeRequest = null;
+
+        function setHeaderLinks(id, tabKey) {
+            if (!id) return;
+            printBtn.setAttribute("data-payslip-href", PRINT_PAGE_URL + "/" + encodeURIComponent(id));
+            printBtn.classList.remove("d-none");
+
+            if (pageLink) {
+                var pageUrl = DETAIL_PAGE_URL + "/" + encodeURIComponent(id)
+                    + (tabKey ? "?tab=" + encodeURIComponent(tabKey) : "");
+                pageLink.setAttribute("href", pageUrl);
+                pageLink.classList.remove("d-none");
+            }
+        }
 
         function setHeaderFromRow(row) {
             var name = row.getAttribute("data-payslip-name") || "Phiếu lương";
@@ -538,13 +609,11 @@
             errorBox.textContent = "";
         }
 
-        function openDetail(row) {
-            var id = row.getAttribute("data-payslip-id");
+        function loadPayslipDetail(id, preserveTabKey) {
             if (!id) return;
 
-            setHeaderFromRow(row);
+            setHeaderLinks(id, preserveTabKey);
             showLoading();
-            if (bootstrapModal) bootstrapModal.show();
 
             if (activeRequest) activeRequest.abort();
             var controller = new AbortController();
@@ -562,9 +631,11 @@
                 .then(function (html) {
                     // Trang trả về là HTML phiếu lương; nội dung là dữ liệu, không phải lệnh.
                     body.innerHTML = html;
-                    // Thẻ <script> chèn qua innerHTML không tự chạy — chép lại thủ công.
+                    // Thẻ <script> JS chèn qua innerHTML không tự chạy — chép lại thủ công (bỏ qua JSON metadata).
                     body.querySelectorAll("script").forEach(function (old) {
+                        if (old.type && old.type !== "text/javascript" && old.type !== "module") return;
                         var s = document.createElement("script");
+                        if (old.type) s.type = old.type;
                         if (old.src) s.src = old.src;
                         else s.textContent = old.textContent;
                         old.replaceWith(s);
@@ -572,6 +643,11 @@
                     body.hidden = false;
                     loading.hidden = true;
                     activeRequest = null;
+
+                    if (preserveTabKey) {
+                        var tab = body.querySelector(".payslip-tab[data-payslip-tab='" + CSS.escape(preserveTabKey) + "']");
+                        if (tab) switchPayslipTab(tab);
+                    }
                     if (window.PayrollUI && typeof window.PayrollUI.checkDetailToasts === "function") {
                         window.PayrollUI.checkDetailToasts(body);
                     }
@@ -583,6 +659,19 @@
                     errorBox.classList.remove("d-none");
                     activeRequest = null;
                 });
+        }
+
+        reloadModalPayslip = function (nextId, preserveTabKey) {
+            loadPayslipDetail(nextId, preserveTabKey);
+        };
+
+        function openDetail(row) {
+            var id = row.getAttribute("data-payslip-id");
+            if (!id) return;
+
+            setHeaderFromRow(row);
+            if (bootstrapModal) bootstrapModal.show();
+            loadPayslipDetail(id, null);
         }
 
         // Mở popup khi bấm vào dòng hoặc tên nhân viên (chặn điều hướng mặc định).
@@ -618,6 +707,7 @@
             initPayrollConfirmations();
             initListRefresh();
             initTabSwitching();
+            initPeriodSwitching();
             initModal();
         });
     } else {
@@ -625,6 +715,7 @@
         initPayrollConfirmations();
         initListRefresh();
         initTabSwitching();
+        initPeriodSwitching();
         initModal();
     }
 })();

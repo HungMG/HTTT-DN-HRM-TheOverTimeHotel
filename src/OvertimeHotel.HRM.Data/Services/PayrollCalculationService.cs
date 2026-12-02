@@ -1653,48 +1653,8 @@ public class PayrollCalculationService(AppDbContext context) : IPayrollCalculati
         return (fileName, bytes);
     }
 
-    private static readonly ChineseLunisolarCalendar LunarCalendar = new();
+    private static bool IsHoliday(DateOnly date) => HolidayCalendar.IsHoliday(date);
 
-    private static bool IsHoliday(DateOnly date)
-    {
-        // 1. Danh mục ngày lễ Dương lịch cơ bản tại Việt Nam
-        if (date.Month == 1 && date.Day == 1) return true; // Tết Dương lịch
-        if (date.Month == 4 && date.Day == 30) return true; // Ngày Chiến thắng 30/4
-        if (date.Month == 5 && date.Day == 1) return true; // Quốc tế Lao động 1/5
-        if (date.Month == 9 && (date.Day == 1 || date.Day == 2 || date.Day == 3)) return true; // Quốc khánh 2/9
-
-        // 2. Danh mục ngày lễ Âm lịch (Giỗ Tổ Hùng Vương 10/3 ÂL & Tết Nguyên Đán)
-        try
-        {
-            var dt = date.ToDateTime(TimeOnly.MinValue);
-            var lYear = LunarCalendar.GetYear(dt);
-            var lMonth = LunarCalendar.GetMonth(dt);
-            var lDay = LunarCalendar.GetDayOfMonth(dt);
-            var leapMonth = LunarCalendar.GetLeapMonth(lYear);
-
-            var actualMonth = lMonth;
-            if (leapMonth > 0 && lMonth >= leapMonth)
-            {
-                if (lMonth == leapMonth)
-                    actualMonth = -1; // Tháng nhuận không tính lễ chính
-                else
-                    actualMonth = lMonth - 1;
-            }
-
-            // Giỗ Tổ Hùng Vương: 10/3 Âm lịch
-            if (actualMonth == 3 && lDay == 10) return true;
-
-            // Tết Nguyên Đán: 29, 30 tháng Chạp đến hết mùng 5 tháng Giêng
-            if (actualMonth == 12 && lDay >= 29) return true;
-            if (actualMonth == 1 && lDay is >= 1 and <= 5) return true;
-        }
-        catch
-        {
-            // Tránh ngắt tiến trình tính lương nếu ngày vượt quá biên hỗ trợ của ChineseLunisolarCalendar
-        }
-
-        return false;
-    }
 private static readonly string[] ManagerTitleKeywords =
     [
         "Trưởng", "Giám sát", "Quản lý", "Giám đốc", "Tổ trưởng", "Quản đốc", "Trưởng ca", "Bếp trưởng", "Leader", "Supervisor", "Manager", "Director"

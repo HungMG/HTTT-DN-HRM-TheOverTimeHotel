@@ -120,6 +120,10 @@ public class PhieuLuongDetailViewModel
     public ChiTietKhoanItemViewModel? MealAllowanceItem { get; set; }
     public decimal TienAnCa => MealAllowanceItem?.SoTien ?? 0m;
 
+    public ChiTietKhoanItemViewModel? HolidayWorkItem { get; set; }
+    public decimal TienLamNgayLe => HolidayWorkItem?.SoTien ?? 0m;
+    public List<HolidayShiftDetailItemViewModel> HolidayShiftDetails { get; set; } = [];
+
     public List<ChiTietKhoanItemViewModel> OtherAllowances { get; set; } = [];
     public List<ChiTietKhoanItemViewModel> EventAllowances { get; set; } = [];
     public decimal TongPhuCap { get; set; }
@@ -147,10 +151,21 @@ public class PhieuLuongDetailViewModel
     public string ThucNhanBangChu { get; set; } = string.Empty;
     public bool IsBalanced => Math.Abs(ThucNhan - (TongGross - TongKhauTru)) < 0.01m;
 
+    public List<PayslipPeriodOptionViewModel> AvailablePeriods { get; set; } = [];
+
     public AdjustSalaryItemInput AdjustInput { get; set; } = new();
 
     public string? SuccessMessage { get; set; }
     public string? ErrorMessage { get; set; }
+}
+
+public class PayslipPeriodOptionViewModel
+{
+    public int MaPhieuLuong { get; set; }
+    public int Thang { get; set; }
+    public int Nam { get; set; }
+    public string TrangThaiKy { get; set; } = string.Empty;
+    public string Label => $"Tháng {Thang:D2}/{Nam}";
 }
 
 public class ChiTietKhoanItemViewModel
@@ -235,6 +250,8 @@ public class PublishDraftPayrollInput
 
 public static class PayrollDisplayFormat
 {
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+
     public static string GetVietnameseDayOfWeek(DateOnly date) => date.DayOfWeek switch
     {
         DayOfWeek.Monday => "Thứ Hai",
@@ -246,6 +263,25 @@ public static class PayrollDisplayFormat
         DayOfWeek.Sunday => "Chủ Nhật",
         _ => ""
     };
+
+    public static string FormatTime(DateTimeOffset? value) =>
+        value?.ToOffset(VietnamOffset).ToString("HH:mm") ?? "--:--";
+}
+
+public class HolidayShiftDetailItemViewModel
+{
+    public DateOnly NgayLamViec { get; set; }
+    public string ThuTrongTuan => PayrollDisplayFormat.GetVietnameseDayOfWeek(NgayLamViec);
+    public string TenNgayLe { get; set; } = string.Empty;
+    public string TenCa { get; set; } = string.Empty;
+    public TimeOnly? GioBatDau { get; set; }
+    public TimeOnly? GioKetThuc { get; set; }
+    public decimal GioChuan { get; set; } = 8m;
+    public decimal HeSoPhuTroi { get; set; } = 2.0m;
+    public decimal DonGiaGio { get; set; }
+    public decimal ThanhTien { get; set; }
+    public DateTimeOffset? GioCheckIn { get; set; }
+    public DateTimeOffset? GioCheckOut { get; set; }
 }
 
 public class OvertimeShiftDetailItemViewModel

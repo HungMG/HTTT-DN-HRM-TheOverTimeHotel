@@ -183,10 +183,19 @@
                         <td class="text-muted small">@(Model.MealAllowanceItem?.GhiChu ?? "30.000đ/ngày công thực tế (Miễn thuế TNCN)")</td>
                         <td class="text-end font-num">@Model.TienAnCa.ToString("N0")</td>
                     </tr>
-                    @if (Model.OtherAllowances.Count > 0)
+                    @if (Model.HolidayWorkItem != null)
                     {
                         <tr>
                             <td>5</td>
+                            <td class="fw-semibold">@Model.HolidayWorkItem.TenKhoan</td>
+                            <td class="text-muted small">@Model.HolidayWorkItem.GhiChu (Miễn thuế TNCN)</td>
+                            <td class="text-end font-num">@Model.TienLamNgayLe.ToString("N0")</td>
+                        </tr>
+                    }
+                    @if (Model.OtherAllowances.Count > 0)
+                    {
+                        <tr>
+                            <td>@(Model.HolidayWorkItem != null ? 6 : 5)</td>
                             <td class="fw-semibold">Phụ cấp chức vụ &amp; điều hành</td>
                             <td class="text-muted small">@string.Join("; ", Model.OtherAllowances.Select(o => o.TenKhoan))</td>
                             <td class="text-end font-num">@Model.OtherAllowances.Sum(o => o.SoTien).ToString("N0")</td>

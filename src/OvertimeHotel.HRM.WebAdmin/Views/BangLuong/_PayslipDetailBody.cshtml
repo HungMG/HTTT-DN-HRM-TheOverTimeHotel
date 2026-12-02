@@ -32,7 +32,22 @@
     <div class="d-none" data-detail-toast="danger" data-detail-message="@Model.ErrorMessage"></div>
 }
 
-<!-- HÀNG TAB: chuyển tab tại chỗ, không nạp lại trang (Zero Full-Page Reload) -->
+@{
+    var periods = (Model.AvailablePeriods != null && Model.AvailablePeriods.Count > 0)
+        ? Model.AvailablePeriods
+        : [new OvertimeHotel.HRM.WebAdmin.Models.PayslipPeriodOptionViewModel
+        {
+            MaPhieuLuong = Model.MaPhieuLuong,
+            Thang = Model.Thang,
+            Nam = Model.Nam
+        }];
+    var availableYears = periods.Select(p => p.Nam).Distinct().OrderByDescending(y => y).ToList();
+    var monthsInCurrentYear = periods.Where(p => p.Nam == Model.Nam).OrderByDescending(p => p.Thang).ToList();
+    var periodsJson = System.Text.Json.JsonSerializer.Serialize(
+        periods.Select(p => new { id = p.MaPhieuLuong, thang = p.Thang, nam = p.Nam }));
+}
+
+<!-- HÀNG TAB & BỘ CHỌN KỲ LƯƠNG (THÁNG / NĂM): chuyển tab và đổi kỳ ngay tại chỗ -->
 <div class="payslip-tabs" role="tablist" aria-label="Các phần của phiếu lương">
     <button type="button" class="payslip-tab is-active" role="tab" aria-selected="true"
             data-payslip-tab="tongquan" aria-controls="@tabBase-tongquan">
@@ -52,6 +67,41 @@
             data-payslip-tab="dieuchinh" aria-controls="@tabBase-dieuchinh">
         <i class="bi bi-sliders" aria-hidden="true"></i> Điều chỉnh
     </button>
+
+    <div class="payslip-period-switcher"
+         data-payslip-period-switcher
+         data-current-payslip-id="@Model.MaPhieuLuong"
+         data-payslip-periods="@periodsJson">
+        <span class="payslip-period-label">
+            <i class="bi bi-calendar3" aria-hidden="true"></i> Kỳ lương
+        </span>
+        <select class="payslip-period-select" data-payslip-period-month aria-label="Chọn tháng xem phiếu lương">
+            @foreach (var p in monthsInCurrentYear)
+            {
+                if (p.Thang == Model.Thang)
+                {
+                    <option value="@p.Thang" selected>Tháng @p.Thang.ToString("D2")</option>
+                }
+                else
+                {
+                    <option value="@p.Thang">Tháng @p.Thang.ToString("D2")</option>
+                }
+            }
+        </select>
+        <select class="payslip-period-select" data-payslip-period-year aria-label="Chọn năm xem phiếu lương">
+            @foreach (var y in availableYears)
+            {
+                if (y == Model.Nam)
+                {
+                    <option value="@y" selected>Năm @y</option>
+                }
+                else
+                {
+                    <option value="@y">Năm @y</option>
+                }
+            }
+        </select>
+    </div>
 </div>
 
 <div class="payslip-tab-panes">
@@ -609,11 +659,143 @@
                     <div class="font-monospace fw-bold fs-6 text-dark">@Model.TienAnCa.ToString("N0") đ</div>
                 </div>
 
-                <!-- 5. Phụ cấp chức vụ / trách nhiệm / độc hại -->
+                @{
+                    var incomeIndex = 5;
+                }
+
+                <!-- Phụ cấp đi làm ngày Lễ, Tết (+200%) -->
+                @if (Model.TienLamNgayLe > 0 || Model.HolidayShiftDetails.Count > 0)
+                {
+                    var totalHolidayHours = Model.HolidayShiftDetails.Sum(x => x.GioChuan);
+                    <div class="py-2 border-bottom">
+                        <div class="d-flex justify-content-between align-items-center payslip-expandable-item"
+                             data-bs-toggle="collapse"
+                             data-bs-target="#@tabBase-holiday-collapse"
+                             role="button"
+                             aria-expanded="false"
+                             aria-controls="@tabBase-holiday-collapse">
+                            <div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="fw-semibold text-dark">@(incomeIndex++). Phụ cấp đi làm ngày Lễ, Tết (+200%)</span>
+                                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill" style="font-size: 0.65rem;">Miễn thuế TNCN</span>
+                                    @if (Model.HolidayShiftDetails.Count > 0)
+                                    {
+                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle rounded-pill px-2 py-0.5" style="font-size: 0.72rem;">
+                                            @Model.HolidayShiftDetails.Count ca (@totalHolidayHours.ToString("N1")h)
+                                        </span>
+                                    }
+                                </div>
+                                <div class="small text-muted d-flex align-items-center gap-2 flex-wrap mt-0.5">
+                                    <span>@(Model.HolidayWorkItem?.GhiChu ?? "Phụ trội +200% cho giờ làm trong ca ngày Lễ, Tết (tổng đạt 300%)")</span>
+                                    <span class="text-primary fs-7 d-inline-flex align-items-center">
+                                        <i class="bi bi-chevron-down me-1 payslip-chevron"></i> Xem chi tiết ngày lễ &amp; giờ làm
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="font-monospace fw-bold fs-6 text-dark">@Model.TienLamNgayLe.ToString("N0") đ</span>
+                                <i class="bi bi-chevron-down text-muted payslip-chevron"></i>
+                            </div>
+                        </div>
+
+                        <div class="collapse mt-2" id="@tabBase-holiday-collapse">
+                            <div class="border rounded-3 p-3 bg-white shadow-xs">
+                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 pb-1 border-bottom">
+                                    <span class="fw-semibold text-dark small">
+                                        <i class="bi bi-calendar-heart text-danger me-1"></i> Bảng chi tiết ngày Lễ, Tết đã đi làm
+                                    </span>
+                                    <span class="small text-muted">
+                                        Tổng cộng: <strong class="text-danger font-monospace">@Model.HolidayShiftDetails.Count ca (@totalHolidayHours.ToString("N1")h)</strong> &bull; <strong class="text-dark font-monospace">@Model.TienLamNgayLe.ToString("N0") đ</strong>
+                                    </span>
+                                </div>
+
+                                @if (Model.HolidayShiftDetails.Count > 0)
+                                {
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-hover align-middle mb-0 font-sans" style="font-size: 0.82rem;">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th class="ps-2">Ngày Lễ / Tết</th>
+                                                    <th>Ca làm việc</th>
+                                                    <th>Giờ quẹt thẻ</th>
+                                                    <th class="text-center">Số giờ làm</th>
+                                                    <th>Mức phụ trội</th>
+                                                    <th class="text-end pe-2">Thành tiền</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var h in Model.HolidayShiftDetails)
+                                                {
+                                                    <tr>
+                                                        <td class="ps-2 fw-semibold text-dark">
+                                                            <div>@h.NgayLamViec.ToString("dd/MM/yyyy") <span class="text-muted fw-normal">(@h.ThuTrongTuan)</span></div>
+                                                            <div class="text-danger small fw-medium">@h.TenNgayLe</div>
+                                                        </td>
+                                                        <td>
+                                                            <div class="fw-medium">@h.TenCa</div>
+                                                            @if (h.GioBatDau.HasValue && h.GioKetThuc.HasValue)
+                                                            {
+                                                                <div class="text-muted small">@h.GioBatDau.Value.ToString("HH:mm") - @h.GioKetThuc.Value.ToString("HH:mm")</div>
+                                                            }
+                                                        </td>
+                                                        <td>
+                                                            @if (h.GioCheckIn.HasValue || h.GioCheckOut.HasValue)
+                                                            {
+                                                                <div>
+                                                                    <span class="text-success"><i class="bi bi-box-arrow-in-right"></i> @PayrollDisplayFormat.FormatTime(h.GioCheckIn)</span>
+                                                                    <span class="text-muted mx-1">-</span>
+                                                                    <span class="text-danger"><i class="bi bi-box-arrow-left"></i> @PayrollDisplayFormat.FormatTime(h.GioCheckOut)</span>
+                                                                </div>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="text-muted">--:--</span>
+                                                            }
+                                                        </td>
+                                                        <td class="text-center font-monospace fw-semibold text-primary">
+                                                            @h.GioChuan.ToString("N1")h
+                                                        </td>
+                                                        <td>
+                                                            <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle rounded-pill">
+                                                                +@((h.HeSoPhuTroi * 100m).ToString("0"))% (tổng @(((h.HeSoPhuTroi + 1m) * 100m).ToString("0"))%)
+                                                            </span>
+                                                        </td>
+                                                        <td class="text-end pe-2 font-monospace fw-semibold text-dark">
+                                                            @h.ThanhTien.ToString("N0") đ
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                            <tfoot class="table-light fw-semibold">
+                                                <tr>
+                                                    <td colspan="3" class="ps-2">Tổng cộng (@Model.HolidayShiftDetails.Count ca làm ngày Lễ)</td>
+                                                    <td class="text-center font-monospace text-primary">@totalHolidayHours.ToString("N1")h</td>
+                                                    <td></td>
+                                                    <td class="text-end pe-2 font-monospace text-dark">@Model.TienLamNgayLe.ToString("N0") đ</td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+                                }
+                                else if (Model.HolidayWorkItem != null)
+                                {
+                                    <div class="bg-light rounded-3 p-2 small">
+                                        <div class="d-flex justify-content-between align-items-center py-1">
+                                            <span class="text-muted">&bull; @Model.HolidayWorkItem.TenKhoan (@Model.HolidayWorkItem.GhiChu)</span>
+                                            <span class="font-monospace fw-semibold">@Model.HolidayWorkItem.SoTien.ToString("N0") đ</span>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <!-- Phụ cấp chức vụ / trách nhiệm / độc hại -->
                 @if (Model.OtherAllowances.Count > 0)
                 {
                     <div class="py-2 border-bottom">
-                        <div class="fw-semibold text-dark mb-1">5. Phụ cấp chức danh &amp; vị trí</div>
+                        <div class="fw-semibold text-dark mb-1">@(incomeIndex++). Phụ cấp chức danh &amp; vị trí</div>
                         <div class="bg-light rounded-3 p-2 small">
                             @foreach (var pc in Model.OtherAllowances)
                             {
@@ -651,7 +833,7 @@
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <div>
                             <div class="fw-semibold text-dark d-flex align-items-center gap-2 flex-wrap">
-                                <span>6. Thù lao Sự kiện khách sạn (5★ Event Service)</span>
+                                <span>@(incomeIndex++). Thù lao Sự kiện khách sạn (5★ Event Service)</span>
                                 <span class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1" style="font-size: 0.7rem;">
                                     <i class="bi bi-stars text-warning me-1"></i>Theo quyết toán đã lưu
                                 </span>
@@ -701,7 +883,7 @@
                 <!-- 7. Tiền thưởng (Incentives / Service Charge) -->
                 <div class="py-2">
                     <div class="d-flex justify-content-between align-items-center">
-                        <div class="fw-semibold text-dark">7. Tiền thưởng khác &amp; Phí phục vụ</div>
+                        <div class="fw-semibold text-dark">@(incomeIndex++). Tiền thưởng khác &amp; Phí phục vụ</div>
                         <div class="font-monospace fw-bold fs-6 text-dark">@Model.BonusItems.Sum(b => b.SoTien).ToString("N0") đ</div>
                     </div>
                     @if (Model.BonusItems.Count > 0)

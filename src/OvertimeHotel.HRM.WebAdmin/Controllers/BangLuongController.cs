@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using OvertimeHotel.HRM.Core.Constants;
 using OvertimeHotel.HRM.Core.Models;
+using OvertimeHotel.HRM.Core.Policies;
 using OvertimeHotel.HRM.Core.Utilities;
 using Microsoft.EntityFrameworkCore;
 using OvertimeHotel.HRM.Core.Services;
@@ -30,16 +31,6 @@ public class BangLuongController(
 
     private string CurrentUserName =>
         User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "Người dùng";
-
-    // Quản trị viên hệ thống kiêm Ban Giám Đốc (Sếp phê duyệt, khóa sổ)
-    private static bool IsHoliday(DateOnly date)
-    {
-        if (date.Month == 1 && date.Day == 1) return true;
-        if (date.Month == 4 && date.Day == 30) return true;
-        if (date.Month == 5 && date.Day == 1) return true;
-        if (date.Month == 9 && (date.Day == 1 || date.Day == 2 || date.Day == 3)) return true;
-        return false;
-    }
 
     // Ban Giám Đốc / Sếp có thẩm quyền phê duyệt bảng lương
     private bool IsBoss => PayrollAuthorization.CanApprove(User);
@@ -261,6 +252,8 @@ public class BangLuongController(
 
         var nightItem = details.FirstOrDefault(d => d.MaLoaiOt == 4);
         var mealItem = details.FirstOrDefault(d => d.MaPhuCap == 1);
+        var holidayItem = details.FirstOrDefault(d =>
+            d.LoaiKhoan == "PHU_CAP" && (d.MaLoaiOt == 3 || d.TenKhoanLuu.StartsWith("Phụ cấp đi làm ngày Lễ")));
 
         var eventItems = details
             .Where(d => (d.LoaiKhoan == "PHU_CAP" && d.TenKhoanLuu.StartsWith("Phụ cấp sự kiện"))
@@ -285,7 +278,7 @@ public class BangLuongController(
             }).ToList();
 
         var otherAllowances = details
-            .Where(d => d.LoaiKhoan == "PHU_CAP" && d != nightItem && d != mealItem && !eventItems.Any(e => e.MaChiTiet == d.MaChiTiet))
+            .Where(d => d.LoaiKhoan == "PHU_CAP" && d != nightItem && d != mealItem && d != holidayItem && !eventItems.Any(e => e.MaChiTiet == d.MaChiTiet))
             .Select(d => new ChiTietKhoanItemViewModel
             {
                 MaChiTiet = d.MaChiTiet,
@@ -382,8 +375,14 @@ public class BangLuongController(
         decimal gioOtNgayLe = 0;
         var overtimeShiftDetails = new List<OvertimeShiftDetailItemViewModel>();
         var nightShiftDetails = new List<NightShiftDetailItemViewModel>();
+        var holidayShiftDetails = new List<HolidayShiftDetailItemViewModel>();
         var donGiaNgay = payslip.LuongCoBan > 0 ? (payslip.LuongCoBan / 26m) : 0m;
         var donGiaGio = donGiaNgay > 0 ? (donGiaNgay / 8m) : 0m;
+        var holidayOtRate = await _context.CauHinhTangCas.AsNoTracking()
+            .Where(x => x.MaLoaiOt == 3 && x.HeSo > 0)
+            .Select(x => (decimal?)x.HeSo)
+            .FirstOrDefaultAsync() ?? SalaryConstants.OVERTIME_HOLIDAY_RATE;
+        var heSoPhuTroiLe = Math.Max(0m, holidayOtRate - 1.0m);
 
         if (ky != null)
         {
@@ -433,11 +432,11 @@ public class BangLuongController(
                     tongGioOt += ot;
                     string loaiOt;
                     decimal heSo;
-                    if (IsHoliday(s.NgayLamViec))
+                    if (HolidayCalendar.IsHoliday(s.NgayLamViec))
                     {
                         gioOtNgayLe += ot;
                         loaiOt = "Làm thêm ngày Lễ, Tết";
-                        heSo = 3.0m;
+                        heSo = holidayOtRate;
                     }
                     else if (s.NgayLamViec.DayOfWeek == DayOfWeek.Sunday)
                     {
@@ -494,6 +493,29 @@ public class BangLuongController(
                         ThanhTien = thanhTien,
                         GioCheckIn = s.ChamCong?.GioCheckIn,
                         GioCheckOut = s.ChamCong?.GioCheckOut
+                    });
+                }
+
+                foreach (var s in empShifts
+                    .Where(s => HolidayCalendar.IsHoliday(s.NgayLamViec) && s.ChamCong is { GioCheckIn: not null, GioCheckOut: not null })
+                    .OrderBy(s => s.NgayLamViec)
+                    .ThenBy(s => s.BatDauDuKien))
+                {
+                    var gioChuan = s.CaLamViec?.GioLamChuan ?? 8m;
+                    var thanhTien = Math.Round(gioChuan * donGiaGio * heSoPhuTroiLe, MidpointRounding.AwayFromZero);
+                    holidayShiftDetails.Add(new HolidayShiftDetailItemViewModel
+                    {
+                        NgayLamViec = s.NgayLamViec,
+                        TenNgayLe = HolidayCalendar.GetHolidayName(s.NgayLamViec) ?? "Ngày Lễ, Tết",
+                        TenCa = s.CaLamViec?.TenCa ?? "Ca làm việc",
+                        GioBatDau = s.CaLamViec?.GioBatDau,
+                        GioKetThuc = s.CaLamViec?.GioKetThuc,
+                        GioChuan = gioChuan,
+                        HeSoPhuTroi = heSoPhuTroiLe,
+                        DonGiaGio = donGiaGio,
+                        ThanhTien = thanhTien,
+                        GioCheckIn = s.ChamCong!.GioCheckIn,
+                        GioCheckOut = s.ChamCong.GioCheckOut
                     });
                 }
             }
@@ -581,6 +603,15 @@ public class BangLuongController(
                 SoTien = mealItem.SoTien,
                 GhiChu = mealItem.GhiChu
             } : null,
+            HolidayWorkItem = holidayItem != null ? new ChiTietKhoanItemViewModel
+            {
+                MaChiTiet = holidayItem.MaChiTiet,
+                LoaiKhoan = holidayItem.LoaiKhoan ?? holidayItem.LoaiKhoanLuu,
+                TenKhoan = holidayItem.TenKhoanLuu,
+                SoTien = holidayItem.SoTien,
+                GhiChu = holidayItem.GhiChu
+            } : null,
+            HolidayShiftDetails = holidayShiftDetails,
             OtherAllowances = otherAllowances,
             EventAllowances = eventItems,
             TongPhuCap = payslip.TongPhuCap,
@@ -594,6 +625,7 @@ public class BangLuongController(
             TongKhauTru = payslip.TongKhauTru,
             ThucNhan = payslip.ThucNhan,
             ThucNhanBangChu = VietnameseNumberToWords.ConvertToWords(payslip.ThucNhan),
+            AvailablePeriods = await LoadAvailablePeriodsAsync(payslip.MaNhanVien),
             AdjustInput = new AdjustSalaryItemInput { MaPhieuLuong = payslip.MaPhieuLuong },
             CanEdit = IsHR && ky != null && ky.TrangThai != SalaryConstants.PERIOD_LOCKED && ky.TrangThai != "DA_DUYET"
                 && !ky.NgayGuiDuyet.HasValue && !ky.NgayDuyet.HasValue,
@@ -603,6 +635,47 @@ public class BangLuongController(
         };
 
         return (null, model);
+    }
+
+    /// <summary>
+    /// Lấy danh sách các kỳ lương (tháng/năm) mà nhân viên có phiếu lương và người xem hiện tại được phép truy cập.
+    /// </summary>
+    private async Task<List<PayslipPeriodOptionViewModel>> LoadAvailablePeriodsAsync(int maNhanVien)
+    {
+        var rawPeriods = await _context.PhieuLuongs
+            .AsNoTracking()
+            .Where(p => p.MaNhanVien == maNhanVien && p.KyLuong != null)
+            .Select(p => new
+            {
+                p.MaPhieuLuong,
+                p.MaNhanVien,
+                p.TrangThai,
+                Thang = p.KyLuong!.Thang,
+                Nam = p.KyLuong!.Nam,
+                TrangThaiKy = p.KyLuong!.TrangThai,
+                HasNgayDuyet = p.KyLuong!.NgayDuyet.HasValue
+            })
+            .OrderByDescending(p => p.Nam)
+            .ThenByDescending(p => p.Thang)
+            .ThenByDescending(p => p.MaPhieuLuong)
+            .ToListAsync();
+
+        var isManager = User.IsInRole("Manager");
+        var managerEmployeeId = isManager ? CurrentEmployeeId() : null;
+
+        return rawPeriods
+            .Where(p => !isManager
+                || ManagerPayrollAccess.CanView(User, managerEmployeeId, p.MaNhanVien, p.TrangThai, p.HasNgayDuyet))
+            .GroupBy(p => new { p.Nam, p.Thang })
+            .Select(g => g.First())
+            .Select(p => new PayslipPeriodOptionViewModel
+            {
+                MaPhieuLuong = p.MaPhieuLuong,
+                Thang = p.Thang,
+                Nam = p.Nam,
+                TrangThaiKy = p.TrangThaiKy ?? string.Empty
+            })
+            .ToList();
     }
 
     [HttpGet]
