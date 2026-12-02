@@ -11,7 +11,7 @@
 
 <div class="in-place-container" data-baocao-board
      data-ky="@Model.KyBaoCao" data-nam="@Model.Nam" data-thang="@Model.Thang"
-     data-quy="@Model.Quy" data-phong-ban="@Model.PhongBanId" data-tab="@Model.Tab">
+     data-quy="@(Model.KyBaoCao == "QUY" ? (Model.Quy ?? 0).ToString() : "")" data-phong-ban="@Model.PhongBanId" data-tab="@Model.Tab">
     @* Payload cho ECharts. Controller serialize bằng encoder mặc định của System.Text.Json
        nên ký tự '<' đã thành < — tên phòng ban / tên sự kiện do người dùng nhập
        không thể đóng thẻ script này. *@
@@ -434,7 +434,11 @@
 
             <div class="baocao-grid-2">
                 <section class="catalog-card shadow-sm">
-                    <div class="catalog-toolbar"><h2 class="baocao-card-title">Định mức và lương đã tính theo tháng</h2></div>
+                    <div class="catalog-toolbar">
+                        <h2 class="baocao-card-title">
+                            @(Model.KyBaoCao == "QUY" && Model.Quy == null ? "Định mức và lương đã tính theo quý" : "Định mức và lương đã tính theo tháng")
+                        </h2>
+                    </div>
                     <div class="baocao-chart" data-chart="quy-luong-series" style="height:340px"></div>
                 </section>
                 <section class="catalog-card shadow-sm">

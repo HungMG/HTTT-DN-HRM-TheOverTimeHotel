@@ -779,7 +779,10 @@
     var data = board ? board.dataset : {};
     ["ky", "nam", "thang", "quy", "phongBan"].forEach(function (key) {
       var field = filterForm.querySelector('select[name="' + key + '"]');
-      if (field) field.value = data[key] !== undefined ? data[key] : (targetUrl.searchParams.get(key) || "");
+      if (!field) return;
+      var nextValue = data[key] !== undefined ? data[key] : (targetUrl.searchParams.get(key) || "");
+      if (key === "quy" && nextValue === "") return;
+      field.value = nextValue;
     });
     syncPeriodFields();
     var tab = normalizeTab(preserveTab ? activeTab : (data.tab || targetUrl.searchParams.get("tab")));

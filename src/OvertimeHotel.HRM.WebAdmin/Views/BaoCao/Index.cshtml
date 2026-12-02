@@ -91,13 +91,18 @@
                 </select>
             </div>
 
+            @{
+                var defaultQuarter = ((DateTime.Today.Month - 1) / 3) + 1;
+            }
             <div class="baocao-field" data-baocao-quarter-field hidden="@(Model.KyBaoCao != "QUY")">
                 <label for="baocaoQuy">Quý</label>
                 <select name="quy" id="baocaoQuy" class="form-select form-select-sm"
                         disabled="@(Model.KyBaoCao != "QUY")">
+                    <option value="0" selected="@(Model.KyBaoCao == "QUY" && Model.Quy == null)">Tất cả</option>
                     @for (var q = 1; q <= 4; q++)
                     {
-                        <option value="@q" selected="@(q == Model.Quy)">Quý @q</option>
+                        var isSelected = Model.KyBaoCao == "QUY" ? q == Model.Quy : q == defaultQuarter;
+                        <option value="@q" selected="@isSelected">Quý @q</option>
                     }
                 </select>
             </div>

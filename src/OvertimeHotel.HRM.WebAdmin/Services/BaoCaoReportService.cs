@@ -46,6 +46,31 @@ public sealed class BaoCaoReportService
         _logger = logger;
     }
 
+    private static (int Year, string PeriodKind, int? Month, int? Quarter, DateOnly From, DateOnly To, string PeriodLabel)
+        ResolveReportPeriod(DateOnly today, string? ky, int? nam, int? thang, int? quy)
+    {
+        var year = nam is >= 2000 and <= 2200 ? nam.Value : today.Year;
+        var periodKind = (ky ?? "THANG").ToUpperInvariant() switch
+        {
+            "QUY" => "QUY",
+            "NAM" => "NAM",
+            _ => "THANG"
+        };
+
+        int? month = periodKind == "THANG" ? Math.Clamp(thang ?? today.Month, 1, 12) : null;
+        int? quarter = periodKind == "QUY"
+            ? (quy == 0 ? null : Math.Clamp(quy ?? ((today.Month - 1) / 3) + 1, 1, 4))
+            : null;
+
+        var (from, to, periodLabel) = ReportPolicy.ResolvePeriodRange(year, quarter, month);
+        if (periodKind == "QUY" && quarter is null)
+        {
+            periodLabel = $"Tất cả quý · Năm {year}";
+        }
+
+        return (year, periodKind, month, quarter, from, to, periodLabel);
+    }
+
     /// <summary>
     /// Dựng toàn bộ sáu báo cáo cho kỳ và phạm vi đã chọn. Kết quả được đệm 60 giây theo
     /// khóa gồm đủ tham số, vì các báo cáo này quét lượng lớn dữ liệu chấm công và phiếu lương.
@@ -67,18 +92,8 @@ public sealed class BaoCaoReportService
         var roleLabel = ResolveRoleLabel(role);
 
         // ── Chuẩn hóa bộ lọc kỳ ──────────────────────────────────────────────
-        var year = nam is >= 2000 and <= 2200 ? nam.Value : today.Year;
-        var periodKind = (ky ?? "THANG").ToUpperInvariant() switch
-        {
-            "QUY" => "QUY",
-            "NAM" => "NAM",
-            _ => "THANG"
-        };
-
-        int? month = periodKind == "THANG" ? Math.Clamp(thang ?? today.Month, 1, 12) : null;
-        int? quarter = periodKind == "QUY" ? Math.Clamp(quy ?? ((today.Month - 1) / 3) + 1, 1, 4) : null;
-
-        var (from, to, periodLabel) = ReportPolicy.ResolvePeriodRange(year, quarter, month);
+        var (year, periodKind, month, quarter, from, to, periodLabel) =
+            ResolveReportPeriod(today, ky, nam, thang, quy);
 
         // Phạm vi phòng ban: Quản lý bị ghép cứng vào bộ phận của mình nên tham số URL vô hiệu.
         int? departmentId = scope.IsWholeHotel
@@ -86,7 +101,7 @@ public sealed class BaoCaoReportService
             : scope.DepartmentId;
 
         var cacheKey = string.Join('|',
-            "BaoCaoMetrics_V2", role ?? "-", canViewPayroll, year, month, quarter, departmentId, today.DayNumber,
+            "BaoCaoMetrics_V2", role ?? "-", canViewPayroll, periodKind, year, month, quarter, departmentId, today.DayNumber,
             _cache.Get<string>(PayrollBudgetService.RevisionKey) ?? "initial");
 
         if (_cache.TryGetValue(cacheKey, out BaoCaoViewModel? cached) && cached is not null)
@@ -149,7 +164,7 @@ public sealed class BaoCaoReportService
 
             if (model.CanViewPayrollFund)
             {
-                model.QuyLuong = await BuildQuyLuongAsync(from, to, year, quarter, month, departmentId);
+                model.QuyLuong = await BuildQuyLuongAsync(from, to, year, quarter, month, departmentId, periodKind);
             }
 
             model.SuKien = await BuildSuKienAsync(from, to, scope, departmentId);
@@ -571,7 +586,8 @@ public sealed class BaoCaoReportService
         int year,
         int? quarter,
         int? month,
-        int? departmentId)
+        int? departmentId,
+        string periodKind = "THANG")
     {
         var phieuLuong = await _context.PhieuLuongs
             .AsNoTracking()
@@ -671,15 +687,37 @@ public sealed class BaoCaoReportService
         var variance = ReportPolicy.BudgetVariance(gross, budget);
         var soThang = ReportPolicy.MonthsInPeriod(from, to);
 
-        var series = new List<QuyLuongSeriesItem>(to.Month - from.Month + 1);
-        for (var m = from.Month; m <= to.Month; m++)
+        var series = new List<QuyLuongSeriesItem>();
+        if (periodKind == "QUY" && quarter is null)
         {
-            series.Add(new QuyLuongSeriesItem
+            for (var q = 1; q <= 4; q++)
             {
-                Nhan = $"T{m:00}",
-                NganSach = BudgetBetween(new DateOnly(year, m, 1), new DateOnly(year, m, DateTime.DaysInMonth(year, m))),
-                ThucChi = phieuLuong.Where(p => p.Thang == m).Sum(Gross)
-            });
+                var startM = (q - 1) * 3 + 1;
+                var endM = q * 3;
+                decimal qBudget = 0m;
+                for (var m = startM; m <= endM; m++)
+                {
+                    qBudget += BudgetBetween(new DateOnly(year, m, 1), new DateOnly(year, m, DateTime.DaysInMonth(year, m)));
+                }
+                series.Add(new QuyLuongSeriesItem
+                {
+                    Nhan = $"Quý {q}",
+                    NganSach = qBudget,
+                    ThucChi = phieuLuong.Where(p => p.Thang >= startM && p.Thang <= endM).Sum(Gross)
+                });
+            }
+        }
+        else
+        {
+            for (var m = from.Month; m <= to.Month; m++)
+            {
+                series.Add(new QuyLuongSeriesItem
+                {
+                    Nhan = $"T{m:00}",
+                    NganSach = BudgetBetween(new DateOnly(year, m, 1), new DateOnly(year, m, DateTime.DaysInMonth(year, m))),
+                    ThucChi = phieuLuong.Where(p => p.Thang == m).Sum(Gross)
+                });
+            }
         }
 
         // Phân rã theo phòng ban: kết hợp cả phòng có phiếu lương và phòng có hợp đồng định mức
@@ -1386,17 +1424,8 @@ public sealed class BaoCaoReportService
         bool canViewPayroll = false)
     {
         var today = DateOnly.FromDateTime(HotelEventRules.Local(DateTimeOffset.UtcNow));
-        var year = nam is >= 2000 and <= 2200 ? nam.Value : today.Year;
-        var periodKind = (ky ?? "THANG").ToUpperInvariant() switch
-        {
-            "QUY" => "QUY",
-            "NAM" => "NAM",
-            _ => "THANG"
-        };
-
-        int? month = periodKind == "THANG" ? Math.Clamp(thang ?? today.Month, 1, 12) : null;
-        int? quarter = periodKind == "QUY" ? Math.Clamp(quy ?? ((today.Month - 1) / 3) + 1, 1, 4) : null;
-        var (from, to, periodLabel) = ReportPolicy.ResolvePeriodRange(year, quarter, month);
+        var (year, _, _, _, from, to, periodLabel) =
+            ResolveReportPeriod(today, ky, nam, thang, quy);
 
         int? departmentId = scope.IsWholeHotel ? (phongBan is > 0 ? phongBan : null) : scope.DepartmentId;
 
