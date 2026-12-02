@@ -554,6 +554,7 @@ public partial class HopDongController : Controller
                 .ThenInclude(nv => nv!.PhongBan)
             .Include(c => c.NhanVien)
                 .ThenInclude(nv => nv!.ChucVu)
+            .Include(c => c.PhuLucLuongs)
             .FirstOrDefaultAsync(c => c.MaHopDong == id);
 
         if (contract == null || contract.NhanVien == null)
@@ -592,7 +593,8 @@ public partial class HopDongController : Controller
             State = state,
             IsRenewed = isRenewed,
             PreviousContract = previousContract,
-            NextContract = nextContract
+            NextContract = nextContract,
+            AmendmentCount = contract.PhuLucLuongs.Count
         };
 
         return PartialView("_ContractDetailsModalContent", model);
@@ -607,6 +609,7 @@ public partial class HopDongController : Controller
                 .ThenInclude(nv => nv!.PhongBan)
             .Include(c => c.NhanVien)
                 .ThenInclude(nv => nv!.ChucVu)
+            .Include(c => c.PhuLucLuongs)
             .FirstOrDefaultAsync(c => c.MaHopDong == id);
 
         if (contract == null || contract.NhanVien == null)

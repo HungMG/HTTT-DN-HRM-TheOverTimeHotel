@@ -1,6 +1,6 @@
 @model HopDongSalaryAmendmentsViewModel
 @{ var prefix = $"amendment_{Model.ContractId}_"; }
-<div class="d-flex align-items-center justify-content-between mb-2">
+<div class="d-flex align-items-center justify-content-between mb-2" data-amendments-count="@Model.Items.Count">
     <h3 class="h5 fw-semibold mb-0">Phụ lục điều chỉnh lương</h3>
     @if (Model.CurrentSalary.HasValue && Model.CurrentSalary.Value > 0)
     {

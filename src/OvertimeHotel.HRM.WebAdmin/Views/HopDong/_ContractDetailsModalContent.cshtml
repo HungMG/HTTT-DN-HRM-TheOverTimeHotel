@@ -134,117 +134,189 @@
         </div>
     }
 
-    <!-- NỘI DUNG CHI TIẾT HỢP ĐỒNG -->
-    <div class="row g-3">
-        <!-- KHỐI 1: THÔNG TIN HỢP ĐỒNG & THỜI HẠN -->
-        <div class="col-md-6">
-            <div class="contract-card">
-                <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
-                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-                        <i class="bi bi-calendar-check-fill"></i>
+    @{
+        var tabPrefix = $"contract_{contract.MaHopDong}_";
+    }
+
+    <!-- THANH 3 TAB CHI TIẾT HỢP ĐỒNG (SEGMENTED NAV DÙNG CHUNG TỪ CATALOG.CSS) -->
+    <div class="profile-segmented-nav mb-4" role="tablist" aria-label="Các phần chi tiết hợp đồng">
+        <button class="profile-tab-item active"
+                id="@(tabPrefix)tab-info-btn"
+                data-contract-tab="info"
+                data-bs-toggle="pill"
+                data-bs-target="#@(tabPrefix)tab-info-pane"
+                type="button"
+                role="tab"
+                aria-controls="@(tabPrefix)tab-info-pane"
+                aria-selected="true">
+            <i class="bi bi-file-earmark-text tab-icon" aria-hidden="true"></i>
+            <span>Thông tin &amp; Lương hợp đồng</span>
+        </button>
+        <button class="profile-tab-item"
+                id="@(tabPrefix)tab-amendments-btn"
+                data-contract-tab="amendments"
+                data-bs-toggle="pill"
+                data-bs-target="#@(tabPrefix)tab-amendments-pane"
+                type="button"
+                role="tab"
+                aria-controls="@(tabPrefix)tab-amendments-pane"
+                aria-selected="false">
+            <i class="bi bi-sliders2 tab-icon" aria-hidden="true"></i>
+            <span>Phụ lục điều chỉnh lương</span>
+            <span class="tab-chip @(Model.AmendmentCount > 0 ? "tab-chip--primary" : "tab-chip--muted")" data-contract-amendments-chip>
+                @(Model.AmendmentCount > 0 ? $"{Model.AmendmentCount} phụ lục" : "Chưa có")
+            </span>
+        </button>
+        <button class="profile-tab-item"
+                id="@(tabPrefix)tab-employee-btn"
+                data-contract-tab="employee"
+                data-bs-toggle="pill"
+                data-bs-target="#@(tabPrefix)tab-employee-pane"
+                type="button"
+                role="tab"
+                aria-controls="@(tabPrefix)tab-employee-pane"
+                aria-selected="false">
+            <i class="bi bi-person-lines-fill tab-icon" aria-hidden="true"></i>
+            <span>Nhân sự &amp; Lịch sử HĐ</span>
+        </button>
+    </div>
+
+    <div class="tab-content" id="@(tabPrefix)tab-content">
+        <!-- TAB 1: THÔNG TIN & LƯƠNG HỢP ĐỒNG -->
+        <div class="tab-pane fade show active"
+             id="@(tabPrefix)tab-info-pane"
+             role="tabpanel"
+             aria-labelledby="@(tabPrefix)tab-info-btn"
+             tabindex="0">
+            <div class="row g-3">
+                <!-- KHỐI 1: THÔNG TIN HỢP ĐỒNG & THỜI HẠN -->
+                <div class="col-md-6">
+                    <div class="contract-card">
+                        <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+                            <div class="rounded-circle bg-primary bg-opacity-10 text-primary p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                <i class="bi bi-calendar-check-fill"></i>
+                            </div>
+                            <h6 class="mb-0 fw-bold text-dark font-serif">Thời Hạn &amp; Loại Hợp Đồng</h6>
+                        </div>
+
+                        <div class="contract-prop-row">
+                            <span class="text-muted small">Số hiệu hợp đồng:</span>
+                            <strong class="font-monospace text-primary">@contract.SoHopDong</strong>
+                        </div>
+                        <div class="contract-prop-row">
+                            <span class="text-muted small">Thời hạn hợp đồng:</span>
+                            <span class="badge bg-light text-dark border">@(contract.HinhThucHopDong == "THU_VIEC"
+                                ? $"{contract.NgayBatDau:dd/MM/yyyy} – {contract.NgayKetThuc:dd/MM/yyyy}"
+                                : ContractTypes.ToDisplayName(contract.LoaiHopDong))</span>
+                        </div>
+                        <div class="contract-prop-row">
+                            <span class="text-muted small">Giai đoạn hợp đồng:</span>
+                            @if (contract.HinhThucHopDong == "THU_VIEC")
+                            {
+                                <span class="badge bg-warning-subtle text-warning-emphasis border">Thử việc</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-info-subtle text-info-emphasis border">Chính thức</span>
+                            }
+                        </div>
+                        <div class="contract-prop-row">
+                            <span class="text-muted small">Ngày bắt đầu hiệu lực:</span>
+                            <strong class="font-monospace text-dark">@contract.NgayBatDau.ToString("dd/MM/yyyy")</strong>
+                        </div>
+                        <div class="contract-prop-row">
+                            <span class="text-muted small">Ngày kết thúc hợp đồng:</span>
+                            <strong class="font-monospace text-dark">@(contract.NgayKetThuc?.ToString("dd/MM/yyyy") ?? "Không xác định thời hạn")</strong>
+                        </div>
+                        <div class="contract-prop-row">
+                            <span class="text-muted small">Thời hạn còn lại:</span>
+                            @if (Model.DaysRemaining.HasValue)
+                            {
+                                if (Model.DaysRemaining < 0)
+                                {
+                                    <span class="text-danger fw-bold small"><i class="bi bi-x-circle me-1"></i>Đã quá hạn @(-Model.DaysRemaining) ngày</span>
+                                }
+                                else if (Model.DaysRemaining == 0)
+                                {
+                                    <span class="text-warning fw-bold small"><i class="bi bi-clock me-1"></i>Hết hạn hôm nay</span>
+                                }
+                                else
+                                {
+                                    <span class="text-success fw-bold small"><i class="bi bi-check-circle me-1"></i>Còn @Model.DaysRemaining ngày</span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-secondary small">Vô thời hạn</span>
+                            }
+                        </div>
                     </div>
-                    <h6 class="mb-0 fw-bold text-dark font-serif">Thời Hạn & Loại Hợp Đồng</h6>
                 </div>
 
-                <div class="contract-prop-row">
-                    <span class="text-muted small">Số hiệu hợp đồng:</span>
-                    <strong class="font-monospace text-primary">@contract.SoHopDong</strong>
-                </div>
-                <div class="contract-prop-row">
-                    <span class="text-muted small">Thời hạn hợp đồng:</span>
-                    <span class="badge bg-light text-dark border">@(contract.HinhThucHopDong == "THU_VIEC"
-                        ? $"{contract.NgayBatDau:dd/MM/yyyy} – {contract.NgayKetThuc:dd/MM/yyyy}"
-                        : ContractTypes.ToDisplayName(contract.LoaiHopDong))</span>
-                </div>
-                <div class="contract-prop-row">
-                    <span class="text-muted small">Giai đoạn hợp đồng:</span>
-                    @if (contract.HinhThucHopDong == "THU_VIEC")
-                    {
-                        <span class="badge bg-warning-subtle text-warning-emphasis border">Thử việc</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-info-subtle text-info-emphasis border">Chính thức</span>
-                    }
-                </div>
-                <div class="contract-prop-row">
-                    <span class="text-muted small">Ngày bắt đầu hiệu lực:</span>
-                    <strong class="font-monospace text-dark">@contract.NgayBatDau.ToString("dd/MM/yyyy")</strong>
-                </div>
-                <div class="contract-prop-row">
-                    <span class="text-muted small">Ngày kết thúc hợp đồng:</span>
-                    <strong class="font-monospace text-dark">@(contract.NgayKetThuc?.ToString("dd/MM/yyyy") ?? "Không xác định thời hạn")</strong>
-                </div>
-                <div class="contract-prop-row">
-                    <span class="text-muted small">Thời hạn còn lại:</span>
-                    @if (Model.DaysRemaining.HasValue)
-                    {
-                        if (Model.DaysRemaining < 0)
-                        {
-                            <span class="text-danger fw-bold small"><i class="bi bi-x-circle me-1"></i>Đã quá hạn @(-Model.DaysRemaining) ngày</span>
-                        }
-                        else if (Model.DaysRemaining == 0)
-                        {
-                            <span class="text-warning fw-bold small"><i class="bi bi-clock me-1"></i>Hết hạn hôm nay</span>
-                        }
-                        else
-                        {
-                            <span class="text-success fw-bold small"><i class="bi bi-check-circle me-1"></i>Còn @Model.DaysRemaining ngày</span>
-                        }
-                    }
-                    else
-                    {
-                        <span class="text-secondary small">Vô thời hạn</span>
-                    }
+                <!-- KHỐI 2: CHẾ ĐỘ TIỀN LƯƠNG & ĐÃI NGỘ -->
+                <div class="col-md-6">
+                    <div class="contract-card">
+                        <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+                            <div class="rounded-circle bg-success bg-opacity-10 text-success p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                <i class="bi bi-cash-stack"></i>
+                            </div>
+                            <h6 class="mb-0 fw-bold text-dark font-serif">Tiền Lương &amp; Chế Độ Đãi Ngộ</h6>
+                        </div>
+
+                        <div class="contract-prop-row">
+                            <span class="text-muted small">Lương gốc hợp đồng:</span>
+                            <div>
+                                <strong class="text-primary fs-5 font-monospace">@contract.LuongCoBan.ToString("N0") VNĐ</strong>
+                                @if (contract.LuongNgoaiKhung)
+                                {
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1">Ngoài khung</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="contract-prop-row">
+                            <span class="text-muted small">Kỳ hạn chi trả:</span>
+                            <span class="text-dark small fw-semibold">Định kỳ hàng tháng</span>
+                        </div>
+                        <div class="contract-prop-row">
+                            <span class="text-muted small">Hình thức trả lương:</span>
+                            <span class="text-dark small fw-semibold">Chuyển khoản qua ngân hàng</span>
+                        </div>
+                        <div class="contract-prop-row">
+                            <span class="text-muted small">Phụ cấp làm ca đêm:</span>
+                            <span class="badge bg-light text-dark border small">+30% (Điều 98 BLLĐ)</span>
+                        </div>
+                        <div class="contract-prop-row">
+                            <span class="text-muted small">Trích nộp BHXH, YT, TN:</span>
+                            <span class="badge bg-light text-dark border small">10.5% lương tham gia</span>
+                        </div>
+                        <div class="contract-prop-row">
+                            <span class="text-muted small">Chế độ nghỉ mát/nghỉ phép:</span>
+                            <span class="text-success small fw-semibold">Theo quy chế Khách sạn 5 sao</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- KHỐI 2: CHẾ ĐỘ TIỀN LƯƠNG & ĐÃI NGỘ -->
-        <div class="col-md-6">
+        <!-- TAB 2: PHỤ LỤC ĐIỀU CHỈNH LƯƠNG -->
+        <div class="tab-pane fade"
+             id="@(tabPrefix)tab-amendments-pane"
+             role="tabpanel"
+             aria-labelledby="@(tabPrefix)tab-amendments-btn"
+             tabindex="0">
             <div class="contract-card">
-                <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
-                    <div class="rounded-circle bg-success bg-opacity-10 text-success p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-                        <i class="bi bi-cash-stack"></i>
-                    </div>
-                    <h6 class="mb-0 fw-bold text-dark font-serif">Tiền Lương & Chế Độ Đãi Ngộ</h6>
-                </div>
-
-                <div class="contract-prop-row">
-                    <span class="text-muted small">Lương gốc hợp đồng:</span>
-                    <div>
-                        <strong class="text-primary fs-5 font-monospace">@contract.LuongCoBan.ToString("N0") VNĐ</strong>
-                        @if (contract.LuongNgoaiKhung)
-                        {
-                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1">Ngoài khung</span>
-                        }
-                    </div>
-                </div>
-                <div class="contract-prop-row">
-                    <span class="text-muted small">Kỳ hạn chi trả:</span>
-                    <span class="text-dark small fw-semibold">Định kỳ hàng tháng</span>
-                </div>
-                <div class="contract-prop-row">
-                    <span class="text-muted small">Hình thức trả lương:</span>
-                    <span class="text-dark small fw-semibold">Chuyển khoản qua ngân hàng</span>
-                </div>
-                <div class="contract-prop-row">
-                    <span class="text-muted small">Phụ cấp làm ca đêm:</span>
-                    <span class="badge bg-light text-dark border small">+30% (Điều 98 BLLĐ)</span>
-                </div>
-                <div class="contract-prop-row">
-                    <span class="text-muted small">Trích nộp BHXH, YT, TN:</span>
-                    <span class="badge bg-light text-dark border small">10.5% lương tham gia</span>
-                </div>
-                <div class="contract-prop-row">
-                    <span class="text-muted small">Chế độ nghỉ mát/nghỉ phép:</span>
-                    <span class="text-success small fw-semibold">Theo quy chế Khách sạn 5 sao</span>
-                </div>
+                <section aria-label="Phụ lục điều chỉnh lương" data-salary-amendments-url="@Url.Action("SalaryAmendments", "HopDong", new { id = contract.MaHopDong })">
+                    <p class="text-muted mb-0" role="status">Đang tải phụ lục điều chỉnh lương…</p>
+                </section>
             </div>
         </div>
 
-        <!-- KHỐI 3: THÔNG TIN NHÂN SỰ KÝ KẾT -->
-        <div class="col-md-12">
+        <!-- TAB 3: NHÂN SỰ & LỊCH SỬ HỢP ĐỒNG -->
+        <div class="tab-pane fade"
+             id="@(tabPrefix)tab-employee-pane"
+             role="tabpanel"
+             aria-labelledby="@(tabPrefix)tab-employee-btn"
+             tabindex="0">
             <div class="contract-card">
                 <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
                     <div class="rounded-circle bg-info bg-opacity-10 text-info p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
@@ -297,10 +369,6 @@
             </div>
         </div>
     </div>
-
-    <section class="mt-4" aria-label="Phụ lục điều chỉnh lương" data-salary-amendments-url="@Url.Action("SalaryAmendments", "HopDong", new { id = contract.MaHopDong })">
-        <p class="text-muted" role="status">Đang tải phụ lục điều chỉnh lương…</p>
-    </section>
 
     <!-- THANH THAO TÁC -->
     <div class="d-flex align-items-center justify-content-between pt-4 mt-4 border-top">

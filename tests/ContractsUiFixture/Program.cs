@@ -160,7 +160,7 @@ public sealed class ContractsFixtureController(AppDbContext db) : Controller
         return View("/Views/HopDong/SalaryReviews.cshtml", rows);
     }
 
-    [HttpGet("SalaryAmendments")]
+    [HttpGet("SalaryAmendments"), ActionName("SalaryAmendments")]
     public IActionResult Amendments(int id, bool expired = false) => PartialView("/Views/HopDong/_SalaryAmendments.cshtml", new HopDongSalaryAmendmentsViewModel
     {
         ContractId = id, EmployeeId = 10, ContractNumber = "HDLD-2026/07/OTH", Education = "Trung cấp", PositionId = 4, DepartmentId = 2,
@@ -168,6 +168,17 @@ public sealed class ContractsFixtureController(AppDbContext db) : Controller
         DepartmentOptions = [new("Tiền sảnh", "2")], PositionOptions = [new("Lễ tân", "4")],
         Items = [new() { EffectiveDate = new(2026, 2, 1), Salary = 8000000, Reason = "Xét thâm niên", PositionName = "Lễ tân" }]
     });
+
+    [HttpGet("DetailsModal/{id}")]
+    public async Task<IActionResult> DetailsModal(int id)
+    {
+        RouteData.Values["controller"] = "HopDong";
+        var controller = new HopDongController(db, NullLogger<HopDongController>.Instance)
+            { ControllerContext = ControllerContext, TempData = TempData, Url = Url };
+        var result = await controller.DetailsModal(id);
+        if (result is PartialViewResult view) view.ViewName = "/Views/HopDong/_ContractDetailsModalContent.cshtml";
+        return result;
+    }
 
 }
 

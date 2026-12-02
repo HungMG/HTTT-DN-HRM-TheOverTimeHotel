@@ -251,6 +251,14 @@
             const html = await response.text();
             if (!region.isConnected) return;
             region.innerHTML = html;
+            const countHost = region.querySelector('[data-amendments-count]');
+            const chip = region.closest('.contract-modal-body')?.querySelector('[data-contract-amendments-chip]');
+            if (countHost && chip) {
+                const count = Number(countHost.dataset.amendmentsCount) || 0;
+                chip.textContent = count > 0 ? `${count} phụ lục` : 'Chưa có';
+                chip.classList.toggle('tab-chip--primary', count > 0);
+                chip.classList.toggle('tab-chip--muted', count === 0);
+            }
             init(region);
         } catch (error) {
             region.replaceChildren();

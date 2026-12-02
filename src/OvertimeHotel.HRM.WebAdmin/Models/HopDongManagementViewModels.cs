@@ -45,6 +45,7 @@ public class HopDongDetailsModalViewModel
     public bool IsRenewed { get; init; }
     public HopDong? PreviousContract { get; init; }
     public HopDong? NextContract { get; init; }
+    public int AmendmentCount { get; init; }
 }
 
 public class HopDongTerminateViewModel

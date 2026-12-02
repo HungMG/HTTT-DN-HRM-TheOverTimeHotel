@@ -200,10 +200,17 @@
     // =========================================================================
     // XEM CHI TIẾT HỢP ĐỒNG (MODAL AJAX) & IN MẪU HỢP ĐỒNG A4
     // =========================================================================
-    function openContractDetails(id) {
+    function openContractDetails(id, initialTab) {
         const modalEl = document.getElementById('contractDetailsModal');
         const modalBody = document.getElementById('contractDetailsModalBody');
         if (!modalEl || !modalBody) return;
+
+        if (!modalEl.dataset.cleanupBound) {
+            modalEl.dataset.cleanupBound = 'true';
+            modalEl.addEventListener('hidden.bs.modal', () => {
+                modalBody.innerHTML = '';
+            });
+        }
 
         const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
         bsModal.show();
@@ -239,6 +246,10 @@
             })
             .then(html => {
                 modalBody.innerHTML = html;
+                if (initialTab) {
+                    const tabBtn = modalBody.querySelector(`[data-contract-tab="${CSS.escape(initialTab)}"]`);
+                    if (tabBtn) bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+                }
                 window.SalaryContract?.init(modalBody);
             })
             .catch(err => {
