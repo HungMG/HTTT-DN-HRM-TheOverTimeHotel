@@ -69,6 +69,9 @@ public class PhanCaIndexViewModel
 
     /// <summary>Dữ liệu cho popup cấu hình định biên (PRD 3.5).</summary>
     public DinhBienModalViewModel DinhBien { get; set; } = new();
+
+    /// <summary>Cho phép Admin/HR chỉnh sửa lịch ngày lễ &amp; nghỉ bù công ty.</summary>
+    public bool CanManageHolidays { get; set; }
 }
 
 public class CalendarDaySummary
@@ -99,6 +102,20 @@ public class CalendarDaySummary
     public bool HasContractIssue { get; set; }
     /// <summary>Số lượt phân ca trong ngày thuộc nhân sự đã hết hạn / chưa tới hiệu lực HĐLĐ.</summary>
     public int ExpiredContractCount { get; set; }
+
+    // Lịch Âm Việt Nam (UTC+7) & thông tin ngày lễ / nghỉ bù
+    public string LunarShortLabel { get; set; } = string.Empty;
+    public string LunarFullLabel { get; set; } = string.Empty;
+    public bool IsLunarMonthStart { get; set; }
+    public string? HolidayName { get; set; }
+    public string? HolidayType { get; set; }
+    public string? HolidayScope { get; set; }
+    public string? HolidayCalendarSystem { get; set; }
+    public string? HolidayNote { get; set; }
+    public bool AppliesPayrollHoliday { get; set; }
+    public bool IsHoliday => !string.IsNullOrWhiteSpace(HolidayName);
+    public bool IsCompensatoryHoliday => HolidayType == HolidayTypes.NGHI_BU_LE;
+    public bool IsAdminOnlyHoliday => HolidayScope == HolidayScopes.HANH_CHINH;
 }
 
 public class AgendaShiftGroup

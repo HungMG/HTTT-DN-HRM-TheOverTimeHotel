@@ -9,9 +9,10 @@ using OvertimeHotel.HRM.Data.Context;
 
 namespace OvertimeHotel.HRM.Data.Services;
 
-public class PayrollCalculationService(AppDbContext context) : IPayrollCalculationService
+public class PayrollCalculationService(AppDbContext context, IHolidayCalendarService? holidayCalendarService = null) : IPayrollCalculationService
 {
     private readonly AppDbContext _context = context;
+    private readonly IHolidayCalendarService _holidayService = holidayCalendarService ?? new HolidayCalendarService(context);
 
     private async Task<T> ExecutePayrollWriteAsync<T>(Func<Task<T>> operation, CancellationToken cancellationToken)
     {
@@ -237,6 +238,7 @@ public class PayrollCalculationService(AppDbContext context) : IPayrollCalculati
         public decimal ServiceChargePool { get; set; } = 1000000m;
         public Dictionary<int, string> PositionNames { get; set; } = [];
         public Dictionary<int, string> DepartmentNames { get; set; } = [];
+        public Dictionary<DateOnly, ResolvedHolidayInfo> Holidays { get; set; } = [];
     }
 
     private async Task<PayrollConfigContext> LoadPayrollConfigAsync(CancellationToken cancellationToken)
@@ -316,8 +318,12 @@ public class PayrollCalculationService(AppDbContext context) : IPayrollCalculati
         var details = new List<ChiTietPhieuLuong>();
 
         // 1. Phụ cấp đi làm ngày Lễ, Tết (+200% cho giờ trong ca chuẩn để đạt tổng 300%)
+        // Áp dụng theo lịch ngày lễ thống nhất (TOAN_CONG_TY cho mọi ca; HANH_CHINH chỉ cho Ca Hành chính)
+        bool ShiftIsHoliday(PhanCa s) =>
+            _holidayService.IsHolidayForShift(s.NgayLamViec, s.CaLamViec?.LoaiCa ?? nv.ChucVu?.CheDoLamViec, config.Holidays);
+
         var holidayWorkShifts = empShifts
-            .Where(s => IsHoliday(s.NgayLamViec) && s.ChamCong is { GioCheckIn: not null, GioCheckOut: not null })
+            .Where(s => ShiftIsHoliday(s) && s.ChamCong is { GioCheckIn: not null, GioCheckOut: not null })
             .ToList();
         var holidayWorkHours = holidayWorkShifts.Sum(s => s.CaLamViec?.GioLamChuan ?? 8m);
         var heSoPhuCapLe = Math.Max(0m, config.OtHolidayRate - 1.0m);
@@ -346,7 +352,7 @@ public class PayrollCalculationService(AppDbContext context) : IPayrollCalculati
         foreach (var shift in empShifts.Where(s => s.ChamCong is { GioTangCaOt: > 0 }))
         {
             var ot = shift.ChamCong!.GioTangCaOt;
-            if (IsHoliday(shift.NgayLamViec))
+            if (ShiftIsHoliday(shift))
             {
                 otHoursHoliday += ot;
                 otBaseHoliday += HourlyRate(shift.NgayLamViec) * ot;
@@ -886,6 +892,7 @@ public class PayrollCalculationService(AppDbContext context) : IPayrollCalculati
         var settlements = await OutstandingSettlements(period.MaKyLuong).ToListAsync(cancellationToken);
 
         var config = await LoadPayrollConfigAsync(cancellationToken);
+        config.Holidays = await _holidayService.GetHolidaysInRangeAsync(period.TuNgay, period.DenNgay, includeDisabled: false, cancellationToken);
         var newPayslips = new List<PhieuLuong>();
         var settlementsToLink = new List<(QuyetToanSuKien Settlement, ChiTietPhieuLuong Detail)>();
 
@@ -1073,6 +1080,7 @@ public class PayrollCalculationService(AppDbContext context) : IPayrollCalculati
             .Where(q => q.MaNhanVien == employeeId).ToListAsync(cancellationToken);
 
         var config = await LoadPayrollConfigAsync(cancellationToken);
+        config.Holidays = await _holidayService.GetHolidaysInRangeAsync(period.TuNgay, period.DenNgay, includeDisabled: false, cancellationToken);
 
         if (salarySegments.Count == 0 || !isEligibleEmployee)
         {
@@ -1653,9 +1661,7 @@ public class PayrollCalculationService(AppDbContext context) : IPayrollCalculati
         return (fileName, bytes);
     }
 
-    private static bool IsHoliday(DateOnly date) => HolidayCalendar.IsHoliday(date);
-
-private static readonly string[] ManagerTitleKeywords =
+    private static readonly string[] ManagerTitleKeywords =
     [
         "Trưởng", "Giám sát", "Quản lý", "Giám đốc", "Tổ trưởng", "Quản đốc", "Trưởng ca", "Bếp trưởng", "Leader", "Supervisor", "Manager", "Director"
     ];

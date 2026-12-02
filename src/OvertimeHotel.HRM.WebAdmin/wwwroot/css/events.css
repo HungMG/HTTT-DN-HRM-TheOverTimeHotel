@@ -2543,3 +2543,313 @@ summary.event-department-card__header::-webkit-details-marker { display: none; }
 .event-participation-table .participation-work { width: 34%; }
 .event-participation-table .participation-result { width: 24%; }
 .event-participation-table td { vertical-align: top; overflow-wrap: anywhere; }
+
+/* ==========================================================================
+   MAIN - SUBFORM (MASTER - DETAIL) SPLIT WORKSPACE FOR EVENT CALENDAR
+   Mặc định: Cuốn lịch bung FULL 100% chiều ngang.
+   Chỉ tách 2 cột khi người dùng bấm vào một ngày (.is-panel-open)
+   hoặc một sự kiện (.is-subform-open).
+   ========================================================================== */
+.event-workspace {
+  grid-template-columns: minmax(0, 1fr);
+  transition: grid-template-columns 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.event-workspace.is-panel-open {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+
+.event-workspace.is-subform-open {
+  grid-template-columns: minmax(0, 1fr) minmax(480px, 1fr);
+}
+
+@media (min-width: 1440px) {
+  .event-workspace.is-subform-open {
+    grid-template-columns: minmax(0, 0.95fr) minmax(560px, 1.05fr);
+  }
+}
+
+.event-subform-pane[hidden] {
+  display: none !important;
+}
+
+.event-subform-pane {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+}
+
+.event-workspace.is-subform-open .event-subform-pane {
+  border: 1px solid #dbe4f0;
+  border-radius: 16px;
+  background: #f8fafc;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.09);
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.event-inline-subform {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: calc(100vh - 96px);
+}
+
+.event-subform-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.event-subform-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.event-subform-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #1e3a8a;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 5px 11px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.event-subform-btn:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.event-subform-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.event-subform-icon-btn:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.event-subform-body {
+  padding: 16px 18px 28px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1 1 auto;
+  min-height: 380px;
+}
+
+/* Header chi tiết gọn gàng, dễ quét thông tin */
+.event-subform-body .event-page-heading {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.event-subform-body .event-page-heading h2 {
+  font-size: 1.18rem;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0 0 6px;
+  color: #0f172a;
+}
+
+.event-subform-body .event-page-heading p {
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: #475569;
+}
+
+.event-subform-body .event-page-heading .event-secondary-button,
+.event-subform-body .event-page-heading .event-danger-button {
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+
+/* Thanh Tab cố định khi cuộn trong Subform */
+.event-subform-body .event-details-navigation {
+  position: sticky;
+  top: -16px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 8px;
+  margin: 0 0 14px;
+  background: #eef2f7;
+  border: 1px solid #dbe4f0;
+  border-radius: 11px;
+}
+
+.event-subform-body .event-details-navigation .event-secondary-button {
+  flex: 1 1 0;
+  justify-content: center;
+  text-align: center;
+  padding: 7px 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 8px;
+  border-color: transparent;
+  background: transparent;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.event-subform-body .event-details-navigation .event-secondary-button:hover {
+  background: rgba(255, 255, 255, 0.7);
+  color: #1e3a8a;
+}
+
+.event-subform-body .event-details-navigation .event-secondary-button[aria-pressed="true"] {
+  background: #ffffff;
+  color: #1e3a8a;
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  font-weight: 700;
+}
+
+/* Chuyển lưới 2 cột thành 1 cột thoáng để không bị ép chữ trong Subform */
+.event-subform-body .event-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.event-subform-body .event-panel {
+  padding: 15px 16px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+}
+
+.event-subform-body .event-panel h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+/* Danh sách Thông tin chung dạng 2 cột trái-phải rõ ràng */
+.event-subform-body .event-description-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-bottom: 10px;
+}
+
+.event-subform-body .event-description-list > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px dashed #e2e8f0;
+}
+
+.event-subform-body .event-description-list > div:last-child {
+  border-bottom: none;
+}
+
+.event-subform-body .event-description-list dt {
+  font-size: 0.8rem;
+  color: #64748b;
+  font-weight: 600;
+  margin: 0;
+}
+
+.event-subform-body .event-description-list dd {
+  font-size: 0.84rem;
+  color: #0f172a;
+  font-weight: 600;
+  text-align: right;
+  margin: 0;
+}
+
+/* Thẻ KPI thống kê (Nghiệm thu / Ngân sách) xếp 2x2 gọn gàng */
+.event-subform-body .event-budget-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.event-subform-body .event-budget-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.event-subform-body .event-budget-card span {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.event-subform-body .event-budget-card strong {
+  font-size: 0.96rem;
+  color: #0f172a;
+}
+
+/* Bảng trong Subform cuộn ngang mượt, không tràn khung */
+.event-subform-body .table-responsive {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.event-subform-body .event-participation-table {
+  min-width: 640px;
+  font-size: 0.8rem;
+}
+
+.event-subform-body table {
+  font-size: 0.82rem;
+}
+
+.event-calendar-chip.is-subform-active,
+.event-agenda-card.is-subform-active {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
+@media (max-width: 1199.98px) {
+  .event-workspace,
+  .event-workspace.is-panel-open,
+  .event-workspace.is-subform-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .event-subform-pane,
+  .event-inline-subform {
+    position: static;
+    max-height: none;
+  }
+}

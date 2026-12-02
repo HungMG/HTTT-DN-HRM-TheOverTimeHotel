@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using OvertimeHotel.HRM.Core.Models;
 using OvertimeHotel.HRM.Core.Policies;
+using OvertimeHotel.HRM.Core.Services;
 using OvertimeHotel.HRM.Data.Context;
 using OvertimeHotel.HRM.Data.Services;
 using OvertimeHotel.HRM.WebAdmin.Models;
@@ -14,7 +15,11 @@ using OvertimeHotel.HRM.WebAdmin.Security;
 namespace OvertimeHotel.HRM.WebAdmin.Controllers;
 
 [Authorize(Policy = PermissionCodes.ManageHotelEvents)]
-public class SuKienController(AppDbContext db, IHotelEventService events, ILogger<SuKienController> logger) : Controller
+public class SuKienController(
+    AppDbContext db,
+    IHotelEventService events,
+    IHolidayCalendarService holidayService,
+    ILogger<SuKienController> logger) : Controller
 {
     private static DateOnly Today => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
 
@@ -42,11 +47,19 @@ public class SuKienController(AppDbContext db, IHotelEventService events, ILogge
         var first = new DateOnly(y, m, 1);
         var gridStart = first.AddDays(-(((int)first.DayOfWeek + 6) % 7));
         if (selected < gridStart || selected >= gridStart.AddDays(42)) selected = first;
-        var model = new EventCalendarViewModel { Year = y, Month = m, SelectedDate = selected, CanCreate = actor.CanManageEvents };
+        var model = new EventCalendarViewModel
+        {
+            Year = y,
+            Month = m,
+            SelectedDate = selected,
+            CanCreate = actor.CanManageEvents,
+            CanManageHolidays = User.IsInRole("Admin") || User.IsInRole("HR")
+        };
         try
         {
             model.Events = await events.ListAsync(actor, HotelEventRules.ToUtc(gridStart.ToDateTime(TimeOnly.MinValue)),
                 HotelEventRules.ToUtc(gridStart.AddDays(42).ToDateTime(TimeOnly.MinValue)));
+            model.Holidays = await holidayService.GetHolidaysInRangeAsync(gridStart, gridStart.AddDays(41));
         }
         catch (NpgsqlException ex)
         {

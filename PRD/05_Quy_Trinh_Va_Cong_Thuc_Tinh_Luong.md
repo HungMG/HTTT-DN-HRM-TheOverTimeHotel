@@ -24,7 +24,11 @@ $$\text{Gross} = \text{Lương Ngày Công} + \text{Tiền Tăng Ca (OT)} + \tex
    - Ngày nghỉ cuối tuần (chỉ ngày Chủ nhật): Hệ số = **2.0** (200%).
    - Ngày Lễ, Tết: Hệ số = **3.0** (300%).
    - **Thứ Bảy:** được xem là ngày làm việc bình thường; làm thêm vào Thứ Bảy hưởng hệ số **1.5** (150%), không áp dụng hệ số cuối tuần 2.0.
-   - **Quy ước áp dụng hệ số 3.0:** hệ số này chỉ dành cho nhân viên **đi làm thực tế** vào ngày Lễ, Tết. Nhân viên **không đi làm** thì hưởng **nghỉ Lễ, Tết bình thường** theo quy định, không tính OT. Cần có danh mục lịch nghỉ lễ để hệ thống tự phân loại ngày.
+   - **Quy ước áp dụng hệ số 3.0 & Lịch ngày lễ thống nhất (cập nhật 02/12/2026):**
+     - Hệ số 3.0 chỉ dành cho nhân viên **đi làm thực tế** vào ngày Lễ, Tết. Nhân viên **không đi làm** thì hưởng **nghỉ Lễ, Tết bình thường** theo quy định, không tính OT.
+     - Nguồn phân loại ngày lễ dùng chung duy nhất qua `IHolidayCalendarService` (kết hợp bộ tính Âm/Dương Việt Nam **UTC+7** `VietnamLunarCalendar` và bảng cấu hình/ghi đè `public.lich_ngay_le`), đồng bộ hoàn toàn giữa **Cuốn lịch Phân ca**, **Cuốn lịch Sự kiện**, `PayrollCalculationService` và `BangLuongController`:
+       - **Ngày Lễ chính thức (`LE_CHINH_THUC`, phạm vi `TOAN_CONG_TY`):** Tết Dương lịch (1/1), Tết Nguyên Đán (tất niên 29/30 tháng Chạp → Mùng 5), Giỗ Tổ Hùng Vương (10/3 ÂL), 30/4, 1/5, **Ngày Tổ quốc tri ân - Thương binh, Liệt sĩ (27/7, áp dụng từ năm 2027)**, Quốc khánh (2/9 & ngày liền kề), và **Ngày Văn hóa Việt Nam (24/11, áp dụng từ năm 2026 theo NQ 28/2026/QH16 & Luật sửa đổi BLLĐ 2026)**. Áp dụng hệ số 300% cho **toàn bộ nhân sự** (cả khối Hành chính lẫn khối xoay ca 24/7) khi đi làm thực tế.
+       - **Ngày Nghỉ bù lễ (`NGHI_BU_LE`, phạm vi `HANH_CHINH`):** Tự động gợi ý khi ngày lễ Dương lịch / Giỗ Tổ rơi vào T7/CN (hoặc do HR/Admin cấu hình theo công văn Nhà nước từng năm). **Chỉ áp dụng cho nhân sự thuộc Ca Hành chính** (`CaLamViec.LoaiCa = 'HANH_CHINH'` / `ChucVu.CheDoLamViec = 'HANH_CHINH'`); **khối đi ca xoay 24/7** vẫn làm việc và tính công/OT ngày thường bình thường (tránh cộng trùng hệ số 300% hai lần).
 
 3. **Phụ Cấp Ca Đêm (Theo Điều 98 Bộ luật Lao động):**
    $$\text{Phụ Cấp Ca Đêm} = \left(\frac{\text{Lương Cơ Bản}}{26 \times 8}\right) \times \text{Số Giờ Làm Việc Ca Đêm} \times 0.30$$

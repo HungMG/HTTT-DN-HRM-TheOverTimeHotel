@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc.Rendering;
 using OvertimeHotel.HRM.Core.Models;
+using OvertimeHotel.HRM.Core.Services;
 using OvertimeHotel.HRM.Data.Services;
 
 namespace OvertimeHotel.HRM.WebAdmin.Models;
@@ -10,7 +11,9 @@ public class EventCalendarViewModel
     public int Month { get; set; }
     public DateOnly SelectedDate { get; set; }
     public IReadOnlyList<DuAn> Events { get; set; } = [];
+    public Dictionary<DateOnly, ResolvedHolidayInfo> Holidays { get; set; } = new();
     public bool CanCreate { get; set; }
+    public bool CanManageHolidays { get; set; }
     public bool DatabaseReady { get; set; } = true;
 }
 

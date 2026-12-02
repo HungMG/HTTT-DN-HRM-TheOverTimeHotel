@@ -11,6 +11,7 @@ using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.EntityFrameworkCore;
 using OvertimeHotel.HRM.Core.Policies;
+using OvertimeHotel.HRM.Core.Services;
 using OvertimeHotel.HRM.Data.Context;
 using OvertimeHotel.HRM.Data.Services;
 using OvertimeHotel.HRM.Data.Supabase;
@@ -431,6 +432,7 @@ builder.Services.AddHostedService<AuditLogRetentionWorker>();
 builder.Services.AddScoped<BaoCaoReportService>();
 builder.Services.AddScoped<PayrollBudgetService>();
 builder.Services.AddScoped<IAttendanceSummaryService, AttendanceSummaryService>();
+builder.Services.AddScoped<IHolidayCalendarService, HolidayCalendarService>();
 builder.Services.AddScoped<IHotelEventService, HotelEventService>();
 builder.Services.AddHostedService<HotelEventAutoStartWorker>();
 builder.Services.AddHostedService<LeaveExpiryWorker>();
@@ -473,6 +475,7 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !builder.Configuration.GetVa
     try
     {
         await DatabaseSchemaInitializer.EnsureAdminAuditLogTableAsync(schemaContext);
+        await DatabaseSchemaInitializer.EnsureHolidayCalendarSchemaAsync(schemaContext);
         await DatabaseSchemaInitializer.EnsurePayrollWorkflowSchemaAsync(schemaContext);
         await DatabaseSchemaInitializer.EnsureShiftAutoPublishSchemaAsync(schemaContext);
         await DatabaseSchemaInitializer.EnsureContractTerminationSchemaAsync(schemaContext);

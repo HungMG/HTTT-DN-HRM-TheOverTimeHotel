@@ -6,11 +6,51 @@
         if (!dialog || !assignment) return;
         const detailsBody = dialog.querySelector('[data-event-details-body]');
         const assignmentBody = assignment.querySelector('[data-event-assignment-body]');
+        const workspace = document.querySelector('[data-event-workspace]');
+        const sidePane = document.querySelector('[data-event-side-pane]');
+        const agendaView = document.querySelector('[data-event-agenda-view]');
+        const subformHost = document.querySelector('[data-event-subform]');
+        const subformBody = subformHost?.querySelector('[data-event-subform-body]');
         const modal = element => bootstrap.Modal.getOrCreateInstance(element);
         const ui = window.HotelEventUI;
-        let originBody = detailsBody;
+        let originBody = subformBody || detailsBody;
         let trigger, memberTrigger, eventId, detailsRequest, assignmentRequest;
+        let lastLoadedHref = null;
         let saving = false;
+
+        function setActiveChip(activeId) {
+            document.querySelectorAll('[data-event-link].is-subform-active').forEach(el => el.classList.remove('is-subform-active'));
+            if (!activeId) return;
+            document.querySelectorAll('[data-event-link][data-event-id="' + activeId + '"]').forEach(el => el.classList.add('is-subform-active'));
+        }
+
+        function showAgendaInPane() {
+            if (!subformHost || saving) return;
+            detailsRequest?.abort();
+            subformHost.hidden = true;
+            if (sidePane) sidePane.hidden = false;
+            if (agendaView) agendaView.hidden = false;
+            workspace?.classList.remove('is-subform-open');
+            workspace?.classList.add('is-panel-open');
+            setActiveChip(null);
+            lastLoadedHref = null;
+        }
+
+        function closeSubform() {
+            if (!subformHost || saving) return;
+            detailsRequest?.abort();
+            subformHost.hidden = true;
+            if (agendaView) agendaView.hidden = false;
+            if (sidePane) sidePane.hidden = true;
+            workspace?.classList.remove('is-subform-open', 'is-panel-open');
+            setActiveChip(null);
+            lastLoadedHref = null;
+        }
+        window.HotelEventSubform = {
+            close: closeSubform,
+            showAgenda: showAgendaInPane,
+            isOpen: () => Boolean(subformHost && !subformHost.hidden)
+        };
 
         function message(body, text) {
             body.querySelector('[data-dialog-error]')?.remove();
@@ -84,25 +124,38 @@
             if (memberTrigger?.isConnected) memberTrigger.focus();
             else originBody.querySelector('[data-details-section="staff"]')?.focus();
         }
-        async function openDetails(link) {
+        async function openDetails(link, forceModal = false) {
             if (saving) return;
             detailsRequest?.abort();
             const request = detailsRequest = new AbortController();
-            originBody = detailsBody;
+            const useSubform = Boolean(subformHost && subformBody) && !forceModal;
+            const targetBody = useSubform ? subformBody : detailsBody;
+            originBody = targetBody;
             trigger = link;
             eventId = link.dataset.eventId;
-            detailsBody.textContent = 'Đang tải thông tin sự kiện…';
-            detailsBody.setAttribute('aria-busy', 'true');
-            modal(dialog).show();
+            lastLoadedHref = link.href;
+            targetBody.textContent = 'Đang tải thông tin sự kiện…';
+            targetBody.setAttribute('aria-busy', 'true');
+            if (useSubform) {
+                if (sidePane) sidePane.hidden = false;
+                if (agendaView) agendaView.hidden = true;
+                subformHost.hidden = false;
+                workspace?.classList.remove('is-panel-open');
+                workspace?.classList.add('is-subform-open');
+                setActiveChip(eventId);
+                subformBody.scrollTop = 0;
+            } else {
+                modal(dialog).show();
+            }
             const url = new URL(link.href, window.location.origin);
             url.searchParams.set('popup', 'true');
             try {
                 const template = await readHtml(await fetch(url, { credentials: 'same-origin', signal: request.signal }));
-                if (!request.signal.aborted) replace(detailsBody, template);
+                if (!request.signal.aborted) replace(targetBody, template);
             } catch (error) {
-                if (error.name !== 'AbortError') message(detailsBody, error.message);
+                if (error.name !== 'AbortError') message(targetBody, error.message);
             } finally {
-                if (!request.signal.aborted) detailsBody.setAttribute('aria-busy', 'false');
+                if (!request.signal.aborted) targetBody.setAttribute('aria-busy', 'false');
             }
         }
         function openAssignment(button) {
@@ -134,7 +187,7 @@
         }
         function openPicker(button) {
             if (saving) return;
-            originBody = button.closest('[data-event-standalone]') || detailsBody;
+            originBody = button.closest('[data-event-subform-body], [data-event-standalone]') || detailsBody;
             memberTrigger = button;
             const picker = button.closest('[data-department-card]').querySelector('[data-member-picker]').cloneNode(true);
             picker.hidden = false;
@@ -148,6 +201,20 @@
             search.focus();
         }
         document.addEventListener('click', event => {
+            if (event.target.closest('[data-subform-back]')) {
+                showAgendaInPane();
+                return;
+            }
+            if (event.target.closest('[data-subform-close]')) {
+                closeSubform();
+                return;
+            }
+            if (event.target.closest('[data-subform-expand]') && lastLoadedHref && !saving) {
+                const syntheticLink = { href: lastLoadedHref, dataset: { eventId } };
+                closeSubform();
+                void openDetails(syntheticLink, true);
+                return;
+            }
             const link = event.target.closest('[data-event-link]');
             if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
                 event.preventDefault();
@@ -265,7 +332,7 @@
                 delete form.dataset.acceptanceConfirmed;
             }
             saving = true;
-            originBody = isAssignment ? originBody : form.closest('[data-event-standalone]') || detailsBody;
+            originBody = isAssignment ? originBody : form.closest('[data-event-subform-body], [data-event-standalone]') || detailsBody;
             const body = isAssignment ? assignmentBody : originBody;
             const scrollTop = form.matches('[data-preserve-scroll]') ? body.scrollTop : null;
             const buttons = [...body.querySelectorAll('button')].map(button => [button, button.disabled]);

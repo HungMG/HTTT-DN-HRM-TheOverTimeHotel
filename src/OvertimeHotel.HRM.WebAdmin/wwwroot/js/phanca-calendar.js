@@ -91,6 +91,34 @@
       dateSubtitle.textContent = 'Tổng số: ' + totalStaff + ' lượt nhân sự trực trong ngày';
     }
 
+    // Cập nhật thông tin Âm lịch & Ngày lễ / Nghỉ bù cho ngày đang chọn
+    var holidayBanner = document.getElementById('agendaHolidayBanner');
+    if (holidayBanner) {
+      var dayMeta = (data.days || []).find(function (x) { return x.date === dateStr; });
+      if (dayMeta) {
+        var bHtml = '';
+        if (dayMeta.lunarFullLabel) {
+          bHtml += '<div class="small text-muted mt-1"><i class="bi bi-moon-stars me-1"></i>Âm lịch VN: <strong>' + escapeHtml(dayMeta.lunarFullLabel) + '</strong></div>';
+        }
+        if (dayMeta.holidayName) {
+          var isComp = dayMeta.holidayType === 'NGHI_BU_LE';
+          var isAdminOnly = dayMeta.holidayScope === 'HANH_CHINH';
+          var bCls = isComp ? 'agenda-holiday-banner agenda-holiday-banner-comp' : 'agenda-holiday-banner agenda-holiday-banner-official';
+          var scopeDesc = isAdminOnly
+            ? 'Chỉ áp dụng khối Ca Hành chính (khối đi ca xoay 24/7 làm việc & tính công ngày thường).'
+            : 'Áp dụng toàn khách sạn (nhân sự đi làm hưởng hệ số ngày Lễ 300%).';
+          bHtml += '<div class="' + bCls + '">' +
+            '<div class="fw-bold">' + (isComp ? '🗓 ' : '🏮 ') + escapeHtml(dayMeta.holidayName) + '</div>' +
+            '<div class="mt-1">' + scopeDesc + '</div>' +
+            (dayMeta.holidayNote ? '<div class="mt-1 opacity-75" style="font-size:0.74rem;">' + escapeHtml(dayMeta.holidayNote) + '</div>' : '') +
+            '</div>';
+        }
+        holidayBanner.innerHTML = bHtml;
+      } else {
+        holidayBanner.innerHTML = '';
+      }
+    }
+
     // Cập nhật nút + Thêm Ca Trực trên tiêu đề Agenda sang ngày mới
     var caList = data.caList || [];
     var addMainShiftBtn = document.querySelector('.phanca-agenda-header button[onclick*="openAddShiftModalForDate"]');

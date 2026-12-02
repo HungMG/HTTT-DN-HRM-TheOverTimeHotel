@@ -1,0 +1,87 @@
+/* ==========================================================================
+   Vietnam Lunar & Solar Holiday Calendar Badges (Shared: PhanCa & SuKien)
+   ========================================================================== */
+
+.cal-lunar-tag {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+.cal-lunar-tag.is-lunar-first {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+/* Official Holiday (Toàn khách sạn - 300%) */
+.phanca-day-cell.is-holiday-official,
+.event-day.is-holiday-official {
+  background: linear-gradient(180deg, #fff5f5 0%, #ffffff 70%);
+  border-color: #fecaca;
+}
+
+/* Compensatory Holiday (Khối Hành chính only) */
+.phanca-day-cell.is-holiday-comp,
+.event-day.is-holiday-comp {
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 70%);
+  border-color: #fde68a;
+}
+
+.cal-holiday-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 2px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.cal-holiday-pill-official {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+
+.cal-holiday-pill-comp {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+
+/* Banner trong panel Agenda bên phải của PhanCa */
+.agenda-holiday-banner {
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.agenda-holiday-banner-official {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.agenda-holiday-banner-comp {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.event-day-top-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+}

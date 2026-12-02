@@ -19,10 +19,12 @@ namespace OvertimeHotel.HRM.WebAdmin.Controllers;
 [Authorize]
 public class BangLuongController(
     IPayrollCalculationService payrollService,
+    IHolidayCalendarService holidayService,
     AppDbContext context,
     ILogger<BangLuongController> logger) : Controller
 {
     private readonly IPayrollCalculationService _payrollService = payrollService;
+    private readonly IHolidayCalendarService _holidayService = holidayService;
     private readonly AppDbContext _context = context;
     private readonly ILogger<BangLuongController> _logger = logger;
 
@@ -426,13 +428,15 @@ public class BangLuongController(
                     soCaBo = empShifts.Count(s => s.TrangThai == "VANG_MAT" || (s.ChamCong != null && s.ChamCong.TrangThai == "VANG_MAT"));
                 }
 
+                var periodHolidays = await _holidayService.GetHolidaysInRangeAsync(ky.TuNgay, ky.DenNgay);
+
                 foreach (var s in empShifts.Where(s => s.ChamCong is { GioTangCaOt: > 0 }).OrderBy(s => s.NgayLamViec))
                 {
                     var ot = s.ChamCong!.GioTangCaOt;
                     tongGioOt += ot;
                     string loaiOt;
                     decimal heSo;
-                    if (HolidayCalendar.IsHoliday(s.NgayLamViec))
+                    if (_holidayService.IsHolidayForShift(s.NgayLamViec, s.CaLamViec?.LoaiCa ?? nv?.ChucVu?.CheDoLamViec, periodHolidays))
                     {
                         gioOtNgayLe += ot;
                         loaiOt = "Làm thêm ngày Lễ, Tết";
@@ -497,16 +501,20 @@ public class BangLuongController(
                 }
 
                 foreach (var s in empShifts
-                    .Where(s => HolidayCalendar.IsHoliday(s.NgayLamViec) && s.ChamCong is { GioCheckIn: not null, GioCheckOut: not null })
+                    .Where(s => _holidayService.IsHolidayForShift(s.NgayLamViec, s.CaLamViec?.LoaiCa ?? nv?.ChucVu?.CheDoLamViec, periodHolidays)
+                        && s.ChamCong is { GioCheckIn: not null, GioCheckOut: not null })
                     .OrderBy(s => s.NgayLamViec)
                     .ThenBy(s => s.BatDauDuKien))
                 {
                     var gioChuan = s.CaLamViec?.GioLamChuan ?? 8m;
                     var thanhTien = Math.Round(gioChuan * donGiaGio * heSoPhuTroiLe, MidpointRounding.AwayFromZero);
+                    var tenNgayLe = periodHolidays.TryGetValue(s.NgayLamViec, out var holInfo)
+                        ? holInfo.TenNgayLe
+                        : (HolidayCalendar.GetHolidayName(s.NgayLamViec) ?? "Ngày Lễ, Tết");
                     holidayShiftDetails.Add(new HolidayShiftDetailItemViewModel
                     {
                         NgayLamViec = s.NgayLamViec,
-                        TenNgayLe = HolidayCalendar.GetHolidayName(s.NgayLamViec) ?? "Ngày Lễ, Tết",
+                        TenNgayLe = tenNgayLe,
                         TenCa = s.CaLamViec?.TenCa ?? "Ca làm việc",
                         GioBatDau = s.CaLamViec?.GioBatDau,
                         GioKetThuc = s.CaLamViec?.GioKetThuc,

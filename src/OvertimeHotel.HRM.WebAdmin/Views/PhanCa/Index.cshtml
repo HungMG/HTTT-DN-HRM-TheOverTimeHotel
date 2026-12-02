@@ -31,6 +31,7 @@
 }
 
 <link rel="stylesheet" href="~/css/phanca-calendar.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/holiday-calendar.css" asp-append-version="true" />
 
 <style>
     /* ==========================================================================
@@ -917,6 +918,12 @@
                                 <div class="d-flex align-items-center gap-2">
                                     <i class="bi bi-calendar3 text-primary fs-5"></i>
                                     <h5 class="mb-0 fw-bold text-dark font-serif" style="font-size: 1.05rem;">Cuốn Lịch Tháng @Model.Month / @Model.Year</h5>
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-0 ms-1"
+                                            style="font-size:0.75rem;"
+                                            onclick="window.openHolidayCalendarModal && window.openHolidayCalendarModal(@Model.Year)"
+                                            title="Xem lịch ngày Lễ Âm/Dương tự động và cấu hình ngày nghỉ bù khối Hành chính">
+                                        <i class="bi bi-calendar2-heart me-1"></i>Lịch Lễ Âm/Dương
+                                    </button>
                                 </div>
                                 <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
                                     @foreach (var caLegend in Model.DanhSachCa)
@@ -941,6 +948,12 @@
                                     <span title="Số lượt phân ca thuộc nhân sự hết hạn / chưa hiệu lực hợp đồng lao động trong ngày">
                                         <span class="badge border px-2" style="background:#fff7ed;border-color:#fed7aa;color:#b45309;">⚠ n HĐ</span>
                                         <span class="text-muted" style="font-size:0.7rem;">hợp đồng hết hạn</span>
+                                    </span>
+                                    <span title="Ngày Lễ chính thức Âm/Dương — áp dụng toàn khách sạn (300% khi đi làm)">
+                                        <span class="badge border px-2" style="background:#fee2e2;border-color:#fca5a5;color:#b91c1c;">🏮 Lễ toàn KS</span>
+                                    </span>
+                                    <span title="Ngày nghỉ bù khi lễ trùng T7/CN — chỉ áp dụng khối Ca Hành chính, khối đi ca 24/7 làm bình thường">
+                                        <span class="badge border px-2" style="background:#fef3c7;border-color:#fcd34d;color:#92400e;">🗓 Nghỉ bù (HC)</span>
                                     </span>
                                 </div>
                             </div>
@@ -972,6 +985,7 @@
                                             if (day.IsOtherMonth) cellClasses.Add("is-other-month");
                                             if (day.IsPast) cellClasses.Add("is-past");
                                             if (day.IsWeekend) cellClasses.Add("is-weekend");
+                                            if (day.IsHoliday) cellClasses.Add(day.IsCompensatoryHoliday ? "is-holiday-comp" : "is-holiday-official");
                                             if (day.ExpiredContractCount > 0)
                                             {
                                                 cellClasses.Add("has-contract-issue");
@@ -982,12 +996,27 @@
                                             <div class="col">
                                                 <div class="@string.Join(" ", cellClasses)" data-date="@day.Date.ToString("yyyy-MM-dd")">
                                                     <div class="phanca-day-header">
-                                                        <span class="phanca-day-num">@day.Date.Day</span>
+                                                        <div class="d-flex align-items-baseline gap-1">
+                                                            <span class="phanca-day-num">@day.Date.Day</span>
+                                                            @if (!string.IsNullOrEmpty(day.LunarShortLabel))
+                                                            {
+                                                                <span class="cal-lunar-tag @(day.IsLunarMonthStart ? "is-lunar-first" : "")" title="Âm lịch Việt Nam (UTC+7): @day.LunarFullLabel">@day.LunarShortLabel</span>
+                                                            }
+                                                        </div>
                                                         @if (day.Tong > 0)
                                                         {
                                                             <span class="phanca-day-badge-total" title="@day.Tong lượt nhân sự được phân trực trong ngày">@day.Tong lượt</span>
                                                         }
                                                     </div>
+                                                    @if (day.IsHoliday)
+                                                    {
+                                                        var holPillClass = day.IsCompensatoryHoliday ? "cal-holiday-pill cal-holiday-pill-comp" : "cal-holiday-pill cal-holiday-pill-official";
+                                                        var holIcon = day.IsCompensatoryHoliday ? "🗓" : (day.HolidayCalendarSystem == "AM_LICH" ? "🏮" : "🇻🇳");
+                                                        var holScopeText = day.IsAdminOnlyHoliday ? "Chỉ áp dụng khối Hành chính (đi ca 24/7 làm bình thường)" : "Áp dụng toàn khách sạn (300% khi đi làm)";
+                                                        <div class="@holPillClass" title="@day.HolidayName · @day.LunarFullLabel · @holScopeText">
+                                                            <span>@holIcon @day.HolidayName</span>
+                                                        </div>
+                                                    }
                                                     <div class="phanca-day-chips">
                                                         @* Một chip cho mỗi ca CÓ người trực trong ngày, lấy từ
                                                            từ điển theo MaCa. Ca không có ai thì bỏ qua, nên ô
@@ -1052,6 +1081,36 @@
                                             onclick="openAddShiftModalForDate('@Model.SelectedDate.ToString("yyyy-MM-dd")', @caMacDinh)">
                                         <i class="bi bi-plus-lg me-1"></i>+ Thêm Ca Trực
                                     </button>
+                                </div>
+                                @{
+                                    var selectedCalDay = Model.CalendarDays.FirstOrDefault(x => x.Date == Model.SelectedDate);
+                                }
+                                <div id="agendaHolidayBanner">
+                                    @if (selectedCalDay != null)
+                                    {
+                                        <div class="small text-muted mt-1">
+                                            <i class="bi bi-moon-stars me-1"></i>Âm lịch VN: <strong>@selectedCalDay.LunarFullLabel</strong>
+                                        </div>
+                                        @if (selectedCalDay.IsHoliday)
+                                        {
+                                            var bannerCls = selectedCalDay.IsCompensatoryHoliday
+                                                ? "agenda-holiday-banner agenda-holiday-banner-comp"
+                                                : "agenda-holiday-banner agenda-holiday-banner-official";
+                                            var scopeDesc = selectedCalDay.IsAdminOnlyHoliday
+                                                ? "Chỉ áp dụng khối Ca Hành chính (khối đi ca xoay 24/7 làm việc & tính công ngày thường)."
+                                                : "Áp dụng toàn khách sạn (nhân sự đi làm hưởng hệ số ngày Lễ 300%).";
+                                            <div class="@bannerCls">
+                                                <div class="fw-bold">
+                                                    @(selectedCalDay.IsCompensatoryHoliday ? "🗓" : "🏮") @selectedCalDay.HolidayName
+                                                </div>
+                                                <div class="mt-1">@scopeDesc</div>
+                                                @if (!string.IsNullOrWhiteSpace(selectedCalDay.HolidayNote))
+                                                {
+                                                    <div class="mt-1 opacity-75" style="font-size:0.74rem;">@selectedCalDay.HolidayNote</div>
+                                                }
+                                            </div>
+                                        }
+                                    }
                                 </div>
                             </div>
 
@@ -4837,7 +4896,16 @@
             isPast = d.IsPast,
             isSelected = d.IsSelected,
             hasContractIssue = d.HasContractIssue,
-            expiredContractCount = d.ExpiredContractCount
+            expiredContractCount = d.ExpiredContractCount,
+            lunarShortLabel = d.LunarShortLabel,
+            lunarFullLabel = d.LunarFullLabel,
+            isLunarMonthStart = d.IsLunarMonthStart,
+            holidayName = d.HolidayName,
+            holidayType = d.HolidayType,
+            holidayScope = d.HolidayScope,
+            holidayCalendarSystem = d.HolidayCalendarSystem,
+            holidayNote = d.HolidayNote,
+            appliesPayrollHoliday = d.AppliesPayrollHoliday
         }))),
         shifts: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AllGridPhanCa.Select(p => {
             var avatarColorPalette = new[] { "#1E3A8A", "#D97706", "#059669", "#7C3AED", "#DB2777", "#2563EB", "#0891B2" };
@@ -4892,5 +4960,7 @@
             })))
     };
 </script>
+<partial name="_HolidayCalendarModal" view-data='new ViewDataDictionary(ViewData) { ["HolidayModalYear"] = Model.Year, ["CanManageHolidays"] = Model.CanManageHolidays }' />
 <script src="~/js/phanca-calendar.js" asp-append-version="true"></script>
+<script src="~/js/holiday-calendar-modal.js" asp-append-version="true"></script>
 }

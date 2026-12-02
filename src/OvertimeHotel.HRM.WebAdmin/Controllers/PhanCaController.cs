@@ -6,6 +6,8 @@ using Npgsql;
 using OvertimeHotel.HRM.Core.Constants;
 using OvertimeHotel.HRM.Core.Models;
 using OvertimeHotel.HRM.Core.Policies;
+using OvertimeHotel.HRM.Core.Services;
+using OvertimeHotel.HRM.Core.Utilities;
 using OvertimeHotel.HRM.Data.Context;
 using OvertimeHotel.HRM.Data.Services;
 using OvertimeHotel.HRM.WebAdmin.Models;
@@ -33,12 +35,18 @@ public class PhanCaController : Controller
     private readonly AppDbContext _context;
     private readonly ILogger<PhanCaController> _logger;
     private readonly IHotelEventService _events;
+    private readonly IHolidayCalendarService _holidayService;
 
-    public PhanCaController(AppDbContext context, ILogger<PhanCaController> logger, IHotelEventService events)
+    public PhanCaController(
+        AppDbContext context,
+        ILogger<PhanCaController> logger,
+        IHotelEventService events,
+        IHolidayCalendarService holidayService)
     {
         _context = context;
         _logger = logger;
         _events = events;
+        _holidayService = holidayService;
     }
 
     /// <summary>
@@ -308,13 +316,18 @@ public class PhanCaController : Controller
             model.SoNhanVienDuocPhan = model.DanhSachPhanCa.Select(p => p.MaNhanVien).Distinct().Count();
             model.TongGioOtTuan = model.DanhSachPhanCa.Where(p => p.TrangThai != "DA_HUY").Sum(p => p.GioTangCaDuKien);
 
-            // 7. Xây dựng 42 ngày cho Cuốn Lịch (Calendar Notebook)
+            // 7. Xây dựng 42 ngày cho Cuốn Lịch (Calendar Notebook) kèm lịch Âm Việt Nam & Ngày lễ / Nghỉ bù
+            model.CanManageHolidays = User.IsInRole("Admin") || User.IsInRole("HR");
+            var gridHolidays = await _holidayService.GetHolidaysInRangeAsync(gridStart, gridStart.AddDays(41));
+
             for (int i = 0; i < 42; i++)
             {
                 var day = gridStart.AddDays(i);
                 var dayShifts = allGridPhanCas.Where(p => p.NgayLamViec == day).ToList();
                 var expiredCount = dayShifts.Count(p => p.NhanVien != null && !ContractAttendancePolicy.HasValidContractOn(p.NhanVien, day));
                 var hasContractIssue = expiredCount > 0;
+                var lunar = VietnamLunarCalendar.FromSolar(day);
+                gridHolidays.TryGetValue(day, out var holiday);
 
                 model.CalendarDays.Add(new CalendarDaySummary
                 {
@@ -330,7 +343,16 @@ public class PhanCaController : Controller
                     IsPast = day < today,
                     IsSelected = day == model.SelectedDate,
                     HasContractIssue = hasContractIssue,
-                    ExpiredContractCount = expiredCount
+                    ExpiredContractCount = expiredCount,
+                    LunarShortLabel = lunar.ToShortLabel(),
+                    LunarFullLabel = lunar.ToFullLabel(),
+                    IsLunarMonthStart = lunar.Day == 1,
+                    HolidayName = holiday?.TenNgayLe,
+                    HolidayType = holiday?.LoaiNgay,
+                    HolidayScope = holiday?.PhamViApDung,
+                    HolidayCalendarSystem = holiday?.HeLich,
+                    HolidayNote = holiday?.GhiChu,
+                    AppliesPayrollHoliday = holiday is { DangHieuLuc: true, ApDungHeSoLe: true }
                 });
             }
 

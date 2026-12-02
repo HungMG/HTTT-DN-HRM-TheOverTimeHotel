@@ -142,20 +142,26 @@ src/
 │   │   ├── PersonalIncomeTaxCalculator.cs     # Thuế TNCN lũy tiến 5 bậc (15.5M / 6.2M)
 │   │   ├── HotelEventRules.cs                 # Vòng đời & trạng thái sự kiện
 │   │   └── HotelEventRoleRules.cs             # Ai được thao tác trên sự kiện nào
-│   └── Constants/
-│       └── SalaryConstants.cs                 # 26 công chuẩn, tỷ lệ BH 10.5%, hệ số OT
+│   ├── Constants/
+│   │   ├── SalaryConstants.cs                 # 26 công chuẩn, tỷ lệ BH 10.5%, hệ số OT
+│   │   ├── ShiftWorkModes.cs                  # Phân biệt XOAY_CA (24/7) vs HANH_CHINH
+│   │   └── HolidayConstants.cs                # Loại ngày lễ (LE_CHINH_THUC / NGHI_BU_LE) & Phạm vi (TOAN_CONG_TY / HANH_CHINH)
+│   └── Utilities/
+│       └── VietnamLunarCalendar.cs            # Bộ chuyển đổi Dương ↔ Âm lịch Việt Nam (UTC+7) & sinh lịch lễ tự động
 │
 ├── OvertimeHotel.HRM.Data/                    # [TẦNG TRUY XUẤT DỮ LIỆU - CHỈ WEBADMIN DÙNG]
 │   ├── Context/
-│   │   ├── AppDbContext.cs                    # EF Core DbContext, cấu hình quan hệ PK/FK (38 DbSet)
-│   │   └── DatabaseSchemaInitializer.cs       # Tự tạo bảng và xác thực schema khởi động
+│   │   ├── AppDbContext.cs                    # EF Core DbContext, cấu hình quan hệ PK/FK (39 DbSet, gồm lich_ngay_le)
+│   │   └── DatabaseSchemaInitializer.cs       # Tự tạo bảng (gồm lich_ngay_le) và xác thực schema khởi động
 │   ├── Supabase/
 │   │   ├── SupabaseClientFactory.cs           # Tạo Supabase SDK client (Realtime/Storage)
 │   │   └── SupabaseOptions.cs
 │   ├── Services/
 │   │   ├── IBackupService.cs                  # Interface sao lưu & phục hồi CSDL
-│   │   └── BackupService.cs                   # Xuất/nhập JSON toàn bộ 38 bảng + thống kê
-│   ├── migrations/                            # Script SQL áp dụng lên Supabase Cloud
+│   │   ├── BackupService.cs                   # Xuất/nhập JSON toàn bộ CSDL + thống kê
+│   │   ├── HolidayCalendarService.cs          # Hợp nhất lịch lễ tự động (UTC+7) với bảng ghi đè lich_ngay_le
+│   │   └── PayrollCalculationService.cs       # Tính lương 2 tầng Gross → Net (dùng chung IHolidayCalendarService)
+│   ├── migrations/                            # Script SQL áp dụng lên Supabase Cloud (gồm 20261202_lich_ngay_le.sql)
 │   ├── database_schema_3nf.sql                # DDL nền chuẩn 3NF
 │   └── seed_data_24_tables.sql                # Dữ liệu danh mục & tài khoản mẫu
 │
@@ -187,7 +193,8 @@ src/
 │   │   ├── BangLuongController.cs             # Bảng lương tháng & xuất PDF
 │   │   ├── BaoCaoController.cs                # Báo cáo & thống kê quản trị
 │   │   ├── AiAssistantController.cs           # Nhúng Trợ lý AI (Gemini/OpenAI chatbot)
-│   │   ├── SuKienController.cs                # Quản trị sự kiện, điều phối nhân sự, chốt thù lao
+│   │   ├── SuKienController.cs                # Quản trị sự kiện, điều phối nhân sự, chốt thù lao (tích hợp Lịch lễ Âm/Dương)
+│   │   ├── LichNgayLeController.cs            # API/Popup xem & cấu hình Lịch Lễ Âm/Dương và Nghỉ bù khối Hành chính
 │   │   └── Api/                               # API PostgREST & Mobile Sync
 │   ├── Security/                              # Hạ tầng RBAC (policy, 17 permission codes)
 │   ├── Models/                                # ViewModel riêng cho từng màn hình Web

@@ -54,6 +54,9 @@ public class AppDbContext : DbContext
     // Bổ sung theo PRD 10.4 / TSK-24: Kế hoạch ngân sách lương được phê duyệt
     public DbSet<NganSachLuong> NganSachLuongs => Set<NganSachLuong>();
 
+    // Lịch ngày lễ Dương/Âm & nghỉ bù (dùng chung Phân ca, Sự kiện và Tính lương)
+    public DbSet<LichNgayLe> LichNgayLes => Set<LichNgayLe>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -907,6 +910,26 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.NguoiDuyet)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Lịch ngày lễ Dương/Âm & nghỉ bù (dùng chung Phân ca, Sự kiện và Tính lương)
+        modelBuilder.Entity<LichNgayLe>(entity =>
+        {
+            entity.ToTable("lich_ngay_le");
+            entity.HasKey(e => e.MaNgayLe);
+            entity.Property(e => e.MaNgayLe).HasColumnName("ma_ngay_le");
+            entity.Property(e => e.Ngay).HasColumnName("ngay").IsRequired();
+            entity.Property(e => e.TenNgayLe).HasColumnName("ten_ngay_le").HasMaxLength(150).IsRequired();
+            entity.Property(e => e.LoaiNgay).HasColumnName("loai_ngay").HasMaxLength(30).HasDefaultValue(HolidayTypes.LE_CHINH_THUC).IsRequired();
+            entity.Property(e => e.PhamViApDung).HasColumnName("pham_vi_ap_dung").HasMaxLength(30).HasDefaultValue(HolidayScopes.TOAN_CONG_TY).IsRequired();
+            entity.Property(e => e.HeLich).HasColumnName("he_lich").HasMaxLength(20).HasDefaultValue(HolidayCalendarSystems.DUONG_LICH).IsRequired();
+            entity.Property(e => e.ApDungHeSoLe).HasColumnName("ap_dung_he_so_le").HasDefaultValue(true).IsRequired();
+            entity.Property(e => e.TuDongSinh).HasColumnName("tu_dong_sinh").HasDefaultValue(false).IsRequired();
+            entity.Property(e => e.DangHieuLuc).HasColumnName("dang_hieu_luc").HasDefaultValue(true).IsRequired();
+            entity.Property(e => e.GhiChu).HasColumnName("ghi_chu").HasMaxLength(500);
+            entity.Property(e => e.CapNhatLuc).HasColumnName("cap_nhat_luc").HasDefaultValueSql("now()").IsRequired();
+
+            entity.HasIndex(e => e.Ngay).IsUnique();
         });
     }
 }
