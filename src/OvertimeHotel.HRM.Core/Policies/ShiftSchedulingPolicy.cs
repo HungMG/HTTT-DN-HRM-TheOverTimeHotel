@@ -21,9 +21,19 @@ public enum ShiftConflictKind
     WorkModeMismatch = 3,
 
     /// <summary>
-    /// Số giờ tăng ca (OT) vượt quá trần quy định của Bộ luật Lao động 2019 (tối đa 4h/ngày hoặc tổng ca > 12h/ngày).
+    /// Số giờ tăng ca (OT) vượt quá trần quy định của Bộ luật Lao động 2019 (tối đa 4h/ngày, tổng ca > 12h/ngày, 40h/tháng hoặc 200h/năm).
     /// </summary>
-    InvalidOvertimeHours = 4
+    InvalidOvertimeHours = 4,
+
+    /// <summary>
+    /// Nhân viên đã có đơn nghỉ phép được duyệt trùng ngày làm việc dự kiến.
+    /// </summary>
+    ApprovedLeaveConflict = 5,
+
+    /// <summary>
+    /// Số ngày làm việc trong cùng tuần lịch (Thứ 2 – Chủ Nhật) vượt quá mức tối đa 6 ngày/tuần theo Điều 111 BLLĐ 2019.
+    /// </summary>
+    MaxWeeklyWorkDaysExceeded = 6
 }
 
 /// <summary>
@@ -89,7 +99,26 @@ public static class ShiftSchedulingPolicy
     public const double MAX_DAILY_WORK_HOURS = 12.0d;
 
     /// <summary>
-    /// Kiểm tra tính hợp lệ của số giờ tăng ca (OT).
+    /// Giới hạn tổng số giờ làm thêm tối đa trong 01 tháng (Điều 107 Bộ luật Lao động 2019): 40 giờ/tháng.
+    /// </summary>
+    public const decimal MAX_MONTHLY_OVERTIME_HOURS = 40.0m;
+
+    /// <summary>
+    /// Giới hạn tổng số giờ làm thêm tối đa trong 01 năm (Điều 107 Bộ luật Lao động 2019): 200 giờ/năm.
+    /// </summary>
+    public const decimal MAX_YEARLY_OVERTIME_HOURS = 200.0m;
+
+    /// <summary>
+    /// Số ngày làm việc tối đa trong 01 tuần lịch Thứ 2 – Chủ Nhật (Điều 111 Bộ luật Lao động 2019:
+    /// mỗi tuần người lao động được nghỉ ít nhất 24 giờ liên tục, tức tối đa 6 ngày làm việc/tuần).
+    /// </summary>
+    public const int MAX_WEEKLY_WORK_DAYS = 6;
+
+    /// <summary>Trích dẫn pháp lý cho quy định nghỉ hàng tuần.</summary>
+    public const string WEEKLY_REST_RULE_CITATION = "Điều 111 Bộ luật Lao động 2019";
+
+    /// <summary>
+    /// Kiểm tra tính hợp lệ của số giờ tăng ca (OT) trong ngày.
     /// </summary>
     public static ShiftConflict ValidateOvertime(decimal gioTangCa, decimal gioLamChuan = 8.00m)
     {
@@ -116,6 +145,82 @@ public static class ShiftSchedulingPolicy
 
         return ShiftConflict.None;
     }
+
+    /// <summary>
+    /// Kiểm tra trần tổng số giờ tăng ca theo tháng (40h) và theo năm (200h) theo Điều 107 BLLĐ 2019.
+    /// Người gọi phải loại trừ giờ OT của chính ca đang bị thay thế (nếu là sửa ca) khỏi tổng hiện có.
+    /// </summary>
+    public static ShiftConflict ValidateOvertimeCaps(
+        decimal newOtHours,
+        decimal existingMonthOtHours,
+        decimal existingYearOtHours,
+        DateOnly targetDate)
+    {
+        if (newOtHours <= 0m) return ShiftConflict.None;
+
+        var totalMonth = existingMonthOtHours + newOtHours;
+        if (totalMonth > MAX_MONTHLY_OVERTIME_HOURS)
+        {
+            return new ShiftConflict(
+                ShiftConflictKind.InvalidOvertimeHours, null, null, 0,
+                $"Tổng giờ tăng ca tháng {targetDate.Month:00}/{targetDate.Year} sẽ là {totalMonth:0.#}h, vượt quá trần {MAX_MONTHLY_OVERTIME_HOURS:0} giờ/tháng theo Điều 107 Bộ luật Lao động 2019.");
+        }
+
+        var totalYear = existingYearOtHours + newOtHours;
+        if (totalYear > MAX_YEARLY_OVERTIME_HOURS)
+        {
+            return new ShiftConflict(
+                ShiftConflictKind.InvalidOvertimeHours, null, null, 0,
+                $"Tổng giờ tăng ca năm {targetDate.Year} sẽ là {totalYear:0.#}h, vượt quá trần {MAX_YEARLY_OVERTIME_HOURS:0} giờ/năm theo Điều 107 Bộ luật Lao động 2019.");
+        }
+
+        return ShiftConflict.None;
+    }
+
+    /// <summary>
+    /// Kiểm tra số ngày làm việc trong cùng tuần lịch (Thứ 2 – Chủ Nhật) không vượt quá 6 ngày/tuần
+    /// theo Điều 111 BLLĐ 2019 (bảo đảm tối thiểu 1 ngày nghỉ trọn vẹn mỗi tuần).
+    /// </summary>
+    public static ShiftConflict ValidateWeeklyWorkDays(
+        IEnumerable<DateOnly> existingWorkDatesInWeek,
+        DateOnly newWorkDate)
+    {
+        var weekStart = HourlyEventRules.WeekStart(newWorkDate);
+        var weekEnd = weekStart.AddDays(6);
+
+        var distinctDays = new HashSet<DateOnly>();
+        foreach (var d in existingWorkDatesInWeek)
+        {
+            if (d >= weekStart && d <= weekEnd)
+            {
+                distinctDays.Add(d);
+            }
+        }
+
+        distinctDays.Add(newWorkDate);
+
+        if (distinctDays.Count > MAX_WEEKLY_WORK_DAYS)
+        {
+            return new ShiftConflict(
+                ShiftConflictKind.MaxWeeklyWorkDaysExceeded, null, null, 0,
+                $"Nhân viên đã được xếp đủ {MAX_WEEKLY_WORK_DAYS} ngày làm việc trong tuần {weekStart:dd/MM} – {weekEnd:dd/MM}. " +
+                $"Theo {WEEKLY_REST_RULE_CITATION}, mỗi nhân viên cần có ít nhất 1 ngày nghỉ/tuần.");
+        }
+
+        return ShiftConflict.None;
+    }
+
+    /// <summary>
+    /// Thời điểm hiện tại theo múi giờ chuẩn Việt Nam (UTC+7), tránh lệ thuộc múi giờ hệ điều hành server.
+    /// </summary>
+    public static DateTime VietnamNow(DateTimeOffset? now = null)
+        => (now ?? DateTimeOffset.UtcNow).ToOffset(VietnamOffset).DateTime;
+
+    /// <summary>
+    /// Ngày hiện tại theo múi giờ chuẩn Việt Nam (UTC+7).
+    /// </summary>
+    public static DateOnly VietnamToday(DateTimeOffset? now = null)
+        => DateOnly.FromDateTime(VietnamNow(now));
 
     /// <summary>Độ lệch cho phép khi so mốc thời gian, tránh sai số dấu phẩy động.</summary>
     private static readonly TimeSpan Tolerance = TimeSpan.FromSeconds(1);

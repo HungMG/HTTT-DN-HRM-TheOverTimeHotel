@@ -39,8 +39,8 @@ public sealed partial class HotelEventService
                 "", $"Ca #{shift.MaPhanCa}: nhân viên/hợp đồng không còn phù hợp.");
             Require(!await HasLeave(shift.MaNhanVien, shift.BatDauDuKien, shift.KetThucDuKien), "", $"Ca #{shift.MaPhanCa} trùng nghỉ đã duyệt.");
             var other = adjacent.Where(s => s.MaNhanVien == shift.MaNhanVien && s.MaPhanCa != shift.MaPhanCa)
-                .Select(s => new ShiftSchedulingPolicy.ShiftWindow(s.BatDauDuKien,s.KetThucDuKien));
-            var conflict = ShiftSchedulingPolicy.ValidateAssignment(other,shift.BatDauDuKien,shift.KetThucDuKien);
+                .Select(s => new ShiftSchedulingPolicy.ShiftWindow(s.BatDauDuKien, s.KetThucDuKienKemOt));
+            var conflict = ShiftSchedulingPolicy.ValidateAssignment(other, shift.BatDauDuKien, shift.KetThucDuKienKemOt);
             Require(!conflict.HasConflict, "", $"Ca #{shift.MaPhanCa}: {conflict.ThongDiep}");
             shift.DaCongBo = true;
         }

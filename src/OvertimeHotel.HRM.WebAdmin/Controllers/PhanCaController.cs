@@ -843,7 +843,7 @@ public class PhanCaController : Controller
 
         if (targetDates.Count == 0)
         {
-            targetDates.Add(DateOnly.FromDateTime(DateTime.Today));
+            targetDates.Add(ShiftSchedulingPolicy.VietnamToday());
         }
 
         if (empIds.Count == 0 || input.MaCa <= 0)
@@ -900,43 +900,85 @@ public class PhanCaController : Controller
                 return RedirectToAction(nameof(Index), new { week = targetDates.First().ToString("yyyy-MM-dd") });
             }
 
-            // Kiểm tra số giờ tăng ca hợp lệ theo Điều 107 Bộ luật Lao động 2019
-            if (input.GioTangCaDuKien > 0)
+            // Kiểm tra số giờ tăng ca hợp lệ theo Điều 107 Bộ luật Lao động 2019 (chặn cả số âm và tổng > 12h/ngày)
+            var otConflict = ShiftSchedulingPolicy.ValidateOvertime(input.GioTangCaDuKien, ca.GioLamChuan);
+            if (otConflict.HasConflict)
             {
-                var otConflict = ShiftSchedulingPolicy.ValidateOvertime(input.GioTangCaDuKien);
-                if (otConflict.HasConflict)
-                {
-                    TempData["Error"] = TempData["ErrorMessage"] = otConflict.ThongDiep;
-                    return RedirectToAction(nameof(Index), new { week = targetDates.First().ToString("yyyy-MM-dd") });
-                }
+                TempData["Error"] = TempData["ErrorMessage"] = otConflict.ThongDiep;
+                return RedirectToAction(nameof(Index), new { week = targetDates.First().ToString("yyyy-MM-dd") });
             }
 
-            // Bản đồ ca đang có của từng nhân viên, nới thêm 1 ngày mỗi đầu để bắt được
-            // ca đêm của hôm trước kéo sang hôm sau (PRD 3.2 chồng giờ + 3.3 nghỉ 8h).
-            // Mốc kết thúc ca được tính kèm cả giờ tăng ca OT để đảm bảo khoảng nghỉ hợp lệ.
-            var rangeStart = targetDates.Min().AddDays(-1);
-            var rangeEnd = targetDates.Max().AddDays(1);
-            var shiftWindows = (await _context.PhanCas.AsNoTracking()
-                    .Where(p => p.TrangThai != "DA_HUY" && empIds.Contains(p.MaNhanVien) &&
-                                p.NgayLamViec >= rangeStart && p.NgayLamViec <= rangeEnd)
-                    .Select(p => new { p.MaNhanVien, p.BatDauDuKien, p.KetThucDuKien, p.GioTangCaDuKien })
-                    .ToListAsync())
+            // Bản đồ ca đang có của từng nhân viên, nới đủ tuần lịch chứa các ngày phân ca
+            // (và ít nhất ±1 ngày mỗi đầu để bắt ca đêm vắt qua ranh giới ngày/tuần).
+            var minTargetDate = targetDates.Min();
+            var maxTargetDate = targetDates.Max();
+            var weekRangeStart = HourlyEventRules.WeekStart(minTargetDate);
+            var weekRangeEnd = HourlyEventRules.WeekStart(maxTargetDate).AddDays(6);
+            var rangeStart = weekRangeStart < minTargetDate.AddDays(-1) ? weekRangeStart : minTargetDate.AddDays(-1);
+            var rangeEnd = weekRangeEnd > maxTargetDate.AddDays(1) ? weekRangeEnd : maxTargetDate.AddDays(1);
+            var existingShiftRows = await _context.PhanCas.AsNoTracking()
+                .Where(p => p.TrangThai != "DA_HUY" && empIds.Contains(p.MaNhanVien) &&
+                            p.NgayLamViec >= rangeStart && p.NgayLamViec <= rangeEnd)
+                .Select(p => new { p.MaNhanVien, p.NgayLamViec, p.BatDauDuKien, p.KetThucDuKien, p.GioTangCaDuKien })
+                .ToListAsync();
+
+            var shiftWindows = existingShiftRows
                 .GroupBy(p => p.MaNhanVien)
                 .ToDictionary(
                     g => g.Key,
                     g => g.Select(x => new ShiftSchedulingPolicy.ShiftWindow(x.BatDauDuKien, x.KetThucDuKien.AddHours((double)x.GioTangCaDuKien))).ToList());
+
+            var workDatesByEmp = existingShiftRows
+                .GroupBy(p => p.MaNhanVien)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(x => x.NgayLamViec).ToHashSet());
+
+            // Đơn nghỉ phép đã duyệt trong khoảng ngày phân ca (không xếp ca trùng ngày nghỉ đã duyệt).
+            var approvedLeaves = await _context.DonTus.AsNoTracking()
+                .Where(d => empIds.Contains(d.MaNhanVien))
+                .Where(ReportPolicy.ApprovedLeaveFilter(minTargetDate, maxTargetDate))
+                .Select(d => new { d.MaNhanVien, d.TuNgay, d.DenNgay })
+                .ToListAsync();
+
+            // Tổng giờ OT hiện có theo tháng/năm để kiểm soát trần 40h/tháng & 200h/năm (Điều 107 BLLĐ 2019).
+            var monthlyOtMap = new Dictionary<(int EmpId, int Year, int Month), decimal>();
+            var yearlyOtMap = new Dictionary<(int EmpId, int Year), decimal>();
+            if (input.GioTangCaDuKien > 0)
+            {
+                var minYear = targetDates.Min(d => d.Year);
+                var maxYear = targetDates.Max(d => d.Year);
+                var otRows = await _context.PhanCas.AsNoTracking()
+                    .Where(p => p.TrangThai != "DA_HUY" && empIds.Contains(p.MaNhanVien) &&
+                                p.GioTangCaDuKien > 0 &&
+                                p.NgayLamViec >= new DateOnly(minYear, 1, 1) &&
+                                p.NgayLamViec <= new DateOnly(maxYear, 12, 31))
+                    .Select(p => new { p.MaNhanVien, p.NgayLamViec, p.GioTangCaDuKien })
+                    .ToListAsync();
+
+                foreach (var row in otRows)
+                {
+                    var mKey = (row.MaNhanVien, row.NgayLamViec.Year, row.NgayLamViec.Month);
+                    monthlyOtMap[mKey] = monthlyOtMap.GetValueOrDefault(mKey) + row.GioTangCaDuKien;
+                    var yKey = (row.MaNhanVien, row.NgayLamViec.Year);
+                    yearlyOtMap[yKey] = yearlyOtMap.GetValueOrDefault(yKey) + row.GioTangCaDuKien;
+                }
+            }
 
             int successCount = 0;
             int skippedDuplicateCount = 0;
             int skippedPastCount = 0;
             int skippedEndedCount = 0;
             int skippedNoContractCount = 0;
+            int skippedApprovedLeaveCount = 0;
             int skippedOverlapCount = 0;
             int skippedRestCount = 0;
+            int skippedWeeklyLimitCount = 0;
+            int skippedOtCapCount = 0;
             int skippedWorkModeCount = 0;
             string? firstConflictMessage = null;
-            var today = DateOnly.FromDateTime(DateTime.Today);
-            var nowLocal = DateTime.Now;
+            var nowVn = ShiftSchedulingPolicy.VietnamNow();
+            var today = DateOnly.FromDateTime(nowVn);
 
             foreach (var targetDate in targetDates)
             {
@@ -953,7 +995,7 @@ public class PhanCaController : Controller
                     : targetDate.ToDateTime(ca.GioKetThuc);
 
                 // Nếu là ngày hôm nay, chặn phân ca đã kết thúc giờ làm
-                if (targetDate == today && endDateTime <= nowLocal)
+                if (targetDate == today && endDateTime <= nowVn)
                 {
                     skippedEndedCount += empIds.Count;
                     continue;
@@ -965,6 +1007,14 @@ public class PhanCaController : Controller
                     if (!employeeMap.TryGetValue(empId, out var emp) || !ContractAttendancePolicy.HasValidContractOn(emp, targetDate))
                     {
                         skippedNoContractCount++;
+                        continue;
+                    }
+
+                    // RÀNG BUỘC ĐƠN NGHỈ PHÉP: Không phân ca trùng ngày nhân viên đã có đơn nghỉ phép được duyệt
+                    if (approvedLeaves.Any(l => l.MaNhanVien == empId && l.TuNgay <= targetDate && l.DenNgay >= targetDate))
+                    {
+                        skippedApprovedLeaveCount++;
+                        firstConflictMessage ??= $"Nhân viên {emp.HoTen} đã có đơn nghỉ phép được duyệt vào ngày {targetDate:dd/MM/yyyy}.";
                         continue;
                     }
 
@@ -992,8 +1042,38 @@ public class PhanCaController : Controller
                         continue;
                     }
 
-                    var shiftStart = new DateTimeOffset(startDateTime, TimeSpan.FromHours(7)).ToUniversalTime();
-                    var shiftEnd = new DateTimeOffset(endDateTime, TimeSpan.FromHours(7)).ToUniversalTime();
+                    // RÀNG BUỘC NGHỈ HÀNG TUẦN (Điều 111 BLLĐ 2019): tối đa 6 ngày làm việc/tuần lịch
+                    var empWorkDates = workDatesByEmp.TryGetValue(empId, out var datesSet)
+                        ? datesSet
+                        : new HashSet<DateOnly>();
+                    var weeklyConflict = ShiftSchedulingPolicy.ValidateWeeklyWorkDays(empWorkDates, targetDate);
+                    if (weeklyConflict.HasConflict)
+                    {
+                        skippedWeeklyLimitCount++;
+                        firstConflictMessage ??= weeklyConflict.ThongDiep;
+                        continue;
+                    }
+
+                    // RÀNG BUỘC TRẦN TĂNG CA THÁNG/NĂM (Điều 107 BLLĐ 2019: 40h/tháng, 200h/năm)
+                    if (input.GioTangCaDuKien > 0)
+                    {
+                        var mKey = (empId, targetDate.Year, targetDate.Month);
+                        var yKey = (empId, targetDate.Year);
+                        var otCapConflict = ShiftSchedulingPolicy.ValidateOvertimeCaps(
+                            input.GioTangCaDuKien,
+                            monthlyOtMap.GetValueOrDefault(mKey),
+                            yearlyOtMap.GetValueOrDefault(yKey),
+                            targetDate);
+                        if (otCapConflict.HasConflict)
+                        {
+                            skippedOtCapCount++;
+                            firstConflictMessage ??= otCapConflict.ThongDiep;
+                            continue;
+                        }
+                    }
+
+                    var shiftStart = new DateTimeOffset(startDateTime, ShiftSchedulingPolicy.VietnamOffset).ToUniversalTime();
+                    var shiftEnd = new DateTimeOffset(endDateTime, ShiftSchedulingPolicy.VietnamOffset).ToUniversalTime();
                     var shiftEndWithOt = shiftEnd.AddHours((double)input.GioTangCaDuKien);
 
                     // Chồng giờ + nghỉ tối thiểu 8 giờ (PRD 3.2 và 3.3). Dùng danh sách
@@ -1029,6 +1109,15 @@ public class PhanCaController : Controller
                     if (exist == null) _context.PhanCas.Add(phanCa);
                     existingWindows.Add(new ShiftSchedulingPolicy.ShiftWindow(shiftStart, shiftEndWithOt));
                     shiftWindows[empId] = existingWindows;
+                    empWorkDates.Add(targetDate);
+                    workDatesByEmp[empId] = empWorkDates;
+                    if (input.GioTangCaDuKien > 0)
+                    {
+                        var mKey = (empId, targetDate.Year, targetDate.Month);
+                        var yKey = (empId, targetDate.Year);
+                        monthlyOtMap[mKey] = monthlyOtMap.GetValueOrDefault(mKey) + input.GioTangCaDuKien;
+                        yearlyOtMap[yKey] = yearlyOtMap.GetValueOrDefault(yKey) + input.GioTangCaDuKien;
+                    }
                     successCount++;
                 }
             }
@@ -1044,9 +1133,12 @@ public class PhanCaController : Controller
                 if (skippedPastCount > 0) skipReasons.Add($"{skippedPastCount} lượt do ngày quá khứ");
                 if (skippedEndedCount > 0) skipReasons.Add($"{skippedEndedCount} lượt do ca đã hết giờ trong hôm nay");
                 if (skippedNoContractCount > 0) skipReasons.Add($"{skippedNoContractCount} lượt do hợp đồng hết hạn hoặc chưa ký");
+                if (skippedApprovedLeaveCount > 0) skipReasons.Add($"{skippedApprovedLeaveCount} lượt trùng đơn nghỉ phép đã duyệt");
                 if (skippedDuplicateCount > 0) skipReasons.Add($"{skippedDuplicateCount} lượt đã có ca trùng");
                 if (skippedOverlapCount > 0) skipReasons.Add($"{skippedOverlapCount} lượt trùng giờ với ca khác");
                 if (skippedRestCount > 0) skipReasons.Add($"{skippedRestCount} lượt nghỉ giữa ca dưới {ShiftSchedulingPolicy.MIN_REST_HOURS:0} giờ");
+                if (skippedWeeklyLimitCount > 0) skipReasons.Add($"{skippedWeeklyLimitCount} lượt vượt quá {ShiftSchedulingPolicy.MAX_WEEKLY_WORK_DAYS} ngày/tuần");
+                if (skippedOtCapCount > 0) skipReasons.Add($"{skippedOtCapCount} lượt vượt trần tăng ca tháng/năm");
                 if (skippedWorkModeCount > 0) skipReasons.Add($"{skippedWorkModeCount} lượt lệch chế độ làm việc (hành chính ↔ ca xoay)");
                 if (skippedOutOfScopeCount > 0) skipReasons.Add($"{skippedOutOfScopeCount} lượt ngoài phòng ban phụ trách");
                 if (skipReasons.Count > 0)
@@ -1061,9 +1153,12 @@ public class PhanCaController : Controller
                 if (skippedPastCount > 0) errors.Add("Không thể phân ca cho ngày trong quá khứ");
                 if (skippedEndedCount > 0) errors.Add("Ca làm việc đã kết thúc trong ngày hôm nay");
                 if (skippedNoContractCount > 0) errors.Add("Nhân viên không có hợp đồng lao động có hiệu lực (hợp đồng đã hết hạn hoặc chưa ký)");
+                if (skippedApprovedLeaveCount > 0) errors.Add("Nhân viên đã có đơn nghỉ phép được duyệt trùng ngày làm việc");
                 if (skippedDuplicateCount > 0) errors.Add("Tất cả các ca phân công đều đã được xếp trước đó");
                 if (skippedOverlapCount > 0) errors.Add("Ca đang xếp trùng giờ với ca khác của nhân viên");
                 if (skippedRestCount > 0) errors.Add($"Khoảng nghỉ giữa hai ca ngắn hơn {ShiftSchedulingPolicy.MIN_REST_HOURS:0} giờ theo {ShiftSchedulingPolicy.REST_RULE_CITATION}");
+                if (skippedWeeklyLimitCount > 0) errors.Add($"Vượt quá tối đa {ShiftSchedulingPolicy.MAX_WEEKLY_WORK_DAYS} ngày làm việc/tuần theo {ShiftSchedulingPolicy.WEEKLY_REST_RULE_CITATION}");
+                if (skippedOtCapCount > 0) errors.Add("Vượt quá trần tăng ca tháng/năm theo Điều 107 Bộ luật Lao động 2019");
                 if (skippedWorkModeCount > 0) errors.Add("Chế độ làm việc của chức danh không khớp loại ca (giờ hành chính ↔ ca xoay 24/7)");
                 if (skippedOutOfScopeCount > 0) errors.Add("Có nhân sự ngoài phòng ban bạn phụ trách");
 
@@ -1160,22 +1255,35 @@ public class PhanCaController : Controller
             int addedCount = 0;
             int skippedPastCount = 0;
             int skippedNoContractCount = 0;
+            int skippedApprovedLeaveCount = 0;
             int skippedOverlapCount = 0;
             int skippedRestCount = 0;
+            int skippedWeeklyLimitCount = 0;
             string? firstConflictMessage = null;
-            var today = DateOnly.FromDateTime(DateTime.Today);
-            var nowLocal = DateTime.Now;
+            var nowVn = ShiftSchedulingPolicy.VietnamNow();
+            var today = DateOnly.FromDateTime(nowVn);
 
             // Nạp sẵn lịch hiện có của nhân viên trong tuần (rộng 1 ngày mỗi đầu để
-            // bắt được ca đêm của ngày kề bên vắt qua ranh giới tuần).
-            var existingWindows = (await _context.PhanCas.AsNoTracking()
-                    .Where(p => p.TrangThai != "DA_HUY" && p.MaNhanVien == maNhanVien &&
-                                p.NgayLamViec >= weekStart.AddDays(-1) &&
-                                p.NgayLamViec <= weekStart.AddDays(6))
-                    .Select(p => new { p.BatDauDuKien, p.KetThucDuKien })
-                    .ToListAsync())
-                .Select(p => new ShiftSchedulingPolicy.ShiftWindow(p.BatDauDuKien, p.KetThucDuKien))
+            // bắt được ca đêm của ngày kề bên vắt qua ranh giới tuần, tính cả giờ OT).
+            var normalizedWeekStart = HourlyEventRules.WeekStart(weekStart);
+            var existingShiftRows = await _context.PhanCas.AsNoTracking()
+                .Where(p => p.TrangThai != "DA_HUY" && p.MaNhanVien == maNhanVien &&
+                            p.NgayLamViec >= normalizedWeekStart.AddDays(-1) &&
+                            p.NgayLamViec <= normalizedWeekStart.AddDays(7))
+                .Select(p => new { p.NgayLamViec, p.BatDauDuKien, p.KetThucDuKien, p.GioTangCaDuKien })
+                .ToListAsync();
+
+            var existingWindows = existingShiftRows
+                .Select(p => new ShiftSchedulingPolicy.ShiftWindow(p.BatDauDuKien, p.KetThucDuKien.AddHours((double)p.GioTangCaDuKien)))
                 .ToList();
+
+            var empWorkDates = existingShiftRows.Select(p => p.NgayLamViec).ToHashSet();
+
+            var approvedLeaves = await _context.DonTus.AsNoTracking()
+                .Where(d => d.MaNhanVien == maNhanVien)
+                .Where(ReportPolicy.ApprovedLeaveFilter(weekStart, weekStart.AddDays(4)))
+                .Select(d => new { d.TuNgay, d.DenNgay })
+                .ToListAsync();
 
             // Xếp từ Thứ Hai đến Thứ Sáu (5 ngày)
             for (int i = 0; i < 5; i++)
@@ -1194,12 +1302,20 @@ public class PhanCaController : Controller
                     continue;
                 }
 
+                // RÀNG BUỘC ĐƠN NGHỈ PHÉP: Bỏ qua ngày nhân viên đã có đơn nghỉ phép được duyệt
+                if (approvedLeaves.Any(l => l.TuNgay <= workDate && l.DenNgay >= workDate))
+                {
+                    skippedApprovedLeaveCount++;
+                    firstConflictMessage ??= $"Nhân viên {emp.HoTen} đã có đơn nghỉ phép được duyệt vào ngày {workDate:dd/MM/yyyy}.";
+                    continue;
+                }
+
                 var startDateTime = workDate.ToDateTime(ca.GioBatDau);
                 var endDateTime = ca.QuaDem
                     ? workDate.AddDays(1).ToDateTime(ca.GioKetThuc)
                     : workDate.ToDateTime(ca.GioKetThuc);
 
-                if (workDate == today && endDateTime <= nowLocal)
+                if (workDate == today && endDateTime <= nowVn)
                 {
                     skippedPastCount++;
                     continue;
@@ -1212,8 +1328,17 @@ public class PhanCaController : Controller
 
                 if (exist == null || exist.TrangThai == "DA_HUY")
                 {
-                    var shiftStart = new DateTimeOffset(startDateTime, TimeSpan.FromHours(7)).ToUniversalTime();
-                    var shiftEnd = new DateTimeOffset(endDateTime, TimeSpan.FromHours(7)).ToUniversalTime();
+                    // Điều 111 BLLĐ 2019: tối đa 6 ngày làm việc/tuần lịch
+                    var weeklyConflict = ShiftSchedulingPolicy.ValidateWeeklyWorkDays(empWorkDates, workDate);
+                    if (weeklyConflict.HasConflict)
+                    {
+                        skippedWeeklyLimitCount++;
+                        firstConflictMessage ??= weeklyConflict.ThongDiep;
+                        continue;
+                    }
+
+                    var shiftStart = new DateTimeOffset(startDateTime, ShiftSchedulingPolicy.VietnamOffset).ToUniversalTime();
+                    var shiftEnd = new DateTimeOffset(endDateTime, ShiftSchedulingPolicy.VietnamOffset).ToUniversalTime();
 
                     // PRD 3.2 / 3.3: chặn trùng giờ và chặn nghỉ dưới 8 giờ.
                     var conflict = ShiftSchedulingPolicy.ValidateAssignment(existingWindows, shiftStart, shiftEnd);
@@ -1232,6 +1357,7 @@ public class PhanCaController : Controller
                     shift.DaCongBo = true;
                     if (exist == null) _context.PhanCas.Add(shift);
                     existingWindows.Add(new ShiftSchedulingPolicy.ShiftWindow(shiftStart, shiftEnd));
+                    empWorkDates.Add(workDate);
                     addedCount++;
                 }
             }
@@ -1249,6 +1375,10 @@ public class PhanCaController : Controller
                 {
                     skipNotes.Add($"{skippedNoContractCount} ngày hợp đồng hết hạn hoặc chưa có hiệu lực");
                 }
+                if (skippedApprovedLeaveCount > 0)
+                {
+                    skipNotes.Add($"{skippedApprovedLeaveCount} ngày trùng đơn nghỉ phép đã duyệt");
+                }
                 if (skippedOverlapCount > 0)
                 {
                     skipNotes.Add($"{skippedOverlapCount} ngày trùng giờ với ca khác");
@@ -1256,6 +1386,10 @@ public class PhanCaController : Controller
                 if (skippedRestCount > 0)
                 {
                     skipNotes.Add($"{skippedRestCount} ngày nghỉ giữa ca dưới {ShiftSchedulingPolicy.MIN_REST_HOURS:0} giờ");
+                }
+                if (skippedWeeklyLimitCount > 0)
+                {
+                    skipNotes.Add($"{skippedWeeklyLimitCount} ngày vượt quá {ShiftSchedulingPolicy.MAX_WEEKLY_WORK_DAYS} ngày/tuần");
                 }
                 if (skipNotes.Count > 0)
                 {
@@ -1269,9 +1403,13 @@ public class PhanCaController : Controller
                 {
                     TempData["Warning"] = TempData["WarningMessage"] = $"Không thể xếp ca nhanh vì hợp đồng của nhân viên {emp.HoTen} đã hết hạn hoặc chưa có hiệu lực trong các ngày được chọn. Vui lòng gia hạn hợp đồng.";
                 }
-                else if (skippedOverlapCount > 0 || skippedRestCount > 0)
+                else if (skippedApprovedLeaveCount > 0 || skippedOverlapCount > 0 || skippedRestCount > 0 || skippedWeeklyLimitCount > 0)
                 {
                     var reasons = new List<string>();
+                    if (skippedApprovedLeaveCount > 0)
+                    {
+                        reasons.Add($"{skippedApprovedLeaveCount} ngày trùng đơn nghỉ phép đã duyệt");
+                    }
                     if (skippedOverlapCount > 0)
                     {
                         reasons.Add($"{skippedOverlapCount} ngày trùng giờ với ca khác");
@@ -1279,6 +1417,10 @@ public class PhanCaController : Controller
                     if (skippedRestCount > 0)
                     {
                         reasons.Add($"{skippedRestCount} ngày nghỉ giữa ca dưới {ShiftSchedulingPolicy.MIN_REST_HOURS:0} giờ theo {ShiftSchedulingPolicy.REST_RULE_CITATION}");
+                    }
+                    if (skippedWeeklyLimitCount > 0)
+                    {
+                        reasons.Add($"{skippedWeeklyLimitCount} ngày vượt quá {ShiftSchedulingPolicy.MAX_WEEKLY_WORK_DAYS} ngày/tuần theo {ShiftSchedulingPolicy.WEEKLY_REST_RULE_CITATION}");
                     }
 
                     TempData["Warning"] = TempData["WarningMessage"] =
@@ -1341,7 +1483,7 @@ public class PhanCaController : Controller
                     TempData["Error"] = TempData["ErrorMessage"] = "Bạn chỉ được hủy ca trực của nhân sự thuộc phòng ban mình phụ trách.";
                     return RedirectToAction(nameof(Index), new { week = returnWeek });
                 }
-                var today = DateOnly.FromDateTime(DateTime.Today);
+                var today = ShiftSchedulingPolicy.VietnamToday();
                 if (phanCa.NgayLamViec < today)
                 {
                     TempData["Error"] = TempData["ErrorMessage"] = "Không thể hủy phân ca của ngày trong quá khứ.";
@@ -1737,7 +1879,8 @@ public class PhanCaController : Controller
             return Json(new { success = false, message = "Thông tin nhân viên hoặc ngày làm việc không hợp lệ." });
         }
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var nowVn = ShiftSchedulingPolicy.VietnamNow();
+        var today = DateOnly.FromDateTime(nowVn);
         if (targetDate < today)
         {
             return Json(new { success = false, message = "Không thể phân ca hoặc sửa ca cho ngày trong quá khứ." });
@@ -1820,12 +1963,22 @@ public class PhanCaController : Controller
                 return Json(new { success = false, message = cheDoConflict.ThongDiep });
             }
 
+            // RÀNG BUỘC ĐƠN NGHỈ PHÉP: Chặn phân ca trùng ngày nhân viên đã có đơn nghỉ phép được duyệt
+            var hasApprovedLeave = await _context.DonTus.AsNoTracking()
+                .Where(d => d.MaNhanVien == input.MaNhanVien)
+                .Where(ReportPolicy.ApprovedLeaveFilter(targetDate, targetDate))
+                .AnyAsync();
+            if (hasApprovedLeave)
+            {
+                return Json(new { success = false, message = $"Nhân viên {emp.HoTen} đã có đơn nghỉ phép được duyệt vào ngày {targetDate:dd/MM/yyyy}, không thể phân ca." });
+            }
+
             var startDateTime = targetDate.ToDateTime(ca.GioBatDau);
             var endDateTime = ca.QuaDem
                 ? targetDate.AddDays(1).ToDateTime(ca.GioKetThuc)
                 : targetDate.ToDateTime(ca.GioKetThuc);
 
-            if (targetDate == today && endDateTime <= DateTime.Now)
+            if (targetDate == today && endDateTime <= nowVn)
             {
                 return Json(new { success = false, message = $"Ca {ca.TenCa} ({ca.GioBatDau:HH:mm} - {ca.GioKetThuc:HH:mm}) đã kết thúc trong ngày hôm nay, không thể xếp ca mới." });
             }
@@ -1841,28 +1994,61 @@ public class PhanCaController : Controller
                 return Json(new { success = false, message = "Không thể đổi ca vì nhân viên đã quẹt thẻ chấm công cho ca hiện tại." });
             }
 
+            // Kiểm tra số giờ tăng ca hợp lệ trong ngày (chặn cả số âm và tổng > 12h/ngày theo ca.GioLamChuan)
+            var otConflict = ShiftSchedulingPolicy.ValidateOvertime(input.GioTangCaDuKien, ca.GioLamChuan);
+            if (otConflict.HasConflict)
+            {
+                return Json(new { success = false, message = otConflict.ThongDiep });
+            }
+
+            // RÀNG BUỘC NGHỈ HÀNG TUẦN (Điều 111 BLLĐ 2019): tối đa 6 ngày làm việc/tuần lịch
+            var weekStart = HourlyEventRules.WeekStart(targetDate);
+            var weekEnd = weekStart.AddDays(6);
+            var otherWorkDatesInWeek = await _context.PhanCas.AsNoTracking()
+                .Where(p => p.TrangThai != "DA_HUY" && p.MaNhanVien == input.MaNhanVien &&
+                            p.NgayLamViec != targetDate &&
+                            p.NgayLamViec >= weekStart && p.NgayLamViec <= weekEnd)
+                .Select(p => p.NgayLamViec)
+                .Distinct()
+                .ToListAsync();
+            var weeklyConflict = ShiftSchedulingPolicy.ValidateWeeklyWorkDays(otherWorkDatesInWeek, targetDate);
+            if (weeklyConflict.HasConflict)
+            {
+                return Json(new { success = false, message = weeklyConflict.ThongDiep });
+            }
+
+            // RÀNG BUỘC TRẦN TĂNG CA THÁNG/NĂM (Điều 107 BLLĐ 2019: 40h/tháng, 200h/năm)
             if (input.GioTangCaDuKien > 0)
             {
-                var otConflict = ShiftSchedulingPolicy.ValidateOvertime(input.GioTangCaDuKien);
-                if (otConflict.HasConflict)
+                var yearStart = new DateOnly(targetDate.Year, 1, 1);
+                var yearEnd = new DateOnly(targetDate.Year, 12, 31);
+                var otherOtRows = await _context.PhanCas.AsNoTracking()
+                    .Where(p => p.TrangThai != "DA_HUY" && p.MaNhanVien == input.MaNhanVien &&
+                                p.NgayLamViec != targetDate &&
+                                p.GioTangCaDuKien > 0 &&
+                                p.NgayLamViec >= yearStart && p.NgayLamViec <= yearEnd)
+                    .Select(p => new { p.NgayLamViec.Month, p.GioTangCaDuKien })
+                    .ToListAsync();
+                var existingMonthOt = otherOtRows.Where(r => r.Month == targetDate.Month).Sum(r => r.GioTangCaDuKien);
+                var existingYearOt = otherOtRows.Sum(r => r.GioTangCaDuKien);
+                var otCapConflict = ShiftSchedulingPolicy.ValidateOvertimeCaps(
+                    input.GioTangCaDuKien, existingMonthOt, existingYearOt, targetDate);
+                if (otCapConflict.HasConflict)
                 {
-                    return Json(new { success = false, message = otConflict.ThongDiep });
+                    return Json(new { success = false, message = otCapConflict.ThongDiep });
                 }
             }
 
-            var shiftStart = new DateTimeOffset(startDateTime, TimeSpan.FromHours(7)).ToUniversalTime();
-            var shiftEnd = new DateTimeOffset(endDateTime, TimeSpan.FromHours(7)).ToUniversalTime();
+            var shiftStart = new DateTimeOffset(startDateTime, ShiftSchedulingPolicy.VietnamOffset).ToUniversalTime();
+            var shiftEnd = new DateTimeOffset(endDateTime, ShiftSchedulingPolicy.VietnamOffset).ToUniversalTime();
             var shiftEndWithOt = shiftEnd.AddHours((double)input.GioTangCaDuKien);
             var activeShifts = existing.Where(p => p.TrangThai != "DA_HUY").ToList();
             var sameSource = activeShifts.Count == 1 && activeShifts[0].MaCa == input.MaCa
                 && activeShifts[0].BatDauDuKien == shiftStart && activeShifts[0].KetThucDuKien == shiftEnd
                 && activeShifts[0].GioTangCaDuKien == input.GioTangCaDuKien;
-            if (!sameSource && existing.Count != 0)
-                await CancelSourceShiftsAsync(existing, input.ChangeReason);
 
-            // PRD 3.2 / 3.3: ca đang xếp không được trùng giờ và phải giữ khoảng
-            // nghỉ tối thiểu với các ca của những ngày khác (kể cả thời gian tăng ca OT). Ca cùng ngày vừa nằm
-            // trong `existing` (sẽ bị xoá) nên không tính vào tập so sánh.
+            // PRD 3.2 / 3.3: kiểm tra trùng giờ & nghỉ 8h TRƯỚC khi hủy ca cũ để tránh
+            // chạy set_config / báo thiếu lý do đổi ca khi ca mới vốn đã vi phạm khung giờ.
             var otherWindowsRaw = await _context.PhanCas.AsNoTracking()
                     .Where(p => p.TrangThai != "DA_HUY" && p.MaNhanVien == input.MaNhanVien &&
                                 p.NgayLamViec != targetDate &&
@@ -1878,6 +2064,9 @@ public class PhanCaController : Controller
             {
                 return Json(new { success = false, message = conflict.ThongDiep });
             }
+
+            if (!sameSource && existing.Count != 0)
+                await CancelSourceShiftsAsync(existing, input.ChangeReason);
 
             var phanCa = (sameSource ? activeShifts[0] : existing.FirstOrDefault(p => p.MaCa == input.MaCa && p.TrangThai == "DA_HUY"))
                 ?? new PhanCa { MaNhanVien = input.MaNhanVien, MaCa = input.MaCa, NgayLamViec = targetDate };

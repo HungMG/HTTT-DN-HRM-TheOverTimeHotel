@@ -74,6 +74,7 @@ public class ShiftSwapsApiController : ControllerBase
                 .AsNoTracking()
                 .Include(p => p.CaLamViec)
                 .Where(p => p.MaNhanVien == myId &&
+                            p.TrangThai != "DA_HUY" &&
                             p.KetThucDuKien > now &&
                             p.NgayLamViec > tuNgay &&
                             p.NgayLamViec <= denNgay &&
@@ -136,6 +137,7 @@ public class ShiftSwapsApiController : ControllerBase
                 .Include(p => p.NhanVien)
                 .Include(p => p.CaLamViec)
                 .Where(p => p.MaNhanVien != myId &&
+                            p.TrangThai != "DA_HUY" &&
                             p.NhanVien != null &&
                             p.NhanVien.MaPhongBan == myDeptId &&
                             p.KetThucDuKien > now &&
@@ -711,7 +713,16 @@ public class ShiftSwapsApiController : ControllerBase
         string HoTen,
         DateOnly NgayLamViec,
         DateTimeOffset BatDauDuKien,
-        DateTimeOffset KetThucDuKien);
+        DateTimeOffset KetThucDuKien,
+        decimal GioTangCaDuKien,
+        string TrangThai,
+        string? LoaiCa,
+        string? TenCa,
+        string? CheDoLamViec,
+        string? TenChucVu)
+    {
+        public DateTimeOffset KetThucKemOt => KetThucDuKien.AddHours((double)GioTangCaDuKien);
+    }
 
     private async Task<CaTrucInfo?> LoadShiftAsync(int maPhanCa)
     {
@@ -725,45 +736,118 @@ public class ShiftSwapsApiController : ControllerBase
                 p.NhanVien == null ? "Nhân viên #" + p.MaNhanVien : (p.NhanVien.Ho + " " + p.NhanVien.Ten).Trim(),
                 p.NgayLamViec,
                 p.BatDauDuKien,
-                p.KetThucDuKien))
+                p.KetThucDuKien,
+                p.GioTangCaDuKien,
+                p.TrangThai,
+                p.CaLamViec == null ? null : p.CaLamViec.LoaiCa,
+                p.CaLamViec == null ? null : p.CaLamViec.TenCa,
+                p.NhanVien == null || p.NhanVien.ChucVu == null ? null : p.NhanVien.ChucVu.CheDoLamViec,
+                p.NhanVien == null || p.NhanVien.ChucVu == null ? null : p.NhanVien.ChucVu.TenChucVu))
             .FirstOrDefaultAsync();
     }
 
     private async Task<ShiftSwapPolicy.SwapValidation> ValidateSwapAsync(CaTrucInfo caGui, CaTrucInfo caNhan)
     {
+        if (caGui.TrangThai == "DA_HUY" || caNhan.TrangThai == "DA_HUY")
+        {
+            return ShiftSwapPolicy.SwapValidation.Invalid("Không thể đổi ca vì một trong hai ca đã bị hủy.");
+        }
+
         var dateValidation = ShiftSwapPolicy.ValidateDates(caGui.NgayLamViec, caNhan.NgayLamViec);
         if (!dateValidation.IsValid) return dateValidation;
 
-        var lech = TimeSpan.FromHours(7);
-        var tuNgay = DateOnly.FromDateTime(caGui.BatDauDuKien.ToOffset(lech).DateTime).AddDays(-3);
-        var denNgay = DateOnly.FromDateTime(caNhan.KetThucDuKien.ToOffset(lech).DateTime).AddDays(3);
+        var workModeGui = ShiftSchedulingPolicy.ValidateWorkMode(
+            caGui.CheDoLamViec, caNhan.LoaiCa, caGui.TenChucVu, caNhan.TenCa);
+        if (workModeGui.HasConflict)
+        {
+            return ShiftSwapPolicy.SwapValidation.Invalid($"Không thể đổi ca cho {caGui.HoTen}: {workModeGui.ThongDiep}");
+        }
+
+        var workModeNhan = ShiftSchedulingPolicy.ValidateWorkMode(
+            caNhan.CheDoLamViec, caGui.LoaiCa, caNhan.TenChucVu, caGui.TenCa);
+        if (workModeNhan.HasConflict)
+        {
+            return ShiftSwapPolicy.SwapValidation.Invalid($"Không thể đổi ca cho {caNhan.HoTen}: {workModeNhan.ThongDiep}");
+        }
+
+        var nhanViens = await _context.NhanViens.AsNoTracking()
+            .Include(n => n.HopDongs)
+            .Where(n => n.MaNhanVien == caGui.MaNhanVien || n.MaNhanVien == caNhan.MaNhanVien)
+            .ToDictionaryAsync(n => n.MaNhanVien);
+
+        if (!nhanViens.TryGetValue(caGui.MaNhanVien, out var nvGui) || !ContractAttendancePolicy.HasValidContractOn(nvGui, caNhan.NgayLamViec))
+        {
+            return ShiftSwapPolicy.SwapValidation.Invalid($"Không thể đổi ca: {caGui.HoTen} không có hợp đồng có hiệu lực vào ngày {caNhan.NgayLamViec:dd/MM/yyyy}.");
+        }
+
+        if (!nhanViens.TryGetValue(caNhan.MaNhanVien, out var nvNhan) || !ContractAttendancePolicy.HasValidContractOn(nvNhan, caGui.NgayLamViec))
+        {
+            return ShiftSwapPolicy.SwapValidation.Invalid($"Không thể đổi ca: {caNhan.HoTen} không có hợp đồng có hiệu lực vào ngày {caGui.NgayLamViec:dd/MM/yyyy}.");
+        }
+
+        var minDate = caGui.NgayLamViec <= caNhan.NgayLamViec ? caGui.NgayLamViec : caNhan.NgayLamViec;
+        var maxDate = caGui.NgayLamViec >= caNhan.NgayLamViec ? caGui.NgayLamViec : caNhan.NgayLamViec;
+        var approvedLeaves = await _context.DonTus.AsNoTracking()
+            .Where(d => d.MaNhanVien == caGui.MaNhanVien || d.MaNhanVien == caNhan.MaNhanVien)
+            .Where(ReportPolicy.ApprovedLeaveFilter(minDate, maxDate))
+            .Select(d => new { d.MaNhanVien, d.TuNgay, d.DenNgay })
+            .ToListAsync();
+
+        if (approvedLeaves.Any(l => l.MaNhanVien == caGui.MaNhanVien && l.TuNgay <= caNhan.NgayLamViec && l.DenNgay >= caNhan.NgayLamViec))
+        {
+            return ShiftSwapPolicy.SwapValidation.Invalid($"Không thể đổi ca: {caGui.HoTen} đã có đơn nghỉ phép được duyệt vào ngày {caNhan.NgayLamViec:dd/MM/yyyy}.");
+        }
+
+        if (approvedLeaves.Any(l => l.MaNhanVien == caNhan.MaNhanVien && l.TuNgay <= caGui.NgayLamViec && l.DenNgay >= caGui.NgayLamViec))
+        {
+            return ShiftSwapPolicy.SwapValidation.Invalid($"Không thể đổi ca: {caNhan.HoTen} đã có đơn nghỉ phép được duyệt vào ngày {caGui.NgayLamViec:dd/MM/yyyy}.");
+        }
+
+        var tuNgay = HourlyEventRules.WeekStart(minDate).AddDays(-3);
+        var denNgay = HourlyEventRules.WeekStart(maxDate).AddDays(9);
 
         var cacCa = await _context.PhanCas
             .AsNoTracking()
-            .Where(p => (p.MaNhanVien == caGui.MaNhanVien || p.MaNhanVien == caNhan.MaNhanVien) &&
+            .Where(p => p.TrangThai != "DA_HUY" &&
+                        (p.MaNhanVien == caGui.MaNhanVien || p.MaNhanVien == caNhan.MaNhanVien) &&
                         p.NgayLamViec >= tuNgay && p.NgayLamViec <= denNgay)
             .Select(p => new
             {
                 p.MaPhanCa,
                 p.MaNhanVien,
+                p.NgayLamViec,
                 p.BatDauDuKien,
-                p.KetThucDuKien
+                p.KetThucDuKien,
+                p.GioTangCaDuKien
             })
             .ToListAsync();
 
-        var caKhacCuaNguoiGui = cacCa
-            .Where(p => p.MaNhanVien == caGui.MaNhanVien && p.MaPhanCa != caGui.MaPhanCa)
-            .Select(p => new ShiftSchedulingPolicy.ShiftWindow(p.BatDauDuKien, p.KetThucDuKien))
+        var caConLaiGui = cacCa.Where(p => p.MaNhanVien == caGui.MaNhanVien && p.MaPhanCa != caGui.MaPhanCa).ToList();
+        var caConLaiNhan = cacCa.Where(p => p.MaNhanVien == caNhan.MaNhanVien && p.MaPhanCa != caNhan.MaPhanCa).ToList();
+
+        var weeklyGui = ShiftSchedulingPolicy.ValidateWeeklyWorkDays(caConLaiGui.Select(p => p.NgayLamViec), caNhan.NgayLamViec);
+        if (weeklyGui.HasConflict)
+        {
+            return ShiftSwapPolicy.SwapValidation.Invalid($"Không thể đổi ca cho {caGui.HoTen}: {weeklyGui.ThongDiep}");
+        }
+
+        var weeklyNhan = ShiftSchedulingPolicy.ValidateWeeklyWorkDays(caConLaiNhan.Select(p => p.NgayLamViec), caGui.NgayLamViec);
+        if (weeklyNhan.HasConflict)
+        {
+            return ShiftSwapPolicy.SwapValidation.Invalid($"Không thể đổi ca cho {caNhan.HoTen}: {weeklyNhan.ThongDiep}");
+        }
+
+        var caKhacCuaNguoiGui = caConLaiGui
+            .Select(p => new ShiftSchedulingPolicy.ShiftWindow(p.BatDauDuKien, p.KetThucDuKien.AddHours((double)p.GioTangCaDuKien)))
             .ToList();
 
-        var caKhacCuaNguoiNhan = cacCa
-            .Where(p => p.MaNhanVien == caNhan.MaNhanVien && p.MaPhanCa != caNhan.MaPhanCa)
-            .Select(p => new ShiftSchedulingPolicy.ShiftWindow(p.BatDauDuKien, p.KetThucDuKien))
+        var caKhacCuaNguoiNhan = caConLaiNhan
+            .Select(p => new ShiftSchedulingPolicy.ShiftWindow(p.BatDauDuKien, p.KetThucDuKien.AddHours((double)p.GioTangCaDuKien)))
             .ToList();
 
         return ShiftSwapPolicy.Validate(
-            caNguoiGuiNhanVe: new ShiftSchedulingPolicy.ShiftWindow(caNhan.BatDauDuKien, caNhan.KetThucDuKien),
-            caNguoiNhanNhanVe: new ShiftSchedulingPolicy.ShiftWindow(caGui.BatDauDuKien, caGui.KetThucDuKien),
+            caNguoiGuiNhanVe: new ShiftSchedulingPolicy.ShiftWindow(caNhan.BatDauDuKien, caNhan.KetThucKemOt),
+            caNguoiNhanNhanVe: new ShiftSchedulingPolicy.ShiftWindow(caGui.BatDauDuKien, caGui.KetThucKemOt),
             caKhacCuaNguoiGui: caKhacCuaNguoiGui,
             caKhacCuaNguoiNhan: caKhacCuaNguoiNhan,
             tenNguoiGui: caGui.HoTen,
