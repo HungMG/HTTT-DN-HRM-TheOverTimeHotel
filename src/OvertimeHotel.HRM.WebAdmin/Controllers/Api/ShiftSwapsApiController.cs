@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using OvertimeHotel.HRM.Core.Constants;
 using OvertimeHotel.HRM.Core.DTOs;
 using OvertimeHotel.HRM.Core.Enums;
 using OvertimeHotel.HRM.Core.Models;
@@ -75,6 +76,7 @@ public class ShiftSwapsApiController : ControllerBase
                 .Include(p => p.CaLamViec)
                 .Where(p => p.MaNhanVien == myId &&
                             p.TrangThai != "DA_HUY" &&
+                            (p.CaLamViec == null || p.CaLamViec.LoaiCa != ShiftWorkModes.HANH_CHINH) &&
                             p.KetThucDuKien > now &&
                             p.NgayLamViec > tuNgay &&
                             p.NgayLamViec <= denNgay &&
@@ -138,6 +140,7 @@ public class ShiftSwapsApiController : ControllerBase
                 .Include(p => p.CaLamViec)
                 .Where(p => p.MaNhanVien != myId &&
                             p.TrangThai != "DA_HUY" &&
+                            (p.CaLamViec == null || p.CaLamViec.LoaiCa != ShiftWorkModes.HANH_CHINH) &&
                             p.NhanVien != null &&
                             p.NhanVien.MaPhongBan == myDeptId &&
                             p.KetThucDuKien > now &&
@@ -755,6 +758,12 @@ public class ShiftSwapsApiController : ControllerBase
 
         var dateValidation = ShiftSwapPolicy.ValidateDates(caGui.NgayLamViec, caNhan.NgayLamViec);
         if (!dateValidation.IsValid) return dateValidation;
+
+        var officeSwapConflict = ShiftSchedulingPolicy.ValidateOfficeShiftSwap(caGui.LoaiCa, caNhan.LoaiCa);
+        if (officeSwapConflict.HasConflict)
+        {
+            return ShiftSwapPolicy.SwapValidation.Invalid(officeSwapConflict.ThongDiep ?? "Ca Hành chính không hỗ trợ đổi ca.");
+        }
 
         var workModeGui = ShiftSchedulingPolicy.ValidateWorkMode(
             caGui.CheDoLamViec, caNhan.LoaiCa, caGui.TenChucVu, caNhan.TenCa);

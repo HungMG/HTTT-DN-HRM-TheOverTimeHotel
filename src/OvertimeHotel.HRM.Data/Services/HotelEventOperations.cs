@@ -19,11 +19,11 @@ public sealed partial class HotelEventService
         Require(weekStart == HourlyEventRules.WeekStart(weekStart), "weekStart", "Tuần phải bắt đầu từ thứ Hai.");
         Require(weekStart.Year is >= 1900 and <= 2100, "weekStart", "Tuần không hợp lệ.");
         var now = DateTimeOffset.UtcNow;
-        // Công bố định kỳ: Chủ Nhật 17:00 (1 giờ sau khi cổng phân ca của Quản lý
-        // đóng lúc 16:00) cho tuần bắt đầu Thứ Hai hôm sau. Ngoài mốc này là
-        // công bố bổ sung/ngoài giờ — bắt buộc ghi lý do.
+        // Công bố định kỳ: Thứ Bảy 17:00 (cuối giờ Hành chính T2–T7 của HR, sau 2 giờ rà soát
+        // kể từ khi cổng phân ca của Quản lý đóng lúc 15:00 Thứ Bảy) cho tuần bắt đầu Thứ Hai kế tiếp.
+        // Ngoài mốc này là công bố bổ sung/ngoài giờ — bắt buộc ghi lý do.
         if (!ShiftSchedulingPolicy.IsWeeklyPublishSchedule(now, weekStart))
-            reason = Text(reason, 500, "reason", "Lý do công bố bổ sung/ngoài mốc định kỳ (Chủ Nhật 17:00)");
+            reason = Text(reason, 500, "reason", "Lý do công bố bổ sung/ngoài mốc định kỳ (Thứ Bảy 17:00)");
         else if (!string.IsNullOrWhiteSpace(reason)) reason = Text(reason, 500, "reason", "Lý do");
         var publication = await db.CongBoLichTuans.SingleOrDefaultAsync(w => w.DauTuan == weekStart);
         Require((publication?.Version ?? 0) == version, "", "Lịch đã được công bố/cập nhật; tải lại trước khi tiếp tục.");
@@ -44,6 +44,100 @@ public sealed partial class HotelEventService
             Require(!conflict.HasConflict, "", $"Ca #{shift.MaPhanCa}: {conflict.ThongDiep}");
             shift.DaCongBo = true;
         }
+        // Chặn cứng công bố lịch tuần nếu còn bất kỳ ca/vị trí nào chưa đạt định biên hiệu lực
+        // (ưu tiên Định biên ngày, sau đó Định biên chung).
+        var baselineNorms = await db.DinhBienCas.AsNoTracking().ToListAsync();
+        var weekEnd = weekStart.AddDays(6);
+        var dailyNorms = await db.DinhBienNgays.AsNoTracking()
+            .Where(d => d.Ngay >= weekStart && d.Ngay <= weekEnd)
+            .ToListAsync();
+
+        var caNames = await db.CaLamViecs.AsNoTracking().ToDictionaryAsync(c => c.MaCa, c => c.TenCa);
+        var cvNames = await db.ChucVus.AsNoTracking().ToDictionaryAsync(c => c.MaChucVu, c => c.TenChucVu);
+
+        var shortageDetails = new List<string>();
+        var scheduledBySlot = shifts
+            .Where(s => s.TrangThai != "VANG_MAT" && s.NhanVien?.MaChucVu != null)
+            .GroupBy(s => (s.NgayLamViec, s.MaCa, MaChucVu: s.NhanVien!.MaChucVu!.Value, MaPhongBan: s.NhanVien.MaPhongBan))
+            .ToDictionary(g => g.Key, g => g.Select(x => x.MaNhanVien).Distinct().Count());
+
+        for (var i = 0; i < 7; i++)
+        {
+            var day = weekStart.AddDays(i);
+            var dayOverrides = dailyNorms.Where(d => d.Ngay == day).ToList();
+            var allKeys = baselineNorms.Select(b => (b.MaCa, b.MaChucVu, b.MaPhongBan))
+                .Concat(dayOverrides.Select(d => (d.MaCa, d.MaChucVu, d.MaPhongBan)))
+                .Distinct();
+
+            foreach (var (maCa, maChucVu, maPhongBan) in allKeys)
+            {
+                var dayOverride = dayOverrides.FirstOrDefault(d => d.MaCa == maCa && d.MaChucVu == maChucVu && d.MaPhongBan == maPhongBan);
+                var baseNorm = baselineNorms.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan);
+                var required = dayOverride?.SoNguoiToiThieu ?? baseNorm?.SoNguoiToiThieu ?? 0;
+                if (required <= 0) continue;
+
+                var actual = maPhongBan.HasValue
+                    ? scheduledBySlot.GetValueOrDefault((day, maCa, maChucVu, maPhongBan))
+                    : scheduledBySlot.Where(kv => kv.Key.NgayLamViec == day && kv.Key.MaCa == maCa && kv.Key.MaChucVu == maChucVu).Sum(kv => kv.Value);
+
+                if (actual < required)
+                {
+                    var tenCa = caNames.GetValueOrDefault(maCa, $"Ca #{maCa}");
+                    var tenCv = cvNames.GetValueOrDefault(maChucVu, $"CV #{maChucVu}");
+                    shortageDetails.Add($"{day:dd/MM} {tenCa} – {tenCv} ({actual}/{required})");
+                }
+            }
+        }
+
+        if (shortageDetails.Count > 0)
+        {
+            var preview = string.Join("; ", shortageDetails.Take(4));
+            var more = shortageDetails.Count > 4 ? $" và {shortageDetails.Count - 4} vị trí khác" : string.Empty;
+            Require(false, "",
+                $"Không thể công bố lịch tuần vì còn {shortageDetails.Count} vị trí chưa đủ định biên tối thiểu: {preview}{more}. Vui lòng phân bổ đủ nhân sự hoặc điều chỉnh định biên trước khi công bố.");
+        }
+
+        // Chặn cứng công bố lịch tuần nếu trong tuần có sự kiện đang lên kế hoạch/diễn ra
+        // nhưng chưa được xếp ca / chưa phân công đủ nhân sự sự kiện.
+        var weekStartUtc = HotelEventRules.ToUtc(weekStart.ToDateTime(TimeOnly.MinValue));
+        var weekEndUtc = HotelEventRules.ToUtc(weekStart.AddDays(7).ToDateTime(TimeOnly.MinValue));
+        var weekEvents = await db.DuAns.AsNoTracking()
+            .Include(d => d.NhuCaus)
+            .Include(d => d.PhanCongs)
+            .Where(d => d.TrangThai != "HUY" && d.TrangThai != "HOAN_THANH" &&
+                        d.NgayBatDau < weekEndUtc && d.NgayKetThuc > weekStartUtc)
+            .OrderBy(d => d.NgayBatDau)
+            .ToListAsync();
+
+        var eventGaps = new List<string>();
+        foreach (var ev in weekEvents)
+        {
+            var activeNeeds = ev.NhuCaus.Any(n => !n.LaMau)
+                ? ev.NhuCaus.Where(n => !n.LaMau)
+                : ev.NhuCaus;
+            var requiredCount = activeNeeds.Sum(n => n.SoNguoi);
+            var assignedCount = ev.PhanCongs
+                .Where(p => p.TrangThaiThamGia != "HUY_PHAN_CONG" && (!ev.TinhTheoGio || p.MaPhanCa.HasValue))
+                .Select(p => p.MaNhanVien)
+                .Distinct()
+                .Count();
+
+            var gap = StaffingNormPolicy.BuildEventStaffingGap(
+                ev.TenDuAn,
+                ev.NgayBatDau.ToOffset(ShiftSchedulingPolicy.VietnamOffset),
+                assignedCount,
+                requiredCount);
+            if (gap != null) eventGaps.Add(gap);
+        }
+
+        if (eventGaps.Count > 0)
+        {
+            var preview = string.Join("; ", eventGaps.Take(3));
+            var more = eventGaps.Count > 3 ? $" và {eventGaps.Count - 3} sự kiện khác" : string.Empty;
+            Require(false, "",
+                $"Không thể công bố lịch tuần vì có {eventGaps.Count} sự kiện trong tuần chưa được xếp đủ ca/nhân sự: {preview}{more}. Vui lòng xếp ca & phân công sự kiện trước khi công bố lịch tuần.");
+        }
+
         if (publication == null) { publication = new CongBoLichTuan { DauTuan = weekStart }; db.Add(publication); }
         else publication.Version++;
         publication.MaNguoiCongBo = actor.EmployeeId;

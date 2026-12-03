@@ -162,7 +162,7 @@
                     <span class="event-legend-item"><span class="event-legend-swatch event-chip-HUY" aria-hidden="true"></span> Đã hủy</span>
                     <span class="event-legend-item"><span class="cal-holiday-pill cal-holiday-pill-official m-0">🏮 Lễ toàn KS</span></span>
                     <span class="event-legend-item"><span class="cal-holiday-pill cal-holiday-pill-comp m-0">🗓 Nghỉ bù (HC)</span></span>
-                    <small>Tạo sự kiện trước 17:00 Chủ nhật của tuần liền trước tuần diễn ra</small>
+                    <small>Tạo sự kiện trước 17:00 Thứ Bảy của tuần liền trước tuần diễn ra</small>
                 </div>
             </div>
         </section>
@@ -181,7 +181,7 @@
                 <p class="event-muted" data-selected-count></p>
                 @if (Model.CanCreate && Model.DatabaseReady)
                 {
-                    <p class="event-muted" data-create-date-note role="status" hidden="@(Model.SelectedDate >= earliestEventDate)">Chọn ngày từ @earliestEventDate.ToString("dd/MM/yyyy") để tạo sự kiện. Lịch tuần được chốt lúc 17:00 Chủ nhật.</p>
+                    <p class="event-muted" data-create-date-note role="status" hidden="@(Model.SelectedDate >= earliestEventDate)">Chọn ngày từ @earliestEventDate.ToString("dd/MM/yyyy") để tạo sự kiện. Lịch tuần được chốt lúc 17:00 Thứ Bảy.</p>
                 }
                 <div data-selected-events class="event-agenda-list" aria-live="polite"></div>
             </div>

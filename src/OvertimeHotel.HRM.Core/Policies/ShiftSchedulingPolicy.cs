@@ -33,7 +33,12 @@ public enum ShiftConflictKind
     /// <summary>
     /// Số ngày làm việc trong cùng tuần lịch (Thứ 2 – Chủ Nhật) vượt quá mức tối đa 6 ngày/tuần theo Điều 111 BLLĐ 2019.
     /// </summary>
-    MaxWeeklyWorkDaysExceeded = 6
+    MaxWeeklyWorkDaysExceeded = 6,
+
+    /// <summary>
+    /// Vi phạm quy định riêng của Ca Hành chính (chỉ HR/Admin được thao tác; chỉ làm Thứ 2 – Thứ 7, nghỉ Chủ Nhật & Lễ/Nghỉ bù; không đổi ca).
+    /// </summary>
+    OfficeShiftRestricted = 7
 }
 
 /// <summary>
@@ -368,38 +373,108 @@ public static class ShiftSchedulingPolicy
     }
 
     /// <summary>
+    /// Kiểm tra thẩm quyền thao tác với Ca Hành chính: chỉ HR &amp; Admin được xếp/sửa/xóa Ca Hành chính.
+    /// Quản lý bộ phận vận hành chỉ điều phối nhóm trực 3 ca xoay 24/7.
+    /// </summary>
+    public static ShiftConflict ValidateOfficeShiftPermission(string? loaiCuaCa, bool isManagerRole)
+    {
+        if (isManagerRole && string.Equals(loaiCuaCa?.Trim(), ShiftWorkModes.HANH_CHINH, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ShiftConflict(
+                ShiftConflictKind.OfficeShiftRestricted,
+                null,
+                null,
+                0,
+                "Ca Hành chính chỉ thuộc thẩm quyền điều phối của Phòng Nhân sự (HR) và Quản trị viên (Admin). Quản lý bộ phận chỉ được xếp lịch cho nhóm trực 3 ca xoay 24/7.");
+        }
+
+        return ShiftConflict.None;
+    }
+
+    /// <summary>
+    /// Kiểm tra ngày hợp lệ của Ca Hành chính (Thứ 2 – Thứ 7, nghỉ cố định Chủ Nhật và ngày Lễ/Nghỉ bù Hành chính).
+    /// </summary>
+    public static ShiftConflict ValidateOfficeShiftDay(string? loaiCuaCa, DateOnly workDate, string? holidayName = null)
+    {
+        if (!string.Equals(loaiCuaCa?.Trim(), ShiftWorkModes.HANH_CHINH, StringComparison.OrdinalIgnoreCase))
+        {
+            return ShiftConflict.None;
+        }
+
+        if (workDate.DayOfWeek == DayOfWeek.Sunday)
+        {
+            return new ShiftConflict(
+                ShiftConflictKind.OfficeShiftRestricted,
+                null,
+                null,
+                0,
+                $"Khối Hành chính làm việc từ Thứ 2 đến Thứ 7 và nghỉ cố định Chủ Nhật (Điều 111 BLLĐ 2019). Không được xếp Ca Hành chính vào Chủ Nhật ({workDate:dd/MM/yyyy}).");
+        }
+
+        if (!string.IsNullOrWhiteSpace(holidayName))
+        {
+            return new ShiftConflict(
+                ShiftConflictKind.OfficeShiftRestricted,
+                null,
+                null,
+                0,
+                $"Ngày {workDate:dd/MM/yyyy} là ngày nghỉ lễ / nghỉ bù khối Hành chính ({holidayName.Trim()}). Không xếp Ca Hành chính vào ngày nghỉ lễ.");
+        }
+
+        return ShiftConflict.None;
+    }
+
+    /// <summary>
+    /// Chặn đổi ca đối với Ca Hành chính vì khối Hành chính chỉ có 1 khung giờ cố định (Thứ 2 – Thứ 7).
+    /// </summary>
+    public static ShiftConflict ValidateOfficeShiftSwap(string? loaiCaA, string? loaiCaB)
+    {
+        if (string.Equals(loaiCaA?.Trim(), ShiftWorkModes.HANH_CHINH, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(loaiCaB?.Trim(), ShiftWorkModes.HANH_CHINH, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ShiftConflict(
+                ShiftConflictKind.OfficeShiftRestricted,
+                null,
+                null,
+                0,
+                "Không áp dụng đổi ca đối với Ca Hành chính (khung giờ cố định Thứ 2 – Thứ 7). Chức năng đổi ca chỉ dành cho nhân sự trực 3 ca xoay 24/7.");
+        }
+
+        return ShiftConflict.None;
+    }
+
+    /// <summary>
     /// Múi giờ chuẩn của khách sạn The OverTime Hotel (Việt Nam UTC+7).
     /// </summary>
     public static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
 
-    /// <summary>Giờ mở cổng phân ca định kỳ cho Quản lý: <b>00:00 Thứ Sáu</b> (giờ VN).</summary>
+    /// <summary>Giờ mở cổng phân ca định kỳ cho Quản lý: <b>00:00 Thứ Năm</b> (giờ VN).</summary>
     public static readonly TimeOnly ManagerWindowOpenTime = new(0, 0);
 
     /// <summary>
-    /// Giờ đóng cổng phân ca định kỳ cho Quản lý: <b>16:00 Chủ Nhật</b> (giờ VN).
-    /// Sau mốc này HR/Admin có 1 giờ "vùng đệm" để rà soát/chỉnh sửa trước khi
-    /// công bố lịch tuần lúc 17:00.
+    /// Giờ đóng cổng phân ca định kỳ cho Quản lý: <b>15:00 Thứ Bảy</b> (giờ VN).
+    /// Sau mốc này HR/Admin có 2 giờ "vùng đệm" (15:00 – 17:00 Thứ Bảy, ngay trong giờ Hành chính T2–T7 của HR)
+    /// để rà soát định biên/sự kiện và điều chỉnh trước khi công bố lịch tuần lúc 17:00 Thứ Bảy.
     /// </summary>
-    public static readonly TimeOnly ManagerWindowCloseTime = new(16, 0);
+    public static readonly TimeOnly ManagerWindowCloseTime = new(15, 0);
 
     /// <summary>
-    /// Giờ công bố lịch tuần định kỳ: <b>17:00 Chủ Nhật</b> (giờ VN) — 1 giờ sau
-    /// khi cổng phân ca của Quản lý đóng, để HR/Admin kịp thay đổi phân ca nếu cần.
+    /// Giờ công bố lịch tuần định kỳ: <b>17:00 Thứ Bảy</b> (giờ VN) — cuối giờ làm việc Hành chính Thứ Bảy của HR,
+    /// bảo đảm HR được nghỉ Chủ Nhật đúng luật và nhân viên 24/7 có trọn Chủ Nhật chuẩn bị lịch tuần mới.
     /// </summary>
     public static readonly TimeOnly WeeklyPublishTime = new(17, 0);
 
     /// <summary>Tên hiển thị khung cổng phân ca, dùng cho thông báo trên giao diện.</summary>
-    public const string ManagerWindowLabel = "Thứ Sáu 00:00 – Chủ Nhật 16:00";
+    public const string ManagerWindowLabel = "Thứ Năm 00:00 – Thứ Bảy 15:00";
 
     /// <summary>Mô tả khung thời gian đang đóng của cổng, dùng cho thông báo.</summary>
-    public const string ManagerWindowClosedPeriod = "Chủ Nhật 16:00 – Thứ Sáu 00:00";
+    public const string ManagerWindowClosedPeriod = "Thứ Bảy 15:00 – Thứ Năm 00:00";
 
     /// <summary>
     /// Kiểm tra xem cổng phân ca định kỳ dành cho Quản lý (Manager) có đang mở hay không.
-    /// Theo quy trình vận hành khách sạn: cổng mở <b>từ 00:00 Thứ Sáu đến 16:00 Chủ Nhật</b>
-    /// hàng tuần (giờ Việt Nam) cho tuần tiếp theo. Sau 16:00 Chủ Nhật cổng đóng,
-    /// HR/Admin có 1 giờ rà soát/chỉnh sửa rồi công bố lịch tuần lúc 17:00.
-    /// Từ 16:00 Chủ Nhật đến hết Thứ Năm cổng đóng để giữ ổn định lịch trực đã công bố.
+    /// Theo quy trình vận hành đồng bộ với giờ Hành chính T2–T7 của HR: cổng mở
+    /// <b>từ 00:00 Thứ Năm đến 15:00 Thứ Bảy</b> hàng tuần (giờ Việt Nam) cho tuần tiếp theo.
+    /// Sau 15:00 Thứ Bảy cổng đóng để HR rà soát định biên &amp; công bố lịch lúc 17:00 Thứ Bảy.
     /// Quản trị viên (Admin) và Nhân sự (HR) có toàn quyền điều phối 24/7 mọi lúc.
     /// </summary>
     public static bool IsManagerSchedulingWindowOpen(DateTimeOffset? now = null)
@@ -407,23 +482,23 @@ public static class ShiftSchedulingPolicy
         var vnNow = (now ?? DateTimeOffset.UtcNow).ToOffset(VietnamOffset);
         return vnNow.DayOfWeek switch
         {
-            DayOfWeek.Friday or DayOfWeek.Saturday => true,
-            DayOfWeek.Sunday => vnNow.TimeOfDay < ManagerWindowCloseTime.ToTimeSpan(),
+            DayOfWeek.Thursday or DayOfWeek.Friday => true,
+            DayOfWeek.Saturday => vnNow.TimeOfDay < ManagerWindowCloseTime.ToTimeSpan(),
             _ => false,
         };
     }
 
     /// <summary>
-    /// Mốc công bố lịch tuần định kỳ gần nhất: 17:00 Chủ Nhật (giờ VN).
+    /// Mốc công bố lịch tuần định kỳ gần nhất: 17:00 Thứ Bảy (giờ VN).
     /// Dùng để phân biệt công bố định kỳ với công bố bổ sung/ngoài giờ.
     /// </summary>
     public static DateTimeOffset WeeklyPublishAnchor(DateTimeOffset? now = null)
     {
         var vnNow = (now ?? DateTimeOffset.UtcNow).ToOffset(VietnamOffset);
-        var daysBack = ((int)vnNow.DayOfWeek - (int)DayOfWeek.Sunday + 7) % 7;
-        var sunday = vnNow.Date.AddDays(-daysBack);
-        var anchor = new DateTimeOffset(DateOnly.FromDateTime(sunday), WeeklyPublishTime, VietnamOffset);
-        if (vnNow.DayOfWeek == DayOfWeek.Sunday && vnNow.TimeOfDay < WeeklyPublishTime.ToTimeSpan())
+        var daysBack = ((int)vnNow.DayOfWeek - (int)DayOfWeek.Saturday + 7) % 7;
+        var saturday = vnNow.Date.AddDays(-daysBack);
+        var anchor = new DateTimeOffset(DateOnly.FromDateTime(saturday), WeeklyPublishTime, VietnamOffset);
+        if (vnNow.DayOfWeek == DayOfWeek.Saturday && vnNow.TimeOfDay < WeeklyPublishTime.ToTimeSpan())
         {
             anchor = anchor.AddDays(-7);
         }
@@ -431,13 +506,13 @@ public static class ShiftSchedulingPolicy
     }
 
     /// <summary>
-    /// Thời điểm công bố có thuộc "công bố định kỳ" hay không: công bố vào Chủ Nhật
-    /// từ 17:00 trở đi cho tuần bắt đầu ngay ngày hôm sau (Thứ Hai).
+    /// Thời điểm công bố có thuộc "công bố định kỳ" hay không: công bố vào Thứ Bảy
+    /// từ 17:00 trở đi cho tuần kế tiếp (Thứ Hai – Chủ Nhật).
     /// </summary>
     public static bool IsWeeklyPublishSchedule(DateTimeOffset publishedAt, DateOnly weekStart)
     {
         var vn = publishedAt.ToOffset(VietnamOffset);
-        return vn.DayOfWeek == DayOfWeek.Sunday
+        return vn.DayOfWeek == DayOfWeek.Saturday
             && vn.TimeOfDay >= WeeklyPublishTime.ToTimeSpan()
             && weekStart == HourlyEventRules.WeekStart(DateOnly.FromDateTime(vn.DateTime)).AddDays(7);
     }

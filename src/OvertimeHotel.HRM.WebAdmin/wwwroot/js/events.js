@@ -36,7 +36,7 @@
         if (response.status === 403 || path.endsWith('/account/accessdenied')) return 'Bạn không có quyền thực hiện thao tác sự kiện này.';
         if (response.status === 401 || path.endsWith('/account/login')) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại rồi thử lại.';
         if (response.status === 400) return 'Phiên biểu mẫu đã thay đổi. Hãy đóng rồi mở lại popup để thử lại.';
-        if (response.status === 422) return 'Sự kiện phải được tạo trước 17:00 Chủ nhật của tuần liền trước tuần diễn ra (giờ Việt Nam). Vui lòng tải lại trang và chọn ngày khác.';
+        if (response.status === 422) return 'Sự kiện phải được tạo trước 17:00 Thứ Bảy của tuần liền trước tuần diễn ra (giờ Việt Nam). Vui lòng tải lại trang và chọn ngày khác.';
         if (!response.ok) return 'Máy chủ gặp lỗi khi xử lý sự kiện. Vui lòng thử lại hoặc báo quản trị viên.';
         if (response.redirected) return 'Phản hồi từ máy chủ không hợp lệ. Vui lòng tải lại trang rồi thử lại.';
         return null;
@@ -311,7 +311,7 @@
             if (createNote) {
                 createNote.hidden = canCreate;
                 createNote.textContent = selectedDates.length
-                    ? 'Chọn ngày từ ' + formatDay(calendar.dataset.earliestEventDate) + ' để tạo sự kiện. Lịch tuần được chốt lúc 17:00 Chủ nhật.'
+                    ? 'Chọn ngày từ ' + formatDay(calendar.dataset.earliestEventDate) + ' để tạo sự kiện. Lịch tuần được chốt lúc 17:00 Thứ Bảy.'
                     : 'Chọn ngày từ ' + formatDay(calendar.dataset.earliestEventDate) + ' để tạo sự kiện.';
             }
             calendar.querySelectorAll('[data-event-link]').forEach(link => {
@@ -388,7 +388,7 @@
                 const earliestLabel = earliest.split('-').reverse().join('/');
                 const msg = !selectedDates.length
                     ? 'Vui lòng chọn ít nhất 1 ngày từ ' + earliestLabel + ' trở đi để tạo sự kiện.'
-                    : 'Không thể tạo sự kiện trước ngày ' + earliestLabel + ' (lịch tuần chốt lúc 17:00 Chủ nhật). Vui lòng bỏ chọn ngày quá hạn.';
+                    : 'Không thể tạo sự kiện trước ngày ' + earliestLabel + ' (lịch tuần chốt lúc 17:00 Thứ Bảy). Vui lòng bỏ chọn ngày quá hạn.';
                 showToast(msg, 'error');
                 return;
             }

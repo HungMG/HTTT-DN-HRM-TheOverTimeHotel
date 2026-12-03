@@ -59,10 +59,16 @@ public class PhanCaIndexViewModel
 
     /// <summary>Số ca trong ngày đang chọn chưa đủ định biên tối thiểu (PRD 3.5).</summary>
     public int TongCaThieuDinhBien { get; set; }
+    public int TongViTriThieuDinhBienTuan { get; set; }
+    public int TongLuotNguoiThieuDinhBienTuan { get; set; }
+    public List<string> DanhSachThieuDinhBienTuan { get; set; } = new();
+    public List<string> DanhSachThieuDinhBienPhamViTuan { get; set; } = new();
+    public List<EventStaffingGapItem> DanhSachSuKienThieuCaTuan { get; set; } = new();
+    public Dictionary<int, List<ShiftSwapDetailItem>> ShiftSwapDetailsByPhanCa { get; set; } = new();
 
     /// <summary>
     /// Cổng phân ca định kỳ dành cho Quản lý (Manager) đang bị đóng
-    /// (Chủ Nhật 16:00 – Thứ Sáu 00:00, giờ VN).
+    /// (Thứ Bảy 15:00 – Thứ Năm 00:00, giờ VN).
     /// Chỉ Quản lý mới bị áp dụng cờ này; Admin và HR luôn là false (toàn quyền 24/7).
     /// </summary>
     public bool IsManagerSchedulingWindowClosed { get; set; }
@@ -210,6 +216,12 @@ public class AgendaEmployeeItem
     /// <summary>Đánh dấu ca này thuộc giao dịch đổi ca đã được phê duyệt thành công.</summary>
     public bool DaDoiCa { get; set; }
 
+    /// <summary>Đánh dấu ca này đang có yêu cầu đổi ca chờ phản hồi / chờ duyệt.</summary>
+    public bool CoYeuCauDoiCaDangMo { get; set; }
+
+    /// <summary>Tổng số giao dịch đổi ca (đã duyệt / đang chờ) gắn với ca này.</summary>
+    public int SoGiaoDichDoiCa { get; set; }
+
     /// <summary>Chi tiết nhân sự trực thay / nhường ca.</summary>
     public string? ThongTinDoiCa { get; set; }
 }
@@ -279,8 +291,50 @@ public class PhanCaItemDto
     /// <summary>Đánh dấu ca này thuộc giao dịch đổi ca đã được phê duyệt thành công.</summary>
     public bool DaDoiCa { get; set; }
 
+    /// <summary>Đánh dấu ca này đang có yêu cầu đổi ca chờ phản hồi / chờ duyệt.</summary>
+    public bool CoYeuCauDoiCaDangMo { get; set; }
+
+    /// <summary>Tổng số giao dịch đổi ca (đã duyệt / đang chờ) gắn với ca này.</summary>
+    public int SoGiaoDichDoiCa { get; set; }
+
     /// <summary>Chi tiết nhân sự trực thay / nhường ca.</summary>
     public string? ThongTinDoiCa { get; set; }
+}
+
+/// <summary>
+/// Chi tiết một giao dịch đổi ca gắn với một ca trực trên Ma trận phân ca,
+/// cho phép người dùng bấm trực tiếp vào icon đổi ca để xem ngay người đã/đang đổi ca.
+/// </summary>
+public class EventStaffingGapItem
+{
+    public int MaDuAn { get; set; }
+    public string TenDuAn { get; set; } = string.Empty;
+    public string NgayGio { get; set; } = string.Empty;
+    public int DaPhan { get; set; }
+    public int CanThiet { get; set; }
+    public string ThongDiep { get; set; } = string.Empty;
+}
+
+public class ShiftSwapDetailItem
+{
+    public int MaYeuCau { get; set; }
+    public string TrangThai { get; set; } = string.Empty;
+    public int MaNhanVienGui { get; set; }
+    public string TenNguoiGui { get; set; } = string.Empty;
+    public string ChucVuGui { get; set; } = string.Empty;
+    public string CaGuiLabel { get; set; } = string.Empty;
+    public int MaNhanVienNhan { get; set; }
+    public string TenNguoiNhan { get; set; } = string.Empty;
+    public string ChucVuNhan { get; set; } = string.Empty;
+    public string CaNhanLabel { get; set; } = string.Empty;
+    public string TenDoiTac { get; set; } = string.Empty;
+    public string TomTat { get; set; } = string.Empty;
+    public string LyDo { get; set; } = string.Empty;
+    public string? PhanHoiNguoiNhan { get; set; }
+    public string? TenNguoiDuyet { get; set; }
+    public string? PhanHoiDuyet { get; set; }
+    public string NgayGui { get; set; } = string.Empty;
+    public string? NgayDuyet { get; set; }
 }
 
 public class CreatePhanCaInputModel
@@ -304,6 +358,15 @@ public class QuickAssignAjaxModel
     public decimal GioTangCaDuKien { get; set; } = 0.00m;
     public string? GhiChuOt { get; set; }
     public string? ChangeReason { get; set; }
+}
+
+public class QuickAssignEventStaffInput
+{
+    public int MaDuAn { get; set; }
+    public int MaNhanVien { get; set; }
+    public int? MaPhanCa { get; set; }
+    public int? MaCa { get; set; }
+    public string VaiTro { get; set; } = string.Empty;
 }
 
 /// <summary>
@@ -375,6 +438,29 @@ public class DinhBienModalViewModel
 
     /// <summary>Danh sách 7 ngày trong tuần để người dùng chọn thiết lập định biên riêng.</summary>
     public List<DinhBienDayOption> WeekDays { get; set; } = new();
+
+    /// <summary>Danh sách sự kiện khách sạn diễn ra trong ngày đang xem để cảnh báo tăng cường định biên.</summary>
+    public List<DinhBienDayEventItem> EventsOnSelectedDate { get; set; } = new();
+
+    /// <summary>Tổng số lượt ngày có sự kiện trong tuần đang xem (để gắn báo động ngay cả ở tab Mức chuẩn).</summary>
+    public int TongSuKienTrongTuan => WeekDays.Sum(d => d.EventCount);
+}
+
+/// <summary>
+/// Thông tin tóm tắt sự kiện diễn ra trong ngày để popup Định biên ngày tự động cảnh báo cần tăng cường nhân sự.
+/// </summary>
+public class DinhBienDayEventItem
+{
+    public int MaDuAn { get; set; }
+    public string TenDuAn { get; set; } = string.Empty;
+    public string DiaDiem { get; set; } = string.Empty;
+    public string KhungGio { get; set; } = string.Empty;
+    public string TrangThai { get; set; } = string.Empty;
+    public int SoKhachDuKien { get; set; }
+    public int TongNhuCau { get; set; }
+    public int DaDieuDong { get; set; }
+    public int DieuDongTuCaTruc { get; set; }
+    public int ConThieuSuKien => Math.Max(0, TongNhuCau - DaDieuDong);
 }
 
 /// <summary>
@@ -387,6 +473,7 @@ public class DinhBienDayOption
     public string FormattedDate { get; set; } = string.Empty; // "dd/MM"
     public bool IsSelected { get; set; }
     public bool HasCustomQuota { get; set; }
+    public int EventCount { get; set; }
 }
 
 /// <summary>
@@ -398,6 +485,7 @@ public class DinhBienSaveInput
     public List<DinhBienCellInput> Cells { get; set; } = new();
     public string? Ngay { get; set; }
     public string? ReturnWeek { get; set; }
+    public string? LyDo { get; set; }
 }
 
 public class DinhBienCellInput

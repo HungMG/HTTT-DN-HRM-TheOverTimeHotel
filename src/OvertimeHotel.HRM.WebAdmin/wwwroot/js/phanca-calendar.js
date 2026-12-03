@@ -244,18 +244,6 @@
     });
 
     shiftsContainer.innerHTML = html;
-
-    // Cập nhật số ca thiếu trên badge nút "Định Biên Ca"
-    var badgeTongThieu = document.getElementById('dinhBienTongThieuBadge');
-    if (badgeTongThieu) {
-      if (tongCaThieuTrongNgay > 0) {
-        badgeTongThieu.textContent = tongCaThieuTrongNgay;
-        badgeTongThieu.classList.remove('d-none');
-        badgeTongThieu.setAttribute('title', 'Có ' + tongCaThieuTrongNgay + ' ca trong ngày đang thiếu người so với định biên');
-      } else {
-        badgeTongThieu.classList.add('d-none');
-      }
-    }
   }
 
   // Toàn bộ các nhóm ca mặc định luôn thu lại (collapsed) gọn gàng theo yêu cầu trải nghiệm
@@ -505,15 +493,27 @@
     }
   }
 
-  // Xóa ca trực trực tiếp trên Agenda
-  window.removeShiftFromAgenda = function (maPhanCa, maNhanVien, ngayLamViec) {
-    const changeReason = prompt('Lý do hủy ca (tối đa 500 ký tự). Phân công sự kiện từ ca này cần xác nhận lại:');
-    if (!changeReason?.trim() || changeReason.trim().length > 500) return;
+  // Làm mới chip lịch tháng & Agenda khi Ma Trận vừa thay đổi ca nhanh
+  window.phancaRefreshCalendarForDate = function (dateStr) {
+    if (!dateStr) return;
+    updateCalendarCellBadge(dateStr);
+    if (window.phancaCalendarData && window.phancaCalendarData.selectedDate === dateStr) {
+      renderAgendaForDate(dateStr);
+    }
+  };
+
+  // Xóa ca trực trực tiếp trên Agenda (1 chạm mượt mà, chỉ hiện modal lý do nếu ca gắn sự kiện)
+  window.removeShiftFromAgenda = function (maPhanCa, maNhanVien, ngayLamViec, providedReason) {
+    var changeReason = typeof providedReason === 'string' ? providedReason.trim() : '';
 
     fetch('/PhanCa/QuickAssignAjax', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || '' },
-      body: JSON.stringify({ maNhanVien: maNhanVien, ngayLamViec: ngayLamViec, maCa: 0, changeReason: changeReason.trim() })
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
+      },
+      body: JSON.stringify({ maNhanVien: maNhanVien, ngayLamViec: ngayLamViec, maCa: 0, changeReason: changeReason })
     })
       .then(function (res) { return res.json(); })
       .then(function (res) {
@@ -521,25 +521,47 @@
           // Xóa khỏi danh sách shifts trong memory
           if (window.phancaCalendarData && window.phancaCalendarData.shifts) {
             window.phancaCalendarData.shifts = window.phancaCalendarData.shifts.filter(function (s) {
-              return s.maPhanCa !== maPhanCa;
+              return !(s.maNhanVien === maNhanVien && s.ngayLamViec === ngayLamViec) && s.maPhanCa !== maPhanCa;
             });
           }
 
-          // Cập nhật lại Agenda
-          renderAgendaForDate(ngayLamViec);
+          // Đồng bộ ô tương ứng trên Ma Trận Tuần nếu có trong DOM
+          var cellId = 'cell-' + maNhanVien + '-' + String(ngayLamViec || '').replace(/-/g, '');
+          var matrixCell = document.getElementById(cellId);
+          if (matrixCell) {
+            matrixCell.innerHTML =
+              '<button type="button" class="btn-quick-slot" onclick="event.stopPropagation(); handleCellClick(event, ' + maNhanVien + ', \'' + ngayLamViec + '\', \'NV #' + maNhanVien + '\', \'' + cellId + '\')" title="Bấm để gán ca nhanh">' +
+              '<i class="bi bi-plus-lg"></i></button>';
+          }
 
-          // Cập nhật lại chip trên ô lịch
+          // Cập nhật lại Agenda & chip trên ô lịch
+          renderAgendaForDate(ngayLamViec);
           updateCalendarCellBadge(ngayLamViec);
 
-          if (typeof showQuickToast === 'function') {
-            showQuickToast('Đã hủy ca trực thành công.');
+          // Cập nhật live banner định biên tuần, cột ngày & modal công bố
+          if (res.staffingSnapshot && typeof window.applyLiveStaffingSnapshot === 'function') {
+            window.applyLiveStaffingSnapshot(res.staffingSnapshot);
           }
+
+          if (typeof showQuickToast === 'function') {
+            showQuickToast(res.staffingWarning ? res.staffingWarning : '✓ Đã hủy ca trực thành công.');
+          }
+        } else if (res.requiresReason && typeof window.openShiftChangeReasonModal === 'function') {
+          window.openShiftChangeReasonModal(res.message, function (reason) {
+            window.removeShiftFromAgenda(maPhanCa, maNhanVien, ngayLamViec, reason);
+          });
+        } else if (typeof showQuickToast === 'function') {
+          showQuickToast('⚠️ ' + (res.message || 'Không thể hủy ca trực.'));
         } else {
           alert(res.message || 'Không thể hủy ca trực.');
         }
       })
       .catch(function () {
-        alert('Có lỗi xảy ra khi hủy ca trực.');
+        if (typeof showQuickToast === 'function') {
+          showQuickToast('⚠️ Có lỗi kết nối xảy ra khi hủy ca trực.');
+        } else {
+          alert('Có lỗi xảy ra khi hủy ca trực.');
+        }
       });
   };
 

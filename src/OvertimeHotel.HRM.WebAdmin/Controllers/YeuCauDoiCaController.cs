@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using OvertimeHotel.HRM.Core.Constants;
 using OvertimeHotel.HRM.Core.Models;
 using OvertimeHotel.HRM.Core.Policies;
 using OvertimeHotel.HRM.Data.Context;
@@ -580,6 +581,13 @@ public class YeuCauDoiCaController : Controller
         var dateValidation = ShiftSwapPolicy.ValidateDates(caGui.NgayLamViec, caNhan.NgayLamViec);
         if (!dateValidation.IsValid) return dateValidation;
 
+        // 0. Cấm tuyệt đối đổi ca đối với Ca Hành chính (khối văn phòng làm cố định T2–T7, nghỉ bằng Đơn xin nghỉ phép).
+        var officeSwapConflict = ShiftSchedulingPolicy.ValidateOfficeShiftSwap(caGui.LoaiCa, caNhan.LoaiCa);
+        if (officeSwapConflict.HasConflict)
+        {
+            return ShiftSwapPolicy.SwapValidation.Invalid(officeSwapConflict.ThongDiep ?? "Ca Hành chính không hỗ trợ đổi ca.");
+        }
+
         // 1. Đối chiếu chế độ làm việc (hành chính ↔ ca xoay) cho cả hai chiều.
         var workModeGui = ShiftSchedulingPolicy.ValidateWorkMode(
             caGui.CheDoLamViec, caNhan.LoaiCa, caGui.TenChucVu, caNhan.TenCa);
@@ -714,7 +722,11 @@ public class YeuCauDoiCaController : Controller
             .AsNoTracking()
             .Include(p => p.NhanVien)!.ThenInclude(n => n!.PhongBan)
             .Include(p => p.CaLamViec)
-            .Where(p => p.TrangThai != "DA_HUY" && p.NgayLamViec > tuNgay && p.NgayLamViec <= denNgay && p.KetThucDuKien > now);
+            .Where(p => p.TrangThai != "DA_HUY"
+                && p.NgayLamViec > tuNgay
+                && p.NgayLamViec <= denNgay
+                && p.KetThucDuKien > now
+                && (p.CaLamViec == null || p.CaLamViec.LoaiCa != ShiftWorkModes.HANH_CHINH));
 
         if (scopeDept.HasValue)
         {

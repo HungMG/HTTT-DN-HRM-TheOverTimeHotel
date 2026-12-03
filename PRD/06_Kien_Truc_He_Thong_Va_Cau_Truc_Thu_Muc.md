@@ -134,8 +134,9 @@ src/
 │   │   ├── LeaveApprovalPolicy.cs             # Quy tắc ai duyệt loại đơn nào
 │   │   ├── AttendanceCalculator.cs            # Chuẩn hoá check-in/check-out & mã TRE_VA_SOM
 │   │   ├── ContractAttendancePolicy.cs        # Ràng buộc HĐLĐ ↔ chấm công / phân ca
-│   │   ├── ShiftSchedulingPolicy.cs           # Khoảng nghỉ ≥ 8h, chống trùng ca
-│   │   ├── ShiftSwapPolicy.cs                 # Điều kiện đổi ca giữa hai nhân viên
+│   │   ├── ShiftSchedulingPolicy.cs           # Khoảng nghỉ ≥ 8h, cổng T5–T7 15h, luật Ca Hành chính T2–T7
+│   │   ├── StaffingNormPolicy.cs              # Kiểm tra định biên nền/ngày & chặn công bố lịch thiếu ca/sự kiện
+│   │   ├── ShiftSwapPolicy.cs                 # Điều kiện đổi ca giữa hai nhân viên (cấm đổi Ca Hành chính)
 │   │   ├── GeofencePolicy.cs                  # Bán kính GPS & Wi-Fi hợp lệ khi quẹt thẻ
 │   │   ├── AttendanceAccessPolicy.cs          # Ai được xem công của ai
 │   │   ├── ReportPolicy.cs                    # Phân quyền số liệu báo cáo theo vai trò
@@ -176,6 +177,7 @@ src/
 │   │   ├── HotelEventAutoStartWorker.cs       # Background Worker tự động kích hoạt/đóng sự kiện
 │   │   ├── LeaveExpiryWorker.cs               # Background Worker quét hạn nghỉ phép & HĐLĐ
 │   │   ├── SalaryPositionWorker.cs            # Background Worker đồng bộ khung lương & chức vụ
+│   │   ├── OfficeShiftAutoScheduleWorker.cs   # Background Worker + Scheduler tự phân Ca Hành chính T2–T7
 │   │   └── AuditLogRetentionWorker.cs         # Background Worker lưu trữ nhật ký an ninh định kỳ
 │   ├── Controllers/                           # 21 Controller MVC + 5 API controller
 │   │   ├── HomeController.cs                  # Dashboard & báo cáo KPI (cache 5 phút)
@@ -373,10 +375,11 @@ PostgreSQL Engine (Supabase Cloud — Singapore)
    - Tại `Program.cs`, kiểm tra tính hợp lệ của phiên đăng nhập (Cookie) được bọc bởi `IMemoryCache` với thời gian sống 2 phút (`auth:validate:{userId}:{roleId}`).
    - Nhờ đó, người dùng duyệt web mượt mà, **triệt tiêu hoàn toàn 3 truy vấn kiểm tra CSDL sang Singapore trên mỗi lượt click**.
 
-4. **Hệ thống 4 Background Workers (Hosted Services):**
+4. **Hệ thống 5 Background Workers (Hosted Services):**
    - `HotelEventAutoStartWorker`: Chạy nền định kỳ kiểm tra mốc thời gian để tự động chuyển trạng thái sự kiện sang `DANG_DIEN_RA` hoặc `HOAN_THANH`.
    - `LeaveExpiryWorker`: Định kỳ quét và cập nhật trạng thái hợp đồng hết hạn và số dư phép năm.
    - `SalaryPositionWorker`: Tự động rà soát đồng bộ bậc lương khi có quyết định bổ nhiệm chức vụ mới.
+   - `OfficeShiftAutoScheduleWorker`: Tự động sinh Ca Hành chính cố định (`HANH_CHINH`, T2–T7) cho tuần hiện tại và tuần kế tiếp, tự bỏ qua Chủ Nhật, ngày lễ/nghỉ bù, đơn nghỉ phép duyệt và hợp đồng hết hạn.
    - `AuditLogRetentionWorker`: Quản lý lưu trữ và dọn dẹp nhật ký kiểm toán định kỳ.
 
 ### 5.2. Luồng thực thi Mobile Client (MVVM → PostgREST + RLS)

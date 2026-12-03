@@ -31,22 +31,26 @@ public class PhanCaController : Controller
         "Hãy chạy migration 20261026_dinh_bien_theo_bo_phan.sql rồi thử lại.";
 
     private sealed record SharedPositionDept(int MaChucVu, int MaPhongBan, string? TenPhongBan);
+    private sealed class ShiftChangeReasonRequiredException(string message) : Exception(message);
 
     private readonly AppDbContext _context;
     private readonly ILogger<PhanCaController> _logger;
     private readonly IHotelEventService _events;
     private readonly IHolidayCalendarService _holidayService;
+    private readonly OfficeShiftAutoScheduler _officeAutoScheduler;
 
     public PhanCaController(
         AppDbContext context,
         ILogger<PhanCaController> logger,
         IHotelEventService events,
-        IHolidayCalendarService holidayService)
+        IHolidayCalendarService holidayService,
+        OfficeShiftAutoScheduler officeAutoScheduler)
     {
         _context = context;
         _logger = logger;
         _events = events;
         _holidayService = holidayService;
+        _officeAutoScheduler = officeAutoScheduler;
     }
 
     /// <summary>
@@ -228,40 +232,120 @@ public class PhanCaController : Controller
                 }
             }
 
-            // 4b. Tải danh mục các ca đã hoán đổi thành công qua quy trình Đổi ca (HR / Quản lý duyệt)
-            // để gắn nhãn trực quan trên ma trận tuần và panel nhật ký
+            // 4b. Tải danh mục các ca có giao dịch Đổi ca (đã duyệt + đang chờ xử lý)
+            // để gắn icon trực quan trên ma trận tuần và mở popup xem chi tiết người đổi ca ngay tại chỗ.
             var swappedShiftsDict = await this.SearchDataAsync(
-                $"phanca:swaps:{gridStart:yyyyMMdd}:{gridEnd:yyyyMMdd}",
+                $"phanca:swaps:v2:{gridStart:yyyyMMdd}:{gridEnd:yyyyMMdd}",
                 async () =>
                 {
-                    var approvedSwaps = await _context.YeuCauDoiCas
+                    var swaps = await _context.YeuCauDoiCas
                         .AsNoTracking()
                         .AsSplitQuery()
-                        .Include(y => y.NhanVienGui)
-                        .Include(y => y.NhanVienNhan)
-                        .Include(y => y.PhanCaGui)
-                        .Include(y => y.PhanCaNhan)
-                        .Where(y => y.TrangThai == "DA_DUYET" &&
+                        .Include(y => y.NhanVienGui)!.ThenInclude(n => n!.ChucVu)
+                        .Include(y => y.NhanVienNhan)!.ThenInclude(n => n!.ChucVu)
+                        .Include(y => y.NguoiDuyet)
+                        .Include(y => y.PhanCaGui)!.ThenInclude(p => p!.CaLamViec)
+                        .Include(y => y.PhanCaNhan)!.ThenInclude(p => p!.CaLamViec)
+                        .Where(y => (y.TrangThai == "DA_DUYET" || y.TrangThai == "CHO_DUYET" || y.TrangThai == "CHO_NGUOI_NHAN") &&
                             ((y.PhanCaGui != null && y.PhanCaGui.NgayLamViec >= gridStart && y.PhanCaGui.NgayLamViec <= gridEnd) ||
                              (y.PhanCaNhan != null && y.PhanCaNhan.NgayLamViec >= gridStart && y.PhanCaNhan.NgayLamViec <= gridEnd)))
+                        .OrderByDescending(y => y.NgayDuyet ?? y.NgayGui)
                         .ToListAsync();
 
-                    var map = new Dictionary<int, string>();
-                    foreach (var s in approvedSwaps)
+                    var map = new Dictionary<int, List<ShiftSwapDetailItem>>();
+                    var vnOffset = ShiftSchedulingPolicy.VietnamOffset;
+
+                    static string FormatCaLabel(PhanCa? pc)
+                    {
+                        if (pc == null) return "—";
+                        var ten = pc.CaLamViec?.TenCa ?? $"Ca #{pc.MaCa}";
+                        var shortTen = ten.Contains('(') ? ten[..ten.IndexOf('(')].Trim() : ten;
+                        var gio = pc.CaLamViec != null
+                            ? $"{pc.CaLamViec.GioBatDau:HH\\:mm}–{pc.CaLamViec.GioKetThuc:HH\\:mm}"
+                            : $"{pc.BatDauDuKien.ToOffset(ShiftSchedulingPolicy.VietnamOffset):HH\\:mm}–{pc.KetThucDuKien.ToOffset(ShiftSchedulingPolicy.VietnamOffset):HH\\:mm}";
+                        return $"{shortTen} · {pc.NgayLamViec:dd/MM} ({gio})";
+                    }
+
+                    foreach (var s in swaps)
                     {
                         var tenGui = s.NhanVienGui != null ? $"{s.NhanVienGui.Ho} {s.NhanVienGui.Ten}".Trim() : $"NV #{s.MaNhanVienGui}";
                         var tenNhan = s.NhanVienNhan != null ? $"{s.NhanVienNhan.Ho} {s.NhanVienNhan.Ten}".Trim() : $"NV #{s.MaNhanVienNhan}";
+                        var cvGui = s.NhanVienGui?.ChucVu?.TenChucVu ?? "Nhân viên";
+                        var cvNhan = s.NhanVienNhan?.ChucVu?.TenChucVu ?? "Nhân viên";
+                        var caGuiLabel = FormatCaLabel(s.PhanCaGui);
+                        var caNhanLabel = FormatCaLabel(s.PhanCaNhan);
+                        var tenDuyet = s.NguoiDuyet != null ? $"{s.NguoiDuyet.Ho} {s.NguoiDuyet.Ten}".Trim() : null;
+                        var ngayGuiStr = s.NgayGui.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy");
+                        var ngayDuyetStr = s.NgayDuyet?.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy");
+
                         if (s.MaPhanCaGui > 0)
                         {
-                            map[s.MaPhanCaGui] = $"Đã đổi ca: {tenNhan} nhận trực thay cho {tenGui}";
+                            if (!map.TryGetValue(s.MaPhanCaGui, out var listGui))
+                            {
+                                listGui = new List<ShiftSwapDetailItem>();
+                                map[s.MaPhanCaGui] = listGui;
+                            }
+                            listGui.Add(new ShiftSwapDetailItem
+                            {
+                                MaYeuCau = s.MaYeuCau,
+                                TrangThai = s.TrangThai,
+                                MaNhanVienGui = s.MaNhanVienGui,
+                                TenNguoiGui = tenGui,
+                                ChucVuGui = cvGui,
+                                CaGuiLabel = caGuiLabel,
+                                MaNhanVienNhan = s.MaNhanVienNhan,
+                                TenNguoiNhan = tenNhan,
+                                ChucVuNhan = cvNhan,
+                                CaNhanLabel = caNhanLabel,
+                                TenDoiTac = s.TrangThai == "DA_DUYET" ? tenGui : tenNhan,
+                                TomTat = s.TrangThai == "DA_DUYET"
+                                    ? $"Đã đổi ca: {tenNhan} nhận trực thay cho {tenGui}"
+                                    : $"Đang đề nghị đổi ca giữa {tenGui} và {tenNhan}",
+                                LyDo = s.LyDo,
+                                PhanHoiNguoiNhan = s.PhanHoiNguoiNhan,
+                                TenNguoiDuyet = tenDuyet,
+                                PhanHoiDuyet = s.PhanHoiDuyet,
+                                NgayGui = ngayGuiStr,
+                                NgayDuyet = ngayDuyetStr
+                            });
                         }
+
                         if (s.MaPhanCaNhan > 0)
                         {
-                            map[s.MaPhanCaNhan] = $"Đã đổi ca: {tenGui} nhận trực thay cho {tenNhan}";
+                            if (!map.TryGetValue(s.MaPhanCaNhan, out var listNhan))
+                            {
+                                listNhan = new List<ShiftSwapDetailItem>();
+                                map[s.MaPhanCaNhan] = listNhan;
+                            }
+                            listNhan.Add(new ShiftSwapDetailItem
+                            {
+                                MaYeuCau = s.MaYeuCau,
+                                TrangThai = s.TrangThai,
+                                MaNhanVienGui = s.MaNhanVienGui,
+                                TenNguoiGui = tenGui,
+                                ChucVuGui = cvGui,
+                                CaGuiLabel = caGuiLabel,
+                                MaNhanVienNhan = s.MaNhanVienNhan,
+                                TenNguoiNhan = tenNhan,
+                                ChucVuNhan = cvNhan,
+                                CaNhanLabel = caNhanLabel,
+                                TenDoiTac = s.TrangThai == "DA_DUYET" ? tenNhan : tenGui,
+                                TomTat = s.TrangThai == "DA_DUYET"
+                                    ? $"Đã đổi ca: {tenGui} nhận trực thay cho {tenNhan}"
+                                    : $"Đang đề nghị đổi ca giữa {tenGui} và {tenNhan}",
+                                LyDo = s.LyDo,
+                                PhanHoiNguoiNhan = s.PhanHoiNguoiNhan,
+                                TenNguoiDuyet = tenDuyet,
+                                PhanHoiDuyet = s.PhanHoiDuyet,
+                                NgayGui = ngayGuiStr,
+                                NgayDuyet = ngayDuyetStr
+                            });
                         }
                     }
                     return map;
                 });
+
+            model.ShiftSwapDetailsByPhanCa = swappedShiftsDict;
 
             // model.DanhSachPhanCa vẫn giữ cho tuần hiện tại để phục vụ ma trận tuần
             model.DanhSachPhanCa = allGridPhanCas
@@ -381,7 +465,9 @@ public class PhanCaController : Controller
                 {
                     var emp = p.NhanVien;
                     var hasValidContract = emp != null && ContractAttendancePolicy.HasValidContractOn(emp, model.SelectedDate);
-                    var isSwapped = swappedShiftsDict.TryGetValue(p.MaPhanCa, out var swapNote);
+                    var hasSwaps = swappedShiftsDict.TryGetValue(p.MaPhanCa, out var swapList) && swapList.Count > 0;
+                    var isSwapped = hasSwaps && swapList!.Any(x => x.TrangThai == "DA_DUYET");
+                    var swapNote = hasSwaps ? swapList![0].TomTat : null;
                     shiftGroup.Employees.Add(new AgendaEmployeeItem
                     {
                         MaPhanCa = p.MaPhanCa,
@@ -577,13 +663,124 @@ public class PhanCaController : Controller
             }
 
             var dowNames = new[] { "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật" };
-            var allDinhBienNgayInWeek = await this.SearchDataAsync($"phanca:dinhbien:overrides:{weekStart:yyyyMMdd}:{weekEnd:yyyyMMdd}", () =>
+            var allDinhBienNgayRowsInWeek = await this.SearchDataAsync($"phanca:dinhbien:override-rows:{weekStart:yyyyMMdd}:{weekEnd:yyyyMMdd}", () =>
                 _context.DinhBienNgays.AsNoTracking()
                     .Where(d => d.Ngay >= weekStart && d.Ngay <= weekEnd)
-                    .Select(d => d.Ngay)
-                    .Distinct()
                     .ToListAsync());
-            var daysWithOverride = allDinhBienNgayInWeek.ToHashSet();
+            var daysWithOverride = allDinhBienNgayRowsInWeek.Select(d => d.Ngay).ToHashSet();
+
+            // Tính tổng số vị trí thiếu định biên trên CẢ TUẦN (7 ngày) đồng bộ 1-1 với PublishWeekAsync
+            var weekShortages = new List<string>();
+            var scopedWeekShortages = new List<string>();
+            var scopedWeekMissingHeads = 0;
+            if (dinhBienTheoCa.Count > 0 || allDinhBienNgayRowsInWeek.Count > 0)
+            {
+                var weekShiftsWholeHotel = model.SelectedPhongBanId.HasValue || isManager
+                    ? await _context.PhanCas.AsNoTracking()
+                        .Include(p => p.NhanVien)
+                        .Where(p => p.NgayLamViec >= weekStart && p.NgayLamViec <= weekEnd && p.TrangThai != "DA_HUY" && p.TrangThai != "VANG_MAT")
+                        .ToListAsync()
+                    : allGridPhanCas.Where(p => p.NgayLamViec >= weekStart && p.NgayLamViec <= weekEnd && p.TrangThai != "DA_HUY" && p.TrangThai != "VANG_MAT").ToList();
+
+                var scheduledBySlotWeek = weekShiftsWholeHotel
+                    .Where(s => s.NhanVien?.MaChucVu != null)
+                    .GroupBy(s => (s.NgayLamViec, s.MaCa, MaChucVu: s.NhanVien!.MaChucVu!.Value, MaPhongBan: s.NhanVien.MaPhongBan))
+                    .ToDictionary(g => g.Key, g => g.Select(x => x.MaNhanVien).Distinct().Count());
+
+                var caNameById = model.DanhSachCa.ToDictionary(c => c.MaCa, c => c.TenCa);
+                var cvById = allChucVus.ToDictionary(c => c.MaChucVu);
+                var scopedChucVuIds = phamViPhongBanId.HasValue
+                    ? model.DanhSachNhanVien.Where(n => n.MaChucVu.HasValue).Select(n => n.MaChucVu!.Value).ToHashSet()
+                    : new HashSet<int>();
+
+                for (int i = 0; i < 7; i++)
+                {
+                    var d = weekStart.AddDays(i);
+                    var dayOverrides = allDinhBienNgayRowsInWeek.Where(x => x.Ngay == d).ToList();
+                    var keys = dinhBienTheoCa.Select(b => (b.MaCa, b.MaChucVu, b.MaPhongBan))
+                        .Concat(dayOverrides.Select(o => (o.MaCa, o.MaChucVu, o.MaPhongBan)))
+                        .Distinct();
+
+                    foreach (var (maCa, maChucVu, maPhongBan) in keys)
+                    {
+                        var dayOv = dayOverrides.FirstOrDefault(o => o.MaCa == maCa && o.MaChucVu == maChucVu && o.MaPhongBan == maPhongBan);
+                        var baseN = dinhBienTheoCa.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan);
+                        var required = dayOv?.SoNguoiToiThieu ?? baseN?.SoNguoiToiThieu ?? 0;
+                        if (required <= 0) continue;
+
+                        var actual = maPhongBan.HasValue
+                            ? scheduledBySlotWeek.GetValueOrDefault((d, maCa, maChucVu, maPhongBan))
+                            : scheduledBySlotWeek.Where(kv => kv.Key.NgayLamViec == d && kv.Key.MaCa == maCa && kv.Key.MaChucVu == maChucVu).Sum(kv => kv.Value);
+
+                        if (actual < required)
+                        {
+                            var tenCa = caNameById.GetValueOrDefault(maCa, $"Ca #{maCa}");
+                            var cvInfo = cvById.GetValueOrDefault(maChucVu);
+                            var tenCv = cvInfo?.TenChucVu ?? $"CV #{maChucVu}";
+                            var label = $"{d:dd/MM} · {tenCa} · {tenCv}: {actual}/{required} người";
+                            weekShortages.Add(label);
+
+                            var effectiveDept = maPhongBan ?? cvInfo?.MaPhongBan;
+                            var inScope = !phamViPhongBanId.HasValue
+                                || effectiveDept == phamViPhongBanId.Value
+                                || (!maPhongBan.HasValue && cvInfo?.MaPhongBan == null && scopedChucVuIds.Contains(maChucVu));
+                            if (inScope)
+                            {
+                                scopedWeekShortages.Add(label);
+                                scopedWeekMissingHeads += (required - actual);
+                            }
+                        }
+                    }
+                }
+            }
+            model.TongViTriThieuDinhBienTuan = weekShortages.Count;
+            model.TongLuotNguoiThieuDinhBienTuan = scopedWeekMissingHeads;
+            model.DanhSachThieuDinhBienTuan = weekShortages;
+            model.DanhSachThieuDinhBienPhamViTuan = scopedWeekShortages;
+
+            // Đối chiếu các sự kiện trong tuần chưa xếp đủ ca/nhân sự (đồng bộ 1-1 với PublishWeekAsync)
+            var weekStartUtc = HotelEventRules.ToUtc(weekStart.ToDateTime(TimeOnly.MinValue));
+            var weekEndUtc = HotelEventRules.ToUtc(weekStart.AddDays(7).ToDateTime(TimeOnly.MinValue));
+            var activeWeekEvents = await _context.DuAns.AsNoTracking()
+                .Include(d => d.NhuCaus)
+                .Include(d => d.PhanCongs)
+                .Where(d => d.TrangThai != "HUY" && d.TrangThai != "HOAN_THANH" &&
+                            d.NgayBatDau < weekEndUtc && d.NgayKetThuc > weekStartUtc)
+                .OrderBy(d => d.NgayBatDau)
+                .ToListAsync();
+
+            var eventGaps = new List<EventStaffingGapItem>();
+            foreach (var ev in activeWeekEvents)
+            {
+                var activeNeeds = ev.NhuCaus.Any(n => !n.LaMau)
+                    ? ev.NhuCaus.Where(n => !n.LaMau)
+                    : ev.NhuCaus;
+                var requiredCount = activeNeeds.Sum(n => n.SoNguoi);
+                var assignedCount = ev.PhanCongs
+                    .Where(p => p.TrangThaiThamGia != "HUY_PHAN_CONG" && (!ev.TinhTheoGio || p.MaPhanCa.HasValue))
+                    .Select(p => p.MaNhanVien)
+                    .Distinct()
+                    .Count();
+
+                var startVn = ev.NgayBatDau.ToOffset(ShiftSchedulingPolicy.VietnamOffset);
+                var gapMsg = StaffingNormPolicy.BuildEventStaffingGap(ev.TenDuAn, startVn, assignedCount, requiredCount);
+                if (gapMsg != null)
+                {
+                    eventGaps.Add(new EventStaffingGapItem
+                    {
+                        MaDuAn = ev.MaDuAn,
+                        TenDuAn = ev.TenDuAn,
+                        NgayGio = startVn.ToString("dd/MM HH:mm"),
+                        DaPhan = assignedCount,
+                        CanThiet = requiredCount,
+                        ThongDiep = gapMsg
+                    });
+                }
+            }
+            model.DanhSachSuKienThieuCaTuan = eventGaps;
+
+            var eventCountsByDay = await LoadEventCountsInRangeAsync(weekStart, weekEnd);
+            var eventsOnSelectedDate = await LoadEventsForDateAsync(model.SelectedDate);
 
             var weekDayOptions = new List<DinhBienDayOption>();
             for (int i = 0; i < 7; i++)
@@ -595,7 +792,8 @@ public class PhanCaController : Controller
                     DayName = dowNames[i],
                     FormattedDate = d.ToString("dd/MM"),
                     IsSelected = d == model.SelectedDate,
-                    HasCustomQuota = daysWithOverride.Contains(d)
+                    HasCustomQuota = daysWithOverride.Contains(d),
+                    EventCount = eventCountsByDay.GetValueOrDefault(d)
                 });
             }
 
@@ -614,6 +812,7 @@ public class PhanCaController : Controller
                 WeekStart = weekStart,
                 WeekEnd = weekEnd,
                 WeekDays = weekDayOptions,
+                EventsOnSelectedDate = eventsOnSelectedDate,
                 DanhSachCa = danhSachCaDinhBien,
                 DanhSachPhongBan = danhSachPhongBan,
                 ReturnWeek = weekStart.ToString("yyyy-MM-dd"),
@@ -631,7 +830,7 @@ public class PhanCaController : Controller
                         .Where(d => d.MaChucVu == r.MaChucVu && d.MaPhongBan == r.MaPhongBan)
                         .ToDictionary(d => d.MaCa, d => d.SoNguoiToiThieu),
                     HienCoTheoCa = selectedDayShifts
-                        .Where(p => p.TrangThai != "VANG_MAT"
+                        .Where(p => p.TrangThai != "VANG_MAT" && p.TrangThai != "DA_HUY"
                             && p.NhanVien?.MaChucVu == r.MaChucVu
                             && (!r.MaPhongBan.HasValue || (p.NhanVien.MaPhongBan ?? p.NhanVien.ChucVu?.MaPhongBan) == r.MaPhongBan.Value))
                         .GroupBy(p => p.MaCa)
@@ -674,7 +873,10 @@ public class PhanCaController : Controller
                             .Where(p => p.MaNhanVien == emp.MaNhanVien && p.NgayLamViec == currentDate)
                             .Select(p =>
                             {
-                                var isShiftSwapped = swappedShiftsDict.TryGetValue(p.MaPhanCa, out var shiftSwapNote);
+                                var hasShiftSwaps = swappedShiftsDict.TryGetValue(p.MaPhanCa, out var shiftSwapList) && shiftSwapList.Count > 0;
+                                var isShiftSwapped = hasShiftSwaps && shiftSwapList!.Any(x => x.TrangThai == "DA_DUYET");
+                                var hasOpenSwap = hasShiftSwaps && shiftSwapList!.Any(x => x.TrangThai == "CHO_DUYET" || x.TrangThai == "CHO_NGUOI_NHAN");
+                                var shiftSwapNote = hasShiftSwaps ? shiftSwapList![0].TomTat : null;
                                 return new PhanCaItemDto
                                 {
                                     MaPhanCa = p.MaPhanCa,
@@ -691,6 +893,8 @@ public class PhanCaController : Controller
                                     GioTangCaDuKien = p.GioTangCaDuKien,
                                     GhiChuOt = p.GhiChuOt,
                                     DaDoiCa = isShiftSwapped,
+                                    CoYeuCauDoiCaDangMo = hasOpenSwap,
+                                    SoGiaoDichDoiCa = hasShiftSwaps ? shiftSwapList!.Count : 0,
                                     ThongTinDoiCa = shiftSwapNote
                                 };
                             }).ToList()
@@ -783,10 +987,10 @@ public class PhanCaController : Controller
     [Authorize(Policy = PermissionCodes.AssignShifts)]
     public async Task<IActionResult> Create(CreatePhanCaInputModel input)
     {
-        // KHUNG GIỜ PHÂN CA QUẢN LÝ: cổng mở từ 00:00 Thứ Sáu đến 16:00 Chủ Nhật
-        // hàng tuần. Sau 16:00 Chủ Nhật cổng đóng, HR/Admin có 1 giờ rà soát rồi
-        // công bố lịch tuần lúc 17:00. Ngoài khung giờ này, chỉ Admin và HR mới
-        // có quyền điều phối đột xuất.
+        // KHUNG GIỜ PHÂN CA QUẢN LÝ: cổng mở từ 00:00 Thứ Năm đến 15:00 Thứ Bảy
+        // hàng tuần (khớp giờ hành chính T2–T7 của HR). Sau 15:00 Thứ Bảy cổng đóng,
+        // HR/Admin có 2 giờ rà soát (15:00–17:00 Thứ Bảy) rồi công bố lịch tuần lúc 17:00.
+        // Ngoài khung giờ này, chỉ Admin và HR mới có quyền điều phối đột xuất.
         if (GetManagerDepartmentScope().HasValue && !ShiftSchedulingPolicy.IsManagerSchedulingWindowOpen())
         {
             TempData["Error"] = TempData["ErrorMessage"] = $"Cổng phân ca định kỳ dành cho Quản lý chỉ mở {ShiftSchedulingPolicy.ManagerWindowLabel}. Hiện tại cổng đang đóng ({ShiftSchedulingPolicy.ManagerWindowClosedPeriod}). Vui lòng liên hệ Admin hoặc HR nếu cần phân ca đột xuất.";
@@ -860,6 +1064,15 @@ public class PhanCaController : Controller
             if (ca == null)
             {
                 TempData["Error"] = TempData["ErrorMessage"] = "Không tìm thấy ca làm việc đã chọn.";
+                return RedirectToAction(nameof(Index), new { week = targetDates.First().ToString("yyyy-MM-dd") });
+            }
+
+            // QUYỀN CA HÀNH CHÍNH: Quản lý bộ phận không được xếp/sửa/xóa Ca Hành chính — chỉ HR/Admin quản lý.
+            var officePermConflict = ShiftSchedulingPolicy.ValidateOfficeShiftPermission(
+                ca.LoaiCa, GetManagerDepartmentScope().HasValue);
+            if (officePermConflict.HasConflict)
+            {
+                TempData["Error"] = TempData["ErrorMessage"] = officePermConflict.ThongDiep;
                 return RedirectToAction(nameof(Index), new { week = targetDates.First().ToString("yyyy-MM-dd") });
             }
 
@@ -941,6 +1154,8 @@ public class PhanCaController : Controller
                 .Select(d => new { d.MaNhanVien, d.TuNgay, d.DenNgay })
                 .ToListAsync();
 
+            var targetHolidays = await _holidayService.GetHolidaysInRangeAsync(minTargetDate, maxTargetDate);
+
             // Tổng giờ OT hiện có theo tháng/năm để kiểm soát trần 40h/tháng & 200h/năm (Điều 107 BLLĐ 2019).
             var monthlyOtMap = new Dictionary<(int EmpId, int Year, int Month), decimal>();
             var yearlyOtMap = new Dictionary<(int EmpId, int Year), decimal>();
@@ -976,6 +1191,7 @@ public class PhanCaController : Controller
             int skippedWeeklyLimitCount = 0;
             int skippedOtCapCount = 0;
             int skippedWorkModeCount = 0;
+            int skippedOfficeDayCount = 0;
             string? firstConflictMessage = null;
             var nowVn = ShiftSchedulingPolicy.VietnamNow();
             var today = DateOnly.FromDateTime(nowVn);
@@ -986,6 +1202,19 @@ public class PhanCaController : Controller
                 if (targetDate < today)
                 {
                     skippedPastCount += empIds.Count;
+                    continue;
+                }
+
+                // RÀNG BUỘC NGÀY LÀM VIỆC CA HÀNH CHÍNH: chỉ T2–T7, nghỉ Chủ Nhật & ngày lễ / nghỉ bù áp dụng cho Hành chính.
+                string? targetHolidayName = _holidayService.IsHolidayForShift(targetDate, ca.LoaiCa, targetHolidays)
+                    && targetHolidays.TryGetValue(targetDate, out var targetHolidayInfo)
+                    ? targetHolidayInfo.TenNgayLe
+                    : null;
+                var officeDayConflict = ShiftSchedulingPolicy.ValidateOfficeShiftDay(ca.LoaiCa, targetDate, targetHolidayName);
+                if (officeDayConflict.HasConflict)
+                {
+                    skippedOfficeDayCount += empIds.Count;
+                    firstConflictMessage ??= officeDayConflict.ThongDiep;
                     continue;
                 }
 
@@ -1125,6 +1354,18 @@ public class PhanCaController : Controller
             if (successCount > 0)
             {
                 await _context.SaveChangesAsync();
+                var affectedSlots = targetDates
+                    .SelectMany(d => empIds
+                        .Where(id => employeeMap.TryGetValue(id, out var e) && e.MaChucVu.HasValue)
+                        .Select(id => (Ngay: d, MaCa: input.MaCa, MaChucVu: employeeMap[id].MaChucVu!.Value, MaPhongBan: employeeMap[id].MaPhongBan ?? employeeMap[id].ChucVu?.MaPhongBan)))
+                    .Distinct()
+                    .ToList();
+                var staffingWarnings = await BuildStaffingShortageWarningsAsync(affectedSlots);
+                if (staffingWarnings.Count > 0)
+                {
+                    TempData["Warning"] = TempData["WarningMessage"] = "⚠️ Chưa đủ định biên: " + string.Join(" ", staffingWarnings.Take(3));
+                }
+
                 var datesDesc = targetDates.Count == 1
                     ? $"ngày {targetDates[0]:dd/MM/yyyy}"
                     : $"{targetDates.Count} ngày ({targetDates.Min():dd/MM} - {targetDates.Max():dd/MM})";
@@ -1140,6 +1381,7 @@ public class PhanCaController : Controller
                 if (skippedWeeklyLimitCount > 0) skipReasons.Add($"{skippedWeeklyLimitCount} lượt vượt quá {ShiftSchedulingPolicy.MAX_WEEKLY_WORK_DAYS} ngày/tuần");
                 if (skippedOtCapCount > 0) skipReasons.Add($"{skippedOtCapCount} lượt vượt trần tăng ca tháng/năm");
                 if (skippedWorkModeCount > 0) skipReasons.Add($"{skippedWorkModeCount} lượt lệch chế độ làm việc (hành chính ↔ ca xoay)");
+                if (skippedOfficeDayCount > 0) skipReasons.Add($"{skippedOfficeDayCount} lượt Ca Hành chính rơi vào Chủ Nhật hoặc ngày lễ");
                 if (skippedOutOfScopeCount > 0) skipReasons.Add($"{skippedOutOfScopeCount} lượt ngoài phòng ban phụ trách");
                 if (skipReasons.Count > 0)
                 {
@@ -1160,6 +1402,7 @@ public class PhanCaController : Controller
                 if (skippedWeeklyLimitCount > 0) errors.Add($"Vượt quá tối đa {ShiftSchedulingPolicy.MAX_WEEKLY_WORK_DAYS} ngày làm việc/tuần theo {ShiftSchedulingPolicy.WEEKLY_REST_RULE_CITATION}");
                 if (skippedOtCapCount > 0) errors.Add("Vượt quá trần tăng ca tháng/năm theo Điều 107 Bộ luật Lao động 2019");
                 if (skippedWorkModeCount > 0) errors.Add("Chế độ làm việc của chức danh không khớp loại ca (giờ hành chính ↔ ca xoay 24/7)");
+                if (skippedOfficeDayCount > 0) errors.Add("Ca Hành chính chỉ xếp từ Thứ Hai đến Thứ Bảy và tự động nghỉ Chủ Nhật, ngày lễ/nghỉ bù");
                 if (skippedOutOfScopeCount > 0) errors.Add("Có nhân sự ngoài phòng ban bạn phụ trách");
 
                 // Thông điệp xung đột đầu tiên nêu rõ mốc giờ để người xếp ca biết
@@ -1192,14 +1435,14 @@ public class PhanCaController : Controller
     }
 
     /// <summary>
-    /// Xếp ca nhanh cả tuần (Thứ 2 đến Thứ 6) cho nhân viên
+    /// Xếp ca nhanh cả tuần cho nhân viên (T2–T7 cho Ca Hành chính; T2–T6 cho ca xoay)
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = PermissionCodes.AssignShifts)]
     public async Task<IActionResult> QuickWeekSchedule(int maNhanVien, int maCa, string weekStartStr)
     {
-        // KHUNG GIỜ PHÂN CA QUẢN LÝ: cổng mở từ 00:00 Thứ Sáu đến 16:00 Chủ Nhật.
+        // KHUNG GIỜ PHÂN CA QUẢN LÝ: cổng mở từ 00:00 Thứ Năm đến 15:00 Thứ Bảy.
         if (GetManagerDepartmentScope().HasValue && !ShiftSchedulingPolicy.IsManagerSchedulingWindowOpen())
         {
             TempData["Error"] = TempData["ErrorMessage"] = $"Cổng phân ca định kỳ dành cho Quản lý chỉ mở {ShiftSchedulingPolicy.ManagerWindowLabel}. Hiện tại cổng đang đóng ({ShiftSchedulingPolicy.ManagerWindowClosedPeriod}). Vui lòng liên hệ Admin hoặc HR nếu cần xếp ca đột xuất.";
@@ -1234,6 +1477,15 @@ public class PhanCaController : Controller
                 return RedirectToAction(nameof(Index), new { week = weekStartStr });
             }
 
+            // QUYỀN CA HÀNH CHÍNH: Quản lý bộ phận không được xếp nhanh Ca Hành chính.
+            var officePermConflict = ShiftSchedulingPolicy.ValidateOfficeShiftPermission(
+                ca.LoaiCa, GetManagerDepartmentScope().HasValue);
+            if (officePermConflict.HasConflict)
+            {
+                TempData["Error"] = TempData["ErrorMessage"] = officePermConflict.ThongDiep;
+                return RedirectToAction(nameof(Index), new { week = weekStartStr });
+            }
+
             // Nhân viên ngoài phòng ban phụ trách của quản lý thì không xếp ca được.
             var scopeDeptId = GetManagerDepartmentScope();
             if (scopeDeptId.HasValue && emp.MaPhongBan != scopeDeptId.Value)
@@ -1259,9 +1511,12 @@ public class PhanCaController : Controller
             int skippedOverlapCount = 0;
             int skippedRestCount = 0;
             int skippedWeeklyLimitCount = 0;
+            int skippedOfficeDayCount = 0;
             string? firstConflictMessage = null;
             var nowVn = ShiftSchedulingPolicy.VietnamNow();
             var today = DateOnly.FromDateTime(nowVn);
+            var isOfficeShift = string.Equals(ca.LoaiCa, ShiftWorkModes.HANH_CHINH, StringComparison.OrdinalIgnoreCase);
+            var quickDaysCount = isOfficeShift ? 6 : 5;
 
             // Nạp sẵn lịch hiện có của nhân viên trong tuần (rộng 1 ngày mỗi đầu để
             // bắt được ca đêm của ngày kề bên vắt qua ranh giới tuần, tính cả giờ OT).
@@ -1281,17 +1536,31 @@ public class PhanCaController : Controller
 
             var approvedLeaves = await _context.DonTus.AsNoTracking()
                 .Where(d => d.MaNhanVien == maNhanVien)
-                .Where(ReportPolicy.ApprovedLeaveFilter(weekStart, weekStart.AddDays(4)))
+                .Where(ReportPolicy.ApprovedLeaveFilter(weekStart, weekStart.AddDays(quickDaysCount - 1)))
                 .Select(d => new { d.TuNgay, d.DenNgay })
                 .ToListAsync();
 
-            // Xếp từ Thứ Hai đến Thứ Sáu (5 ngày)
-            for (int i = 0; i < 5; i++)
+            var weekHolidays = await _holidayService.GetHolidaysInRangeAsync(weekStart, weekStart.AddDays(quickDaysCount - 1));
+
+            // Xếp từ Thứ Hai đến Thứ Bảy (6 ngày) cho Ca Hành chính, hoặc Thứ Hai đến Thứ Sáu (5 ngày) cho ca xoay
+            for (int i = 0; i < quickDaysCount; i++)
             {
                 var workDate = weekStart.AddDays(i);
                 if (workDate < today)
                 {
                     skippedPastCount++;
+                    continue;
+                }
+
+                string? holidayName = _holidayService.IsHolidayForShift(workDate, ca.LoaiCa, weekHolidays)
+                    && weekHolidays.TryGetValue(workDate, out var holidayInfo)
+                    ? holidayInfo.TenNgayLe
+                    : null;
+                var officeDayConflict = ShiftSchedulingPolicy.ValidateOfficeShiftDay(ca.LoaiCa, workDate, holidayName);
+                if (officeDayConflict.HasConflict)
+                {
+                    skippedOfficeDayCount++;
+                    firstConflictMessage ??= officeDayConflict.ThongDiep;
                     continue;
                 }
 
@@ -1365,6 +1634,17 @@ public class PhanCaController : Controller
             if (addedCount > 0)
             {
                 await _context.SaveChangesAsync();
+                if (emp.MaChucVu.HasValue)
+                {
+                    var slots = Enumerable.Range(0, quickDaysCount)
+                        .Select(offset => (Ngay: weekStart.AddDays(offset), MaCa: maCa, MaChucVu: emp.MaChucVu.Value, MaPhongBan: emp.MaPhongBan ?? emp.ChucVu?.MaPhongBan))
+                        .ToList();
+                    var staffingWarnings = await BuildStaffingShortageWarningsAsync(slots);
+                    if (staffingWarnings.Count > 0)
+                    {
+                        TempData["Warning"] = TempData["WarningMessage"] = "⚠️ Chưa đủ định biên: " + string.Join(" ", staffingWarnings.Take(3));
+                    }
+                }
                 var msg = $"Đã xếp ca nhanh thành công {addedCount} ngày trong tuần!";
                 var skipNotes = new List<string>();
                 if (skippedPastCount > 0)
@@ -1391,6 +1671,10 @@ public class PhanCaController : Controller
                 {
                     skipNotes.Add($"{skippedWeeklyLimitCount} ngày vượt quá {ShiftSchedulingPolicy.MAX_WEEKLY_WORK_DAYS} ngày/tuần");
                 }
+                if (skippedOfficeDayCount > 0)
+                {
+                    skipNotes.Add($"{skippedOfficeDayCount} ngày nghỉ Chủ Nhật hoặc ngày lễ Hành chính");
+                }
                 if (skipNotes.Count > 0)
                 {
                     msg += $" (Đã tự động bỏ qua: {string.Join(", ", skipNotes)}).";
@@ -1403,9 +1687,13 @@ public class PhanCaController : Controller
                 {
                     TempData["Warning"] = TempData["WarningMessage"] = $"Không thể xếp ca nhanh vì hợp đồng của nhân viên {emp.HoTen} đã hết hạn hoặc chưa có hiệu lực trong các ngày được chọn. Vui lòng gia hạn hợp đồng.";
                 }
-                else if (skippedApprovedLeaveCount > 0 || skippedOverlapCount > 0 || skippedRestCount > 0 || skippedWeeklyLimitCount > 0)
+                else if (skippedApprovedLeaveCount > 0 || skippedOverlapCount > 0 || skippedRestCount > 0 || skippedWeeklyLimitCount > 0 || skippedOfficeDayCount > 0)
                 {
                     var reasons = new List<string>();
+                    if (skippedOfficeDayCount > 0)
+                    {
+                        reasons.Add($"{skippedOfficeDayCount} ngày nghỉ Chủ Nhật hoặc ngày lễ Hành chính");
+                    }
                     if (skippedApprovedLeaveCount > 0)
                     {
                         reasons.Add($"{skippedApprovedLeaveCount} ngày trùng đơn nghỉ phép đã duyệt");
@@ -1448,6 +1736,71 @@ public class PhanCaController : Controller
     }
 
     /// <summary>
+    /// Tự động phân Ca Hành chính (Thứ Hai – Thứ Bảy) cho toàn bộ nhân sự khối Hành chính trong tuần.
+    /// Chỉ dành cho HR và Quản trị viên (Quản lý bộ phận bị chặn).
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = PermissionCodes.AssignShifts)]
+    public async Task<IActionResult> AutoScheduleOfficeWeek(string? weekStartStr)
+    {
+        if (GetManagerDepartmentScope().HasValue || User.IsInRole("Manager"))
+        {
+            TempData["Error"] = TempData["ErrorMessage"] = "Chỉ HR hoặc Quản trị viên mới được chạy tự động phân Ca Hành chính (T2–T7).";
+            return RedirectToAction(nameof(Index), new { week = weekStartStr });
+        }
+
+        var weekStart = DateOnly.TryParse(weekStartStr, out var parsed)
+            ? HourlyEventRules.WeekStart(parsed)
+            : HourlyEventRules.WeekStart(ShiftSchedulingPolicy.VietnamToday());
+
+        try
+        {
+            int? actorAccountId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var accId) ? accId : null;
+            var actorName = User.Identity?.Name ?? "HR / Quản trị viên";
+
+            var result = await _officeAutoScheduler.ScheduleWeekAsync(
+                weekStart,
+                reactivateCancelled: true,
+                actorAccountId: actorAccountId,
+                actorName: actorName);
+
+            if (!string.IsNullOrWhiteSpace(result.ErrorMessage))
+            {
+                TempData["Error"] = TempData["ErrorMessage"] = result.ErrorMessage;
+            }
+            else if (result.AddedCount > 0)
+            {
+                var notes = new List<string>();
+                if (result.SkippedExistingCount > 0) notes.Add($"{result.SkippedExistingCount} lượt đã có lịch");
+                if (result.SkippedHolidayCount > 0) notes.Add($"{result.SkippedHolidayCount} lượt nghỉ lễ");
+                if (result.SkippedLeaveCount > 0) notes.Add($"{result.SkippedLeaveCount} lượt nghỉ phép đã duyệt");
+                if (result.SkippedPastOrEndedCount > 0) notes.Add($"{result.SkippedPastOrEndedCount} lượt ngày quá khứ/đã qua giờ");
+                if (result.SkippedNoContractCount > 0) notes.Add($"{result.SkippedNoContractCount} lượt hết hạn hợp đồng");
+                if (result.SkippedConflictCount > 0) notes.Add($"{result.SkippedConflictCount} lượt xung đột lịch");
+
+                var detail = notes.Count > 0 ? $" (Bỏ qua: {string.Join(", ", notes)})." : ".";
+                TempData["Success"] = TempData["SuccessMessage"] =
+                    $"Đã tự động phân {result.AddedCount} lượt {result.OfficeShiftName ?? "Ca Hành chính"} (T2–T7) tuần {result.WeekStart:dd/MM}–{result.WeekStart.AddDays(5):dd/MM/yyyy} cho {result.EligibleEmployeeCount} nhân sự khối Hành chính{detail}";
+            }
+            else
+            {
+                TempData["Warning"] = TempData["WarningMessage"] =
+                    result.EligibleEmployeeCount == 0
+                        ? "Không có nhân sự khối Hành chính đang làm việc để tự động phân ca."
+                        : $"Tuần {result.WeekStart:dd/MM}–{result.WeekStart.AddDays(5):dd/MM/yyyy} không cần bổ sung thêm Ca Hành chính (đã đủ lịch hoặc rơi vào ngày quá khứ/lễ/nghỉ phép).";
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi tự động phân Ca Hành chính tuần {WeekStart}.", weekStart);
+            TempData["Error"] = TempData["ErrorMessage"] = "Lỗi khi tự động phân Ca Hành chính: " + ex.Message;
+        }
+
+        return RedirectToAction(nameof(Index), new { week = weekStart.ToString("yyyy-MM-dd") });
+    }
+
+    /// <summary>
     /// Xóa lượt phân ca
     /// </summary>
     [HttpPost]
@@ -1455,7 +1808,7 @@ public class PhanCaController : Controller
     [Authorize(Policy = PermissionCodes.AssignShifts)]
     public async Task<IActionResult> Delete(int id, string? returnWeek, string? changeReason)
     {
-        // KHUNG GIỜ PHÂN CA QUẢN LÝ: cổng mở từ 00:00 Thứ Sáu đến 16:00 Chủ Nhật.
+        // KHUNG GIỜ PHÂN CA QUẢN LÝ: cổng mở từ 00:00 Thứ Năm đến 15:00 Thứ Bảy.
         if (GetManagerDepartmentScope().HasValue && !ShiftSchedulingPolicy.IsManagerSchedulingWindowOpen())
         {
             TempData["Error"] = TempData["ErrorMessage"] = $"Cổng điều chỉnh phân ca dành cho Quản lý chỉ mở {ShiftSchedulingPolicy.ManagerWindowLabel}. Hiện tại cổng đang đóng ({ShiftSchedulingPolicy.ManagerWindowClosedPeriod}). Vui lòng liên hệ Admin hoặc HR nếu cần hủy ca đột xuất.";
@@ -1469,6 +1822,7 @@ public class PhanCaController : Controller
             var phanCa = await _context.PhanCas
                 .Include(p => p.ChamCong)
                 .Include(p => p.NhanVien)
+                .Include(p => p.CaLamViec)
                 .FirstOrDefaultAsync(p => p.MaPhanCa == id);
 
             if (phanCa != null)
@@ -1481,6 +1835,15 @@ public class PhanCaController : Controller
                 if (phamViXoaId.HasValue && phanCa.NhanVien?.MaPhongBan != phamViXoaId.Value)
                 {
                     TempData["Error"] = TempData["ErrorMessage"] = "Bạn chỉ được hủy ca trực của nhân sự thuộc phòng ban mình phụ trách.";
+                    return RedirectToAction(nameof(Index), new { week = returnWeek });
+                }
+
+                // QUYỀN CA HÀNH CHÍNH: Quản lý bộ phận không được hủy Ca Hành chính.
+                var officeDelConflict = ShiftSchedulingPolicy.ValidateOfficeShiftPermission(
+                    phanCa.CaLamViec?.LoaiCa, phamViXoaId.HasValue);
+                if (officeDelConflict.HasConflict)
+                {
+                    TempData["Error"] = TempData["ErrorMessage"] = officeDelConflict.ThongDiep;
                     return RedirectToAction(nameof(Index), new { week = returnWeek });
                 }
                 var today = ShiftSchedulingPolicy.VietnamToday();
@@ -1498,6 +1861,14 @@ public class PhanCaController : Controller
 
                     await CancelSourceShiftsAsync([phanCa], changeReason);
                 await _context.SaveChangesAsync();
+                    if (phanCa.NhanVien?.MaChucVu is int posId)
+                    {
+                        var warnings = await BuildStaffingShortageWarningsAsync([(phanCa.NgayLamViec, phanCa.MaCa, posId, phanCa.NhanVien.MaPhongBan)]);
+                        if (warnings.Count > 0)
+                        {
+                            TempData["Warning"] = TempData["WarningMessage"] = "⚠️ Hủy ca làm thiếu định biên: " + warnings[0];
+                        }
+                    }
                     TempData["Success"] = TempData["SuccessMessage"] = "Đã hủy lượt phân ca thành công!";
             }
                 return null;
@@ -1556,21 +1927,41 @@ public class PhanCaController : Controller
             ngayApDung = parsed;
         }
 
-        // Mã ca / chức vụ phải tồn tại thật. Chỉ chấp nhận các ca xoay 24/7, loại bỏ ca hành chính.
+        // 1. Chặn thiết lập/sửa định biên riêng cho ngày trong quá khứ
+        var today = ShiftSchedulingPolicy.VietnamToday();
+        var dateCheck = StaffingNormPolicy.ValidateDate(ngayApDung, today);
+        if (!dateCheck.IsValid)
+        {
+            TempData["Error"] = dateCheck.Message;
+            return SafeRedirect(returnUrl);
+        }
+
+        // 2. Chặn giá trị âm hoặc vượt trần hợp lý trước khi lọc
+        foreach (var rawCell in input.Cells)
+        {
+            var valueCheck = StaffingNormPolicy.ValidateCellValue(rawCell.SoNguoi);
+            if (!valueCheck.IsValid)
+            {
+                TempData["Error"] = valueCheck.Message;
+                return SafeRedirect(returnUrl);
+            }
+        }
+
+        // 3. Mã ca / chức vụ phải tồn tại thật. Chỉ chấp nhận ca xoay 24/7 và chức vụ xoay ca.
         var hopLeCa = (await _context.CaLamViecs.AsNoTracking()
             .Where(c => c.LoaiCa != ShiftWorkModes.HANH_CHINH)
             .Select(c => c.MaCa).ToListAsync()).ToHashSet();
-        var hopLeChucVu = (await _context.ChucVus.AsNoTracking()
-            .Select(c => c.MaChucVu).ToListAsync()).ToHashSet();
+        var chucVuMap = await _context.ChucVus.AsNoTracking()
+            .ToDictionaryAsync(c => c.MaChucVu);
 
         // Bộ phận gửi lên phải tồn tại thật; null là hợp lệ (dùng chung mọi bộ phận).
-        var hopLePhongBan = (await _context.PhongBans.AsNoTracking()
-            .Select(p => p.MaPhongBan).ToListAsync()).ToHashSet();
+        var phongBanMap = await _context.PhongBans.AsNoTracking()
+            .ToDictionaryAsync(p => p.MaPhongBan, p => p.TenPhongBan);
 
         var cells = input.Cells
             .Where(c => hopLeCa.Contains(c.MaCa)
-                && hopLeChucVu.Contains(c.MaChucVu)
-                && (c.MaPhongBan == null || hopLePhongBan.Contains(c.MaPhongBan.Value)))
+                && chucVuMap.ContainsKey(c.MaChucVu)
+                && (c.MaPhongBan == null || phongBanMap.ContainsKey(c.MaPhongBan.Value)))
             .GroupBy(c => new { c.MaCa, c.MaChucVu, c.MaPhongBan })
             .Select(g => g.Last())
             .ToList();
@@ -1579,6 +1970,86 @@ public class PhanCaController : Controller
         {
             TempData["Warning"] = "Không có ô định biên nào cần lưu.";
             return SafeRedirect(returnUrl);
+        }
+
+        // Chặn cứng chức vụ hành chính không được thiết lập định biên 3 ca xoay 24/7
+        foreach (var cell in cells.Where(c => c.SoNguoi > 0))
+        {
+            var cv = chucVuMap[cell.MaChucVu];
+            var modeCheck = StaffingNormPolicy.ValidatePositionWorkMode(cv.CheDoLamViec, cv.TenChucVu);
+            if (!modeCheck.IsValid)
+            {
+                TempData["Error"] = modeCheck.Message;
+                return SafeRedirect(returnUrl);
+            }
+        }
+
+        // 4. Kiểm tra tính khả thi so với quân số khả dụng thực tế (1 ca <= quân số và tổng các ca/ngày <= quân số)
+        var checkDate = ngayApDung ?? today;
+        var activeEmployees = await _context.NhanViens.AsNoTracking()
+            .Include(n => n.HopDongs)
+            .Include(n => n.ChucVu)
+            .Where(n => n.TrangThai == "DANG_LAM" && n.MaChucVu.HasValue)
+            .ToListAsync();
+        var eligibleEmployees = activeEmployees
+            .Where(n => ContractAttendancePolicy.HasValidContractOn(n, checkDate))
+            .ToList();
+
+        var existingBaseline = await DocDinhBienCaAsync();
+        var existingDaily = ngayApDung.HasValue ? await DocDinhBienNgayAsync(ngayApDung.Value) : new List<DinhBienNgay>();
+
+        var affectedPositions = cells
+            .Where(c => c.SoNguoi > 0)
+            .Select(c => (c.MaChucVu, c.MaPhongBan))
+            .Distinct()
+            .ToList();
+
+        foreach (var (maChucVu, maPhongBan) in affectedPositions)
+        {
+            var availableHeadcount = eligibleEmployees.Count(e =>
+                e.MaChucVu == maChucVu &&
+                (!maPhongBan.HasValue || (e.MaPhongBan ?? e.ChucVu?.MaPhongBan) == maPhongBan.Value));
+
+            var effectivePerShift = new Dictionary<int, int>();
+            foreach (var maCa in hopLeCa)
+            {
+                var incoming = cells.FirstOrDefault(c => c.MaCa == maCa && c.MaChucVu == maChucVu && c.MaPhongBan == maPhongBan);
+                int quota;
+                if (incoming != null)
+                {
+                    if (ngayApDung.HasValue && incoming.SoNguoi == 0)
+                    {
+                        quota = existingBaseline.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan)?.SoNguoiToiThieu ?? 0;
+                    }
+                    else
+                    {
+                        quota = incoming.SoNguoi;
+                    }
+                }
+                else if (ngayApDung.HasValue)
+                {
+                    quota = existingDaily.FirstOrDefault(d => d.MaCa == maCa && d.MaChucVu == maChucVu && d.MaPhongBan == maPhongBan)?.SoNguoiToiThieu
+                        ?? existingBaseline.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan)?.SoNguoiToiThieu
+                        ?? 0;
+                }
+                else
+                {
+                    quota = existingBaseline.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan)?.SoNguoiToiThieu ?? 0;
+                }
+
+                if (quota > 0) effectivePerShift[maCa] = quota;
+            }
+
+            var maxSingle = effectivePerShift.Count > 0 ? effectivePerShift.Values.Max() : 0;
+            var dailyTotal = effectivePerShift.Values.Sum();
+            var deptName = maPhongBan.HasValue && phongBanMap.TryGetValue(maPhongBan.Value, out var dn) ? dn : "Toàn khách sạn";
+            var feasibility = StaffingNormPolicy.ValidateFeasibility(
+                maxSingle, dailyTotal, availableHeadcount, chucVuMap[maChucVu].TenChucVu, deptName);
+            if (!feasibility.IsValid)
+            {
+                TempData["Error"] = feasibility.Message;
+                return SafeRedirect(returnUrl);
+            }
         }
 
         try
@@ -1597,8 +2068,36 @@ public class PhanCaController : Controller
                     await UpsertDinhBienNgayAsync(ngayApDung.Value, cells);
                 }
 
+                // Ghi nhật ký quản trị (Audit Log) cho mọi thay đổi định biên
+                var actorName = User.Identity?.Name ?? "Quản trị viên";
+                var reasonText = string.IsNullOrWhiteSpace(input.LyDo) ? null : input.LyDo.Trim();
+                if (reasonText?.Length > 500) reasonText = reasonText[..500];
+                _context.NhatKyQuanTris.Add(new NhatKyQuanTri
+                {
+                    MaTaiKhoanThucHien = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var accId) ? accId : null,
+                    TenNguoiThucHien = actorName.Length > 100 ? actorName[..100] : actorName,
+                    TenTaiKhoanBiTacDong = ngayApDung.HasValue ? $"DINH-BIEN-{ngayApDung.Value:yyyy-MM-dd}" : "DINH-BIEN-CHUNG",
+                    HanhDong = "CAP_NHAT_DINH_BIEN",
+                    NoiDung = ngayApDung.HasValue
+                        ? $"Cập nhật định biên riêng ngày {ngayApDung.Value:dd/MM/yyyy} ({cells.Count} ô)."
+                        : $"Cập nhật định biên mức chuẩn chung ({cells.Count} ô).",
+                    LyDo = reasonText
+                });
+                await _context.SaveChangesAsync();
+
                 await transaction.CommitAsync();
             });
+
+            // Nếu lưu định biên riêng ngày và ngày đó đang có sự kiện điều động nhân sự từ ca trực, cảnh báo kiểm tra lại quân số nguồn
+            if (ngayApDung.HasValue)
+            {
+                var eventsOnDay = await LoadEventsForDateAsync(ngayApDung.Value);
+                var pulledFromShifts = eventsOnDay.Sum(e => e.DieuDongTuCaTruc);
+                if (eventsOnDay.Count > 0 && pulledFromShifts > 0)
+                {
+                    TempData["Warning"] = $"Lưu ý: Ngày {ngayApDung.Value:dd/MM/yyyy} đang có {eventsOnDay.Count} sự kiện đã điều động {pulledFromShifts} nhân sự từ ca trực. Vui lòng rà soát lại lịch trực để bảo đảm bộ phận nguồn đủ định biên mới.";
+                }
+            }
 
             TempData["Success"] = ngayApDung is null
                 ? $"Đã cập nhật định biên chung cho {cells.Count} ô."
@@ -1663,7 +2162,7 @@ public class PhanCaController : Controller
 
         var shiftsQuery = _context.PhanCas.AsNoTracking()
             .Include(p => p.NhanVien)
-            .Where(p => p.NgayLamViec == parsedDate && p.TrangThai != "VANG_MAT" && caXoayIds.Contains(p.MaCa));
+            .Where(p => p.NgayLamViec == parsedDate && p.TrangThai != "VANG_MAT" && p.TrangThai != "DA_HUY" && caXoayIds.Contains(p.MaCa));
 
         if (phamViId.HasValue)
         {
@@ -1699,14 +2198,587 @@ public class PhanCaController : Controller
             })
             .ToList();
 
+        var suKiens = await LoadEventsForDateAsync(parsedDate);
+
         return Json(new
         {
             success = true,
             ngay = parsedDate.ToString("yyyy-MM-dd"),
             ngayHienThi = parsedDate.ToString("dd/MM/yyyy"),
             dinhBienNgay = items,
-            hienCo = hienCo
+            hienCo = hienCo,
+            suKiens = suKiens.Select(e => new
+            {
+                maDuAn = e.MaDuAn,
+                tenDuAn = e.TenDuAn,
+                diaDiem = e.DiaDiem,
+                khungGio = e.KhungGio,
+                trangThai = e.TrangThai,
+                soKhachDuKien = e.SoKhachDuKien,
+                tongNhuCau = e.TongNhuCau,
+                daDieuDong = e.DaDieuDong,
+                dieuDongTuCaTruc = e.DieuDongTuCaTruc,
+                conThieuSuKien = e.ConThieuSuKien
+            })
         });
+    }
+
+    /// <summary>
+    /// API nạp sổ nhật ký chấm công cá nhân trực tiếp khi bấm vào nhân viên trên Ma trận phân ca
+    /// (không cần chuyển sang trang Nhật ký chấm công).
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetEmployeeAttendanceJournalAjax(int maNhanVien, string? fromDate, string? toDate)
+    {
+        if (maNhanVien <= 0)
+        {
+            return Json(new { success = false, message = "Mã nhân viên không hợp lệ." });
+        }
+
+        var emp = await _context.NhanViens.AsNoTracking()
+            .Include(n => n.PhongBan)
+            .Include(n => n.ChucVu)
+            .FirstOrDefaultAsync(n => n.MaNhanVien == maNhanVien);
+
+        if (emp == null)
+        {
+            return Json(new { success = false, message = "Không tìm thấy hồ sơ nhân viên." });
+        }
+
+        // Phạm vi phòng ban: Quản lý chỉ được xem sổ chấm công của nhân sự thuộc bộ phận mình phụ trách.
+        var managerDeptId = GetManagerDepartmentScope();
+        if (managerDeptId.HasValue && emp.MaPhongBan != managerDeptId.Value)
+        {
+            return Json(new { success = false, message = "Bạn chỉ được xem sổ nhật ký chấm công của nhân sự thuộc phòng ban mình phụ trách." });
+        }
+
+        var todayVn = ShiftSchedulingPolicy.VietnamToday();
+        var start = DateOnly.TryParse(fromDate, out var parsedFrom) ? parsedFrom : HourlyEventRules.WeekStart(todayVn);
+        var end = DateOnly.TryParse(toDate, out var parsedTo) ? parsedTo : start.AddDays(6);
+        if (end < start) (start, end) = (end, start);
+        if (end.DayNumber - start.DayNumber > 92) end = start.AddDays(92);
+
+        var shifts = await _context.PhanCas.AsNoTracking()
+            .Include(p => p.CaLamViec)
+            .Include(p => p.ChamCong)
+            .Where(p => p.MaNhanVien == maNhanVien &&
+                        p.TrangThai != "DA_HUY" &&
+                        p.NgayLamViec >= start &&
+                        p.NgayLamViec <= end)
+            .OrderByDescending(p => p.NgayLamViec)
+            .ThenBy(p => p.BatDauDuKien)
+            .ToListAsync();
+
+        var approvedLeaves = await _context.DonTus.AsNoTracking()
+            .Where(d => d.MaNhanVien == maNhanVien)
+            .Where(ReportPolicy.ApprovedLeaveFilter(start, end))
+            .Select(d => new { d.TuNgay, d.DenNgay, TenLoai = d.LoaiDon != null ? d.LoaiDon.TenLoaiDon : "Nghỉ phép" })
+            .ToListAsync();
+
+        var shiftIds = shifts.Select(s => s.MaPhanCa).ToList();
+        var explanationsByShift = shiftIds.Count == 0
+            ? new Dictionary<int, (int MaGiaiTrinh, string TrangThai, string LyDo)>()
+            : (await _context.GiaiTrinhChamCongs.AsNoTracking()
+                .Where(g => shiftIds.Contains(g.MaPhanCa))
+                .OrderByDescending(g => g.NgayGui)
+                .Select(g => new { g.MaPhanCa, g.MaGiaiTrinh, g.TrangThai, g.LyDo })
+                .ToListAsync())
+                .GroupBy(g => g.MaPhanCa)
+                .ToDictionary(g => g.Key, g => (g.First().MaGiaiTrinh, g.First().TrangThai, g.First().LyDo));
+
+        var vnOffset = ShiftSchedulingPolicy.VietnamOffset;
+        var nowUtc = DateTimeOffset.UtcNow;
+
+        int soDungGio = 0, soDiTre = 0, soVeSom = 0, soVangMat = 0, soNghiPhep = 0;
+        double tongGioLam = 0d;
+        decimal tongGioOt = 0m;
+
+        var rows = shifts.Select(p =>
+        {
+            var c = p.ChamCong;
+            var matchedLeave = approvedLeaves.FirstOrDefault(l => l.TuNgay <= p.NgayLamViec && l.DenNgay >= p.NgayLamViec);
+
+            string status;
+            if (c != null && c.GioCheckIn.HasValue)
+            {
+                status = !c.GioCheckOut.HasValue
+                    ? "DANG_LAM"
+                    : (!string.IsNullOrEmpty(c.TrangThai) ? c.TrangThai : AttendanceCalculator.STATUS_DUNG_GIO);
+            }
+            else if (c != null && !string.IsNullOrEmpty(c.TrangThai))
+            {
+                status = c.TrangThai;
+            }
+            else if (p.TrangThai == "VANG_MAT")
+            {
+                status = matchedLeave != null ? "NGHI_DA_DUYET" : AttendanceCalculator.STATUS_VANG;
+            }
+            else if (p.KetThucDuKien < nowUtc)
+            {
+                status = matchedLeave != null ? "NGHI_DA_DUYET" : AttendanceCalculator.STATUS_VANG;
+            }
+            else if (p.BatDauDuKien <= nowUtc && nowUtc <= p.KetThucDuKien)
+            {
+                status = "CHUA_CHECKIN";
+            }
+            else
+            {
+                status = "CHUA_DEN_GIO";
+            }
+
+            if (status == AttendanceCalculator.STATUS_DUNG_GIO) soDungGio++;
+            else if (status == AttendanceCalculator.STATUS_DI_TRE) soDiTre++;
+            else if (status == AttendanceCalculator.STATUS_VE_SOM) soVeSom++;
+            else if (status == AttendanceCalculator.STATUS_TRE_VA_SOM) { soDiTre++; soVeSom++; }
+            else if (status == AttendanceCalculator.STATUS_VANG) soVangMat++;
+            else if (status == "NGHI_DA_DUYET") soNghiPhep++;
+
+            double? actualHours = null;
+            if (c?.GioCheckIn.HasValue == true && c.GioCheckOut.HasValue)
+            {
+                actualHours = Math.Round((c.GioCheckOut.Value - c.GioCheckIn.Value).TotalHours, 2);
+                tongGioLam += actualHours.Value;
+            }
+            tongGioOt += c?.GioTangCaOt ?? 0m;
+
+            var hasExp = explanationsByShift.TryGetValue(p.MaPhanCa, out var exp);
+            var fullTenCa = p.CaLamViec?.TenCa ?? $"Ca #{p.MaCa}";
+            var shortTenCa = fullTenCa.Contains('(') ? fullTenCa[..fullTenCa.IndexOf('(')].Trim() : fullTenCa;
+
+            return new
+            {
+                maPhanCa = p.MaPhanCa,
+                ngayLamViec = p.NgayLamViec.ToString("dd/MM/yyyy"),
+                thuTrongTuan = GetDayOfWeekName(p.NgayLamViec.DayOfWeek),
+                tenCa = shortTenCa,
+                khungGioCa = p.CaLamViec != null
+                    ? $"{p.CaLamViec.GioBatDau:HH\\:mm} – {p.CaLamViec.GioKetThuc:HH\\:mm}"
+                    : $"{p.BatDauDuKien.ToOffset(vnOffset):HH\\:mm} – {p.KetThucDuKien.ToOffset(vnOffset):HH\\:mm}",
+                gioCheckIn = c?.GioCheckIn?.ToOffset(vnOffset).ToString("HH:mm"),
+                gioCheckOut = c?.GioCheckOut?.ToOffset(vnOffset).ToString("HH:mm"),
+                soGioThucTe = actualHours,
+                phutDiTre = c?.PhutDiTre ?? 0,
+                phutVeSom = c?.PhutVeSom ?? 0,
+                gioTangCaDuKien = p.GioTangCaDuKien,
+                gioTangCaOt = c?.GioTangCaOt ?? 0m,
+                phuongThuc = c?.PhuongThucCheckIn,
+                trangThai = status,
+                tenNghiPhep = matchedLeave?.TenLoai,
+                giaiTrinhTrangThai = hasExp ? exp.TrangThai : null,
+                giaiTrinhMa = hasExp ? (int?)exp.MaGiaiTrinh : null
+            };
+        }).ToList();
+
+        return Json(new
+        {
+            success = true,
+            employee = new
+            {
+                maNhanVien = emp.MaNhanVien,
+                hoTen = emp.HoTen,
+                tenPhongBan = emp.PhongBan?.TenPhongBan ?? "Khách sạn",
+                tenChucVu = emp.ChucVu?.TenChucVu ?? "Nhân viên"
+            },
+            range = new
+            {
+                fromDate = start.ToString("yyyy-MM-dd"),
+                toDate = end.ToString("yyyy-MM-dd"),
+                label = $"{start:dd/MM/yyyy} – {end:dd/MM/yyyy}"
+            },
+            summary = new
+            {
+                tongCa = rows.Count,
+                soDungGio,
+                soDiTre,
+                soVeSom,
+                soVangMat,
+                soNghiPhep,
+                tongGioLamThucTe = Math.Round(tongGioLam, 1),
+                tongGioOt = Math.Round(tongGioOt, 1)
+            },
+            items = rows
+        });
+    }
+
+    /// <summary>
+    /// API nạp nhanh danh sách nhân viên đang làm ở ca trùng sự kiện (và nhân viên rảnh cùng bộ phận)
+    /// khi bấm "Phân ca ngay" / "Gán SK" trong tab Nhu cầu sự kiện mà không cần mở lưới phân ca.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetEventQuickStaffAjax(int maDuAn, string? deptCode)
+    {
+        if (maDuAn <= 0)
+        {
+            return Json(new { success = false, message = "Mã sự kiện không hợp lệ." });
+        }
+
+        var ev = await _context.DuAns.AsNoTracking()
+            .Include(d => d.NhuCaus)
+            .Include(d => d.PhanCongs).ThenInclude(p => p.NhanVien)
+            .FirstOrDefaultAsync(d => d.MaDuAn == maDuAn);
+
+        if (ev == null)
+        {
+            return Json(new { success = false, message = "Không tìm thấy sự kiện." });
+        }
+
+        var vnOffset = ShiftSchedulingPolicy.VietnamOffset;
+        var eventStart = ev.NgayBatDau;
+        var eventEnd = ev.KetThucThucTe is { } actualEnd && actualEnd < ev.NgayKetThuc ? actualEnd : ev.NgayKetThuc;
+        var startVn = eventStart.ToOffset(vnOffset);
+        var endVn = eventEnd.ToOffset(vnOffset);
+        var eventDate = DateOnly.FromDateTime(startVn.DateTime);
+
+        var activeNeeds = (ev.NhuCaus.Any(n => !n.LaMau) ? ev.NhuCaus.Where(n => !n.LaMau) : ev.NhuCaus).ToList();
+        var targetDeptCode = !string.IsNullOrWhiteSpace(deptCode)
+            ? deptCode.Trim().ToUpperInvariant()
+            : activeNeeds.FirstOrDefault()?.MaPhongBan ?? HotelEventRules.GetAllowedDepartments(ev.LoaiDuAn).FirstOrDefault() ?? "";
+
+        var deptNeeds = activeNeeds.Where(n => string.Equals(n.MaPhongBan, targetDeptCode, StringComparison.OrdinalIgnoreCase)).ToList();
+        var activeAssignments = ev.PhanCongs
+            .Where(p => p.TrangThaiThamGia is not ("HUY_PHAN_CONG" or "DA_HUY"))
+            .ToList();
+
+        // Danh sách vai trò cho bộ phận này (ưu tiên theo NhuCauSuKien, bổ sung danh mục chuẩn nếu chưa khai báo)
+        var roleItems = new List<object>();
+        if (deptNeeds.Count > 0)
+        {
+            foreach (var n in deptNeeds)
+            {
+                var assignedForRole = activeAssignments.Count(p =>
+                    (p.MaPhongBanSuKien ?? HotelEventRules.ResolveDepartmentCode(p.NhanVien)) == n.MaPhongBan &&
+                    HotelEventRoleRules.Matches(n.VaiTro, p.VaiTroDuAn));
+                roleItems.Add(new
+                {
+                    vaiTro = n.VaiTro,
+                    daGan = assignedForRole,
+                    canThiet = n.SoNguoi,
+                    conThieu = Math.Max(0, n.SoNguoi - assignedForRole)
+                });
+            }
+        }
+        else
+        {
+            foreach (var r in HotelEventRoleRules.GetRoles(ev.LoaiDuAn, targetDeptCode, ev.SoKhachDuKien))
+            {
+                var assignedForRole = activeAssignments.Count(p =>
+                    (p.MaPhongBanSuKien ?? HotelEventRules.ResolveDepartmentCode(p.NhanVien)) == targetDeptCode &&
+                    HotelEventRoleRules.Matches(r.Name, p.VaiTroDuAn));
+                roleItems.Add(new
+                {
+                    vaiTro = r.Name,
+                    daGan = assignedForRole,
+                    canThiet = r.RequiredCount,
+                    conThieu = Math.Max(0, r.RequiredCount - assignedForRole)
+                });
+            }
+        }
+
+        // Tìm ca mẫu trùng giờ nhất với sự kiện (ưu tiên ca xoay 24/7 có độ phủ giờ lớn nhất)
+        var allShiftsCatalog = await _context.CaLamViecs.AsNoTracking()
+            .Where(c => c.LoaiCa != ShiftWorkModes.HANH_CHINH)
+            .OrderBy(c => c.GioBatDau)
+            .ToListAsync();
+
+        var suggestedShift = allShiftsCatalog
+            .Select(c =>
+            {
+                var cStart = new DateTimeOffset(eventDate.ToDateTime(c.GioBatDau), vnOffset).ToUniversalTime();
+                var cEnd = new DateTimeOffset((c.QuaDem ? eventDate.AddDays(1) : eventDate).ToDateTime(c.GioKetThuc), vnOffset).ToUniversalTime();
+                var ov = HourlyEventRules.Intersect(eventStart, eventEnd, cStart, cEnd);
+                var hours = ov.HasValue ? (ov.Value.End - ov.Value.Start).TotalHours : 0d;
+                return new { Ca = c, OverlapHours = hours, Start = cStart, End = cEnd };
+            })
+            .OrderByDescending(x => x.OverlapHours)
+            .FirstOrDefault();
+
+        // Nạp nhân sự thuộc bộ phận đang làm việc & có hợp đồng hiệu lực vào ngày sự kiện
+        var allEmps = await _context.NhanViens.AsNoTracking()
+            .Include(n => n.PhongBan)
+            .Include(n => n.ChucVu)
+            .Include(n => n.HopDongs)
+            .Where(n => n.TrangThai == "DANG_LAM")
+            .OrderBy(n => n.Ho).ThenBy(n => n.Ten)
+            .ToListAsync();
+
+        var deptEmps = allEmps
+            .Where(e => string.Equals(HotelEventRules.ResolveDepartmentCode(e), targetDeptCode, StringComparison.OrdinalIgnoreCase))
+            .Where(e => ContractAttendancePolicy.HasValidContractOn(e, eventDate))
+            .ToList();
+
+        var deptEmpIds = deptEmps.Select(e => e.MaNhanVien).ToList();
+        var weekStart = HourlyEventRules.WeekStart(eventDate);
+        var weekEnd = weekStart.AddDays(6);
+
+        var deptShiftsWeek = await _context.PhanCas.AsNoTracking()
+            .Include(p => p.CaLamViec)
+            .Where(p => deptEmpIds.Contains(p.MaNhanVien) &&
+                        p.TrangThai != "DA_HUY" && p.TrangThai != "VANG_MAT" &&
+                        p.NgayLamViec >= weekStart.AddDays(-1) && p.NgayLamViec <= weekEnd.AddDays(1))
+            .ToListAsync();
+
+        var approvedLeaves = await _context.DonTus.AsNoTracking()
+            .Where(d => deptEmpIds.Contains(d.MaNhanVien))
+            .Where(ReportPolicy.ApprovedLeaveFilter(eventDate, eventDate))
+            .Select(d => d.MaNhanVien)
+            .Distinct()
+            .ToListAsync();
+        var leaveSet = approvedLeaves.ToHashSet();
+
+        var otherEventAssignments = await _context.PhanCongDuAns.AsNoTracking()
+            .Where(p => deptEmpIds.Contains(p.MaNhanVien) &&
+                        p.MaDuAn != ev.MaDuAn &&
+                        p.TrangThaiThamGia != "HUY_PHAN_CONG" &&
+                        p.DuAn != null && p.DuAn.TrangThai != "HUY" &&
+                        p.BatDau < eventEnd && p.KetThuc > eventStart)
+            .Select(p => p.MaNhanVien)
+            .Distinct()
+            .ToListAsync();
+        var busyOtherEventSet = otherEventAssignments.ToHashSet();
+
+        var onShiftStaff = new List<object>();
+        var freeStaff = new List<object>();
+
+        foreach (var emp in deptEmps)
+        {
+            if (leaveSet.Contains(emp.MaNhanVien)) continue;
+
+            var empWeekShifts = deptShiftsWeek.Where(s => s.MaNhanVien == emp.MaNhanVien).ToList();
+            var overlappingShift = empWeekShifts.FirstOrDefault(s => HotelEventRules.Overlaps(s.BatDauDuKien, s.KetThucDuKien, eventStart, eventEnd));
+            var existingAssignment = activeAssignments.FirstOrDefault(p => p.MaNhanVien == emp.MaNhanVien);
+
+            if (overlappingShift != null)
+            {
+                var ov = HourlyEventRules.Intersect(eventStart, eventEnd, overlappingShift.BatDauDuKien, overlappingShift.KetThucDuKien);
+                var overlapLabel = ov.HasValue
+                    ? $"{ov.Value.Start.ToOffset(vnOffset):HH:mm}–{ov.Value.End.ToOffset(vnOffset):HH:mm}"
+                    : "";
+                var busyOther = busyOtherEventSet.Contains(emp.MaNhanVien);
+                onShiftStaff.Add(new
+                {
+                    maNhanVien = emp.MaNhanVien,
+                    hoTen = emp.HoTen,
+                    tenChucVu = emp.ChucVu?.TenChucVu ?? "Nhân viên",
+                    maPhanCa = overlappingShift.MaPhanCa,
+                    maCa = overlappingShift.MaCa,
+                    tenCa = overlappingShift.CaLamViec?.TenCa ?? $"Ca #{overlappingShift.MaCa}",
+                    khungGioCa = $"{overlappingShift.BatDauDuKien.ToOffset(vnOffset):HH:mm}–{overlappingShift.KetThucDuKien.ToOffset(vnOffset):HH:mm}",
+                    overlapLabel,
+                    daGanSuKien = existingAssignment != null,
+                    vaiTroDaGan = existingAssignment?.VaiTroDuAn,
+                    coTheGan = existingAssignment == null && !busyOther && overlappingShift.DaCongBo,
+                    lyDo = existingAssignment != null
+                        ? $"Đã gán ({existingAssignment.VaiTroDuAn})"
+                        : (busyOther ? "Đang trùng sự kiện khác" : (!overlappingShift.DaCongBo ? "Ca chưa công bố" : null))
+                });
+            }
+            else if (suggestedShift != null && !empWeekShifts.Any(s => s.NgayLamViec == eventDate))
+            {
+                // Nhân sự chưa có ca ngày đó — kiểm tra nhanh điều kiện xếp ca gợi ý
+                var isAdminPos = string.Equals(emp.ChucVu?.CheDoLamViec, ShiftWorkModes.HANH_CHINH, StringComparison.OrdinalIgnoreCase);
+                if (isAdminPos) continue;
+
+                var weekDates = empWeekShifts.Where(s => s.NgayLamViec >= weekStart && s.NgayLamViec <= weekEnd).Select(s => s.NgayLamViec);
+                var weeklyCheck = ShiftSchedulingPolicy.ValidateWeeklyWorkDays(weekDates, eventDate);
+                var windows = empWeekShifts.Select(s => new ShiftSchedulingPolicy.ShiftWindow(s.BatDauDuKien, s.KetThucDuKienKemOt));
+                var restCheck = ShiftSchedulingPolicy.ValidateAssignment(windows, suggestedShift.Start, suggestedShift.End);
+                var busyOther = busyOtherEventSet.Contains(emp.MaNhanVien);
+
+                var canQuickSchedule = !weeklyCheck.HasConflict && !restCheck.HasConflict && !busyOther;
+                var reason = busyOther ? "Trùng sự kiện khác"
+                    : (weeklyCheck.HasConflict ? "Đã đủ 6 ngày/tuần"
+                    : (restCheck.HasConflict ? "Không đủ 8h nghỉ giữa ca" : null));
+
+                freeStaff.Add(new
+                {
+                    maNhanVien = emp.MaNhanVien,
+                    hoTen = emp.HoTen,
+                    tenChucVu = emp.ChucVu?.TenChucVu ?? "Nhân viên",
+                    coTheXep = canQuickSchedule,
+                    lyDo = reason
+                });
+            }
+        }
+
+        return Json(new
+        {
+            success = true,
+            suKien = new
+            {
+                maDuAn = ev.MaDuAn,
+                tenDuAn = ev.TenDuAn,
+                ngay = eventDate.ToString("yyyy-MM-dd"),
+                ngayHienThi = eventDate.ToString("dd/MM/yyyy"),
+                khungGio = $"{startVn:HH:mm} – {endVn:HH:mm}",
+                deptCode = targetDeptCode,
+                deptLabel = HotelEventRules.DepartmentLabels.GetValueOrDefault(targetDeptCode, targetDeptCode),
+                version = ev.Version
+            },
+            caGoiY = suggestedShift == null ? null : new
+            {
+                maCa = suggestedShift.Ca.MaCa,
+                tenCa = suggestedShift.Ca.TenCa,
+                khungGio = $"{suggestedShift.Ca.GioBatDau:HH\\:mm}–{suggestedShift.Ca.GioKetThuc:HH\\:mm}"
+            },
+            roles = roleItems,
+            onShiftStaff,
+            freeStaff
+        });
+    }
+
+    /// <summary>
+    /// API 1 chạm từ popup "Phân ca ngay" trong tab Nhu cầu sự kiện:
+    /// gán thẳng nhân viên đang trực ca vào sự kiện (hoặc tự tạo ca trùng giờ rồi gán luôn)
+    /// mà không cần mở lưới phân ca hay chuyển sang trang Sự kiện.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = PermissionCodes.AssignShifts)]
+    public async Task<IActionResult> QuickAssignEventStaffAjax([FromBody] QuickAssignEventStaffInput? input)
+    {
+        if (input == null || input.MaDuAn <= 0 || input.MaNhanVien <= 0 || string.IsNullOrWhiteSpace(input.VaiTro))
+        {
+            return Json(new { success = false, message = "Vui lòng chọn đầy đủ nhân viên và vai trò sự kiện." });
+        }
+
+        var actor = await EventActorAsync();
+        if (actor == null || !actor.CanManageEvents)
+        {
+            return Json(new { success = false, message = "Bạn không có quyền phân công nhân sự cho sự kiện." });
+        }
+
+        var ev = await _context.DuAns.AsNoTracking().FirstOrDefaultAsync(d => d.MaDuAn == input.MaDuAn);
+        if (ev == null)
+        {
+            return Json(new { success = false, message = "Không tìm thấy sự kiện." });
+        }
+
+        var vnOffset = ShiftSchedulingPolicy.VietnamOffset;
+        var eventStart = ev.NgayBatDau;
+        var eventEnd = ev.KetThucThucTe is { } actualEnd && actualEnd < ev.NgayKetThuc ? actualEnd : ev.NgayKetThuc;
+        var eventDate = DateOnly.FromDateTime(eventStart.ToOffset(vnOffset).DateTime);
+        int? shiftId = input.MaPhanCa;
+
+        try
+        {
+            // Nếu nhân viên chưa có ca (xếp nhanh từ danh sách rảnh), tự tạo ca trùng giờ trước rồi gán sự kiện
+            if (!shiftId.HasValue || shiftId.Value <= 0)
+            {
+                if (!input.MaCa.HasValue || input.MaCa.Value <= 0)
+                {
+                    return Json(new { success = false, message = "Không xác định được ca làm việc phù hợp để xếp cho nhân viên." });
+                }
+
+                var todayVn = ShiftSchedulingPolicy.VietnamToday();
+                if (eventDate < todayVn)
+                {
+                    return Json(new { success = false, message = "Không thể xếp ca mới cho ngày trong quá khứ." });
+                }
+
+                shiftId = await WriteScheduleAsync(async () =>
+                {
+                    var emp = await _context.NhanViens
+                        .Include(n => n.HopDongs)
+                        .Include(n => n.ChucVu)
+                        .FirstOrDefaultAsync(n => n.MaNhanVien == input.MaNhanVien);
+                    var ca = await _context.CaLamViecs.FindAsync(input.MaCa.Value);
+                    if (emp == null || ca == null)
+                        throw new InvalidOperationException("Không tìm thấy nhân viên hoặc ca làm việc.");
+
+                    var contractCheck = ContractAttendancePolicy.ValidateSchedulingContract(emp, eventDate);
+                    if (!contractCheck.IsAllowed)
+                        throw new InvalidOperationException(contractCheck.ErrorMessage ?? "Nhân viên không có hợp đồng hiệu lực.");
+
+                    var modeCheck = ShiftSchedulingPolicy.ValidateWorkMode(emp.ChucVu?.CheDoLamViec, ca.LoaiCa, emp.ChucVu?.TenChucVu, ca.TenCa);
+                    if (modeCheck.HasConflict)
+                        throw new InvalidOperationException(modeCheck.ThongDiep!);
+
+                    var hasLeave = await _context.DonTus.AsNoTracking()
+                        .Where(d => d.MaNhanVien == emp.MaNhanVien)
+                        .Where(ReportPolicy.ApprovedLeaveFilter(eventDate, eventDate))
+                        .AnyAsync();
+                    if (hasLeave)
+                        throw new InvalidOperationException($"Nhân viên {emp.HoTen} đang có đơn nghỉ phép đã duyệt ngày {eventDate:dd/MM/yyyy}.");
+
+                    var sStart = new DateTimeOffset(eventDate.ToDateTime(ca.GioBatDau), vnOffset).ToUniversalTime();
+                    var sEnd = new DateTimeOffset((ca.QuaDem ? eventDate.AddDays(1) : eventDate).ToDateTime(ca.GioKetThuc), vnOffset).ToUniversalTime();
+
+                    var weekStart = HourlyEventRules.WeekStart(eventDate);
+                    var existingShifts = await _context.PhanCas.AsNoTracking()
+                        .Where(p => p.MaNhanVien == emp.MaNhanVien && p.TrangThai != "DA_HUY" &&
+                                    p.NgayLamViec >= weekStart.AddDays(-1) && p.NgayLamViec <= weekStart.AddDays(7))
+                        .ToListAsync();
+
+                    var weeklyCheck = ShiftSchedulingPolicy.ValidateWeeklyWorkDays(existingShifts.Select(p => p.NgayLamViec), eventDate);
+                    if (weeklyCheck.HasConflict)
+                        throw new InvalidOperationException(weeklyCheck.ThongDiep!);
+
+                    var restCheck = ShiftSchedulingPolicy.ValidateAssignment(
+                        existingShifts.Select(p => new ShiftSchedulingPolicy.ShiftWindow(p.BatDauDuKien, p.KetThucDuKienKemOt)),
+                        sStart, sEnd);
+                    if (restCheck.HasConflict)
+                        throw new InvalidOperationException(restCheck.ThongDiep!);
+
+                    var newShift = new PhanCa
+                    {
+                        MaNhanVien = emp.MaNhanVien,
+                        MaCa = ca.MaCa,
+                        NgayLamViec = eventDate,
+                        BatDauDuKien = sStart,
+                        KetThucDuKien = sEnd,
+                        GioTangCaDuKien = 0m,
+                        TrangThai = "DA_PHAN",
+                        DaCongBo = true
+                    };
+                    _context.PhanCas.Add(newShift);
+                    await _context.SaveChangesAsync();
+                    return newShift.MaPhanCa;
+                });
+            }
+
+            // Gán nhân viên vào sự kiện thông qua HotelEventService để áp dụng 100% quy tắc sự kiện & định biên nguồn
+            var startLocal = eventStart.ToOffset(vnOffset).DateTime;
+            var endLocal = eventEnd.ToOffset(vnOffset).DateTime;
+            var latestVersion = await _context.DuAns.AsNoTracking()
+                .Where(d => d.MaDuAn == ev.MaDuAn)
+                .Select(d => d.Version)
+                .SingleAsync();
+
+            await _events.AssignManyAsync(actor, ev.MaDuAn, latestVersion,
+            [
+                new EventAssignmentInput
+                {
+                    Version = latestVersion,
+                    EmployeeId = input.MaNhanVien,
+                    Role = input.VaiTro.Trim(),
+                    OtherRole = null,
+                    Allowance = 0m,
+                    Start = startLocal,
+                    End = endLocal,
+                    ShiftId = shiftId
+                }
+            ]);
+
+            return Json(new
+            {
+                success = true,
+                maPhanCa = shiftId,
+                message = "Đã xếp ca & gán nhân sự vào sự kiện thành công!"
+            });
+        }
+        catch (EventOperationException ex)
+        {
+            return Json(new { success = false, message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Json(new { success = false, message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi gán nhanh nhân sự sự kiện #{MaDuAn}.", input.MaDuAn);
+            return Json(new { success = false, message = "Không thể gán nhân sự sự kiện: " + ex.Message });
+        }
     }
 
     /// <summary>
@@ -1815,12 +2887,16 @@ public class PhanCaController : Controller
 
     /// <summary>
     /// Ghi mức riêng của một ngày vào <c>dinh_bien_ngay</c>: số &gt;= 1 là upsert,
-    /// 0 là xoá dòng để ô đó quay về theo mức nền.
+    /// 0 hoặc trùng đúng mức nền <c>dinh_bien_ca</c> thì xoá dòng đè thừa để quay về mức nền.
     /// </summary>
     private async Task UpsertDinhBienNgayAsync(DateOnly ngay, List<DinhBienCellInput> cells)
     {
         var hienCo = await _context.DinhBienNgays
             .Where(d => d.Ngay == ngay)
+            .ToListAsync();
+        var maCaCanXuLy = cells.Select(c => c.MaCa).Distinct().ToList();
+        var mucNen = await _context.DinhBienCas.AsNoTracking()
+            .Where(b => maCaCanXuLy.Contains(b.MaCa))
             .ToListAsync();
 
         foreach (var cell in cells)
@@ -1828,8 +2904,11 @@ public class PhanCaController : Controller
             var dong = hienCo.FirstOrDefault(d => d.MaCa == cell.MaCa
                 && d.MaChucVu == cell.MaChucVu
                 && d.MaPhongBan == cell.MaPhongBan);
+            var nen = mucNen.FirstOrDefault(b => b.MaCa == cell.MaCa
+                && b.MaChucVu == cell.MaChucVu
+                && b.MaPhongBan == cell.MaPhongBan)?.SoNguoiToiThieu ?? 0;
 
-            if (cell.SoNguoi <= 0)
+            if (cell.SoNguoi <= 0 || (nen > 0 && cell.SoNguoi == nen))
             {
                 if (dong is not null)
                 {
@@ -1856,6 +2935,148 @@ public class PhanCaController : Controller
         }
 
         await _context.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Nạp danh sách sự kiện khách sạn diễn ra trong một ngày (giờ VN UTC+7) để popup Định biên ngày
+    /// tự động cảnh báo cần tăng cường định biên / điều thêm nhân sự.
+    /// </summary>
+    private async Task<List<DinhBienDayEventItem>> LoadEventsForDateAsync(DateOnly ngay)
+    {
+        var dayStartUtc = new DateTimeOffset(ngay.ToDateTime(TimeOnly.MinValue), ShiftSchedulingPolicy.VietnamOffset).ToUniversalTime();
+        var dayEndUtc = new DateTimeOffset(ngay.AddDays(1).ToDateTime(TimeOnly.MinValue), ShiftSchedulingPolicy.VietnamOffset).ToUniversalTime();
+
+        var events = await _context.DuAns.AsNoTracking()
+            .Include(d => d.NhuCaus)
+            .Include(d => d.PhanCongs)
+            .Where(d => d.TrangThai != "HUY" && d.NgayBatDau < dayEndUtc && d.NgayKetThuc > dayStartUtc)
+            .OrderBy(d => d.NgayBatDau)
+            .ToListAsync();
+
+        return events.Select(e =>
+        {
+            var startVn = e.NgayBatDau.ToOffset(ShiftSchedulingPolicy.VietnamOffset);
+            var endVn = e.NgayKetThuc.ToOffset(ShiftSchedulingPolicy.VietnamOffset);
+            var activeAssignments = e.PhanCongs.Where(p => p.TrangThaiThamGia != "HUY_PHAN_CONG").ToList();
+            return new DinhBienDayEventItem
+            {
+                MaDuAn = e.MaDuAn,
+                TenDuAn = e.TenDuAn,
+                DiaDiem = e.DiaDiem,
+                KhungGio = $"{startVn:HH:mm} – {endVn:HH:mm}",
+                TrangThai = e.TrangThai,
+                SoKhachDuKien = e.SoKhachDuKien,
+                TongNhuCau = e.NhuCaus.Sum(n => n.SoNguoi),
+                DaDieuDong = activeAssignments.Select(p => p.MaNhanVien).Distinct().Count(),
+                DieuDongTuCaTruc = activeAssignments.Where(p => p.MaPhanCa.HasValue).Select(p => p.MaNhanVien).Distinct().Count()
+            };
+        }).ToList();
+    }
+
+    /// <summary>
+    /// Đếm số sự kiện đang hoạt động theo từng ngày trong tuần (giờ VN UTC+7) để gắn huy hiệu trên thanh chọn ngày.
+    /// </summary>
+    private async Task<Dictionary<DateOnly, int>> LoadEventCountsInRangeAsync(DateOnly weekStart, DateOnly weekEnd)
+    {
+        var rangeStartUtc = new DateTimeOffset(weekStart.ToDateTime(TimeOnly.MinValue), ShiftSchedulingPolicy.VietnamOffset).ToUniversalTime();
+        var rangeEndUtc = new DateTimeOffset(weekEnd.AddDays(1).ToDateTime(TimeOnly.MinValue), ShiftSchedulingPolicy.VietnamOffset).ToUniversalTime();
+
+        var events = await _context.DuAns.AsNoTracking()
+            .Where(d => d.TrangThai != "HUY" && d.NgayBatDau < rangeEndUtc && d.NgayKetThuc > rangeStartUtc)
+            .Select(d => new { d.NgayBatDau, d.NgayKetThuc })
+            .ToListAsync();
+
+        var counts = new Dictionary<DateOnly, int>();
+        for (var d = weekStart; d <= weekEnd; d = d.AddDays(1))
+        {
+            var dStart = new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue), ShiftSchedulingPolicy.VietnamOffset).ToUniversalTime();
+            var dEnd = new DateTimeOffset(d.AddDays(1).ToDateTime(TimeOnly.MinValue), ShiftSchedulingPolicy.VietnamOffset).ToUniversalTime();
+            var c = events.Count(e => e.NgayBatDau < dEnd && e.NgayKetThuc > dStart);
+            if (c > 0) counts[d] = c;
+        }
+        return counts;
+    }
+
+    /// <summary>
+    /// Đối chiếu các ô (Ngày × Ca × Chức vụ × Bộ phận) vừa thao tác phân/hủy ca với định biên hiệu lực
+    /// (ưu tiên Định biên ngày, sau đó Định biên chung) và trả về danh sách cảnh báo nếu chưa đủ người.
+    /// </summary>
+    private async Task<List<string>> BuildStaffingShortageWarningsAsync(
+        IEnumerable<(DateOnly Ngay, int MaCa, int MaChucVu, int? MaPhongBan)> targets)
+    {
+        var slotList = targets.Distinct().ToList();
+        if (slotList.Count == 0) return new List<string>();
+
+        var dates = slotList.Select(s => s.Ngay).Distinct().ToList();
+        var shiftIds = slotList.Select(s => s.MaCa).Distinct().ToList();
+        var posIds = slotList.Select(s => s.MaChucVu).Distinct().ToList();
+
+        var baseNorms = await _context.DinhBienCas.AsNoTracking()
+            .Where(b => shiftIds.Contains(b.MaCa) && posIds.Contains(b.MaChucVu))
+            .ToListAsync();
+        var dayNorms = await _context.DinhBienNgays.AsNoTracking()
+            .Where(d => dates.Contains(d.Ngay) && shiftIds.Contains(d.MaCa) && posIds.Contains(d.MaChucVu))
+            .ToListAsync();
+
+        if (baseNorms.Count == 0 && dayNorms.Count == 0) return new List<string>();
+
+        var shiftNames = await _context.CaLamViecs.AsNoTracking()
+            .Where(c => shiftIds.Contains(c.MaCa))
+            .ToDictionaryAsync(c => c.MaCa, c => c.TenCa);
+        var posNames = await _context.ChucVus.AsNoTracking()
+            .Where(c => posIds.Contains(c.MaChucVu))
+            .ToDictionaryAsync(c => c.MaChucVu, c => c.TenChucVu);
+
+        var activeShifts = await _context.PhanCas.AsNoTracking()
+            .Include(p => p.NhanVien)
+            .Where(p => dates.Contains(p.NgayLamViec) && shiftIds.Contains(p.MaCa) &&
+                        p.TrangThai != "DA_HUY" && p.TrangThai != "VANG_MAT" &&
+                        p.NhanVien != null && p.NhanVien.MaChucVu.HasValue && posIds.Contains(p.NhanVien.MaChucVu.Value))
+            .Select(p => new
+            {
+                p.NgayLamViec,
+                p.MaCa,
+                p.MaNhanVien,
+                MaChucVu = p.NhanVien!.MaChucVu!.Value,
+                MaPhongBan = p.NhanVien.MaPhongBan
+            })
+            .ToListAsync();
+
+        var warnings = new List<string>();
+        foreach (var slot in slotList)
+        {
+            var dayDept = slot.MaPhongBan.HasValue
+                ? dayNorms.FirstOrDefault(d => d.Ngay == slot.Ngay && d.MaCa == slot.MaCa && d.MaChucVu == slot.MaChucVu && d.MaPhongBan == slot.MaPhongBan)?.SoNguoiToiThieu
+                : null;
+            var baseDept = slot.MaPhongBan.HasValue
+                ? baseNorms.FirstOrDefault(b => b.MaCa == slot.MaCa && b.MaChucVu == slot.MaChucVu && b.MaPhongBan == slot.MaPhongBan)?.SoNguoiToiThieu
+                : null;
+            var dayGlobal = dayNorms.FirstOrDefault(d => d.Ngay == slot.Ngay && d.MaCa == slot.MaCa && d.MaChucVu == slot.MaChucVu && d.MaPhongBan == null)?.SoNguoiToiThieu;
+            var baseGlobal = baseNorms.FirstOrDefault(b => b.MaCa == slot.MaCa && b.MaChucVu == slot.MaChucVu && b.MaPhongBan == null)?.SoNguoiToiThieu;
+
+            var (quota, isDayOverride) = StaffingNormPolicy.ResolveEffectiveQuota(dayDept, baseDept, dayGlobal, baseGlobal);
+            if (quota <= 0) continue;
+
+            var isDeptScoped = (dayDept is > 0) || (baseDept is > 0);
+            var scheduledCount = activeShifts
+                .Where(s => s.NgayLamViec == slot.Ngay && s.MaCa == slot.MaCa && s.MaChucVu == slot.MaChucVu &&
+                            (!isDeptScoped || s.MaPhongBan == slot.MaPhongBan))
+                .Select(s => s.MaNhanVien)
+                .Distinct()
+                .Count();
+
+            var warning = StaffingNormPolicy.BuildShortageWarning(
+                scheduledCount,
+                quota,
+                isDayOverride,
+                shiftNames.GetValueOrDefault(slot.MaCa, $"Ca #{slot.MaCa}"),
+                posNames.GetValueOrDefault(slot.MaChucVu, $"Chức vụ #{slot.MaChucVu}"),
+                slot.Ngay);
+
+            if (warning != null) warnings.Add(warning);
+        }
+
+        return warnings;
     }
 
     /// <summary>
@@ -1886,7 +3107,7 @@ public class PhanCaController : Controller
             return Json(new { success = false, message = "Không thể phân ca hoặc sửa ca cho ngày trong quá khứ." });
         }
 
-        // KHUNG GIỜ PHÂN CA QUẢN LÝ: cổng mở từ 00:00 Thứ Sáu đến 16:00 Chủ Nhật.
+        // KHUNG GIỜ PHÂN CA QUẢN LÝ: cổng mở từ 00:00 Thứ Năm đến 15:00 Thứ Bảy.
         if (GetManagerDepartmentScope().HasValue && !ShiftSchedulingPolicy.IsManagerSchedulingWindowOpen())
         {
             return Json(new { success = false, message = $"Cổng phân ca định kỳ dành cho Quản lý chỉ mở {ShiftSchedulingPolicy.ManagerWindowLabel}. Hiện tại cổng đang đóng ({ShiftSchedulingPolicy.ManagerWindowClosedPeriod}). Vui lòng liên hệ Admin hoặc HR nếu cần điều phối đột xuất." });
@@ -1918,21 +3139,51 @@ public class PhanCaController : Controller
             {
                 var oldShifts = await _context.PhanCas
                     .Include(p => p.ChamCong)
+                    .Include(p => p.CaLamViec)
                     .Where(p => p.MaNhanVien == input.MaNhanVien && p.NgayLamViec == targetDate)
                     .ToListAsync();
+
+                if (scopeDeptId.HasValue && oldShifts.Any(p => p.TrangThai != "DA_HUY" &&
+                    string.Equals(p.CaLamViec?.LoaiCa, ShiftWorkModes.HANH_CHINH, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var officeDelConflict = ShiftSchedulingPolicy.ValidateOfficeShiftPermission(ShiftWorkModes.HANH_CHINH, true);
+                    return Json(new { success = false, message = officeDelConflict.ThongDiep });
+                }
 
                 if (oldShifts.Any(p => p.ChamCong != null && p.ChamCong.GioCheckIn.HasValue))
                 {
                     return Json(new { success = false, message = "Không thể xóa ca vì nhân viên đã quẹt thẻ chấm công." });
                 }
 
+                string? removeStaffingWarning = null;
+                var removedIds = oldShifts.Select(s => s.MaPhanCa).ToList();
                 if (oldShifts.Count != 0)
                 {
-                    await CancelSourceShiftsAsync(oldShifts, input.ChangeReason);
+                    var removedShiftIds = oldShifts.Where(s => s.TrangThai != "DA_HUY").Select(s => s.MaCa).Distinct().ToList();
+                    await CancelSourceShiftsAsync(oldShifts, input.ChangeReason, isQuickRemove: true);
                     await _context.SaveChangesAsync();
+                    if (emp.MaChucVu.HasValue && removedShiftIds.Count > 0)
+                    {
+                        var warnings = await BuildStaffingShortageWarningsAsync(
+                            removedShiftIds.Select(cid => (targetDate, cid, emp.MaChucVu.Value, emp.MaPhongBan ?? emp.ChucVu?.MaPhongBan)));
+                        if (warnings.Count > 0)
+                        {
+                            removeStaffingWarning = "⚠️ Xóa ca làm thiếu định biên: " + string.Join(" ", warnings);
+                        }
+                    }
                 }
 
-                return Json(new { success = true, action = "removed", maNhanVien = input.MaNhanVien, ngayLamViec = input.NgayLamViec });
+                var removeSnapshot = await BuildLiveStaffingSnapshotAsync(targetDate, scopeDeptId);
+                return Json(new
+                {
+                    success = true,
+                    action = "removed",
+                    maNhanVien = input.MaNhanVien,
+                    ngayLamViec = input.NgayLamViec,
+                    removedMaPhanCas = removedIds,
+                    staffingWarning = removeStaffingWarning,
+                    staffingSnapshot = removeSnapshot
+                });
             }
 
             // 2. Chế độ gán hoặc đổi ca
@@ -1951,6 +3202,25 @@ public class PhanCaController : Controller
             if (ca == null)
             {
                 return Json(new { success = false, message = "Không tìm thấy ca làm việc đã chọn." });
+            }
+
+            // QUYỀN CA HÀNH CHÍNH: chỉ HR/Admin được xếp hoặc chỉnh sửa Ca Hành chính.
+            var officePermConflict = ShiftSchedulingPolicy.ValidateOfficeShiftPermission(ca.LoaiCa, scopeDeptId.HasValue);
+            if (officePermConflict.HasConflict)
+            {
+                return Json(new { success = false, message = officePermConflict.ThongDiep });
+            }
+
+            // NGÀY LÀM VIỆC CA HÀNH CHÍNH: chỉ T2–T7, chặn Chủ Nhật và ngày lễ / nghỉ bù áp dụng cho Hành chính.
+            var targetHolidays = await _holidayService.GetHolidaysInRangeAsync(targetDate, targetDate);
+            string? holidayName = _holidayService.IsHolidayForShift(targetDate, ca.LoaiCa, targetHolidays)
+                && targetHolidays.TryGetValue(targetDate, out var holidayInfo)
+                ? holidayInfo.TenNgayLe
+                : null;
+            var officeDayConflict = ShiftSchedulingPolicy.ValidateOfficeShiftDay(ca.LoaiCa, targetDate, holidayName);
+            if (officeDayConflict.HasConflict)
+            {
+                return Json(new { success = false, message = officeDayConflict.ThongDiep });
             }
 
             // Chặn cứng lệch chế độ làm việc. Kéo thả trên lưới ma trận là đường
@@ -1986,8 +3256,16 @@ public class PhanCaController : Controller
             // Xóa ca cũ cùng ngày của nhân viên này nếu đã có (trừ khi đã có chấm công)
             var existing = await _context.PhanCas
                 .Include(p => p.ChamCong)
+                .Include(p => p.CaLamViec)
                 .Where(p => p.MaNhanVien == input.MaNhanVien && p.NgayLamViec == targetDate)
                 .ToListAsync();
+
+            if (scopeDeptId.HasValue && existing.Any(p => p.TrangThai != "DA_HUY" &&
+                string.Equals(p.CaLamViec?.LoaiCa, ShiftWorkModes.HANH_CHINH, StringComparison.OrdinalIgnoreCase)))
+            {
+                var officeReplaceConflict = ShiftSchedulingPolicy.ValidateOfficeShiftPermission(ShiftWorkModes.HANH_CHINH, true);
+                return Json(new { success = false, message = officeReplaceConflict.ThongDiep });
+            }
 
             if (existing.Any(p => p.ChamCong != null && p.ChamCong.GioCheckIn.HasValue))
             {
@@ -2066,7 +3344,7 @@ public class PhanCaController : Controller
             }
 
             if (!sameSource && existing.Count != 0)
-                await CancelSourceShiftsAsync(existing, input.ChangeReason);
+                await CancelSourceShiftsAsync(existing, input.ChangeReason, isQuickRemove: false);
 
             var phanCa = (sameSource ? activeShifts[0] : existing.FirstOrDefault(p => p.MaCa == input.MaCa && p.TrangThai == "DA_HUY"))
                 ?? new PhanCa { MaNhanVien = input.MaNhanVien, MaCa = input.MaCa, NgayLamViec = targetDate };
@@ -2080,12 +3358,34 @@ public class PhanCaController : Controller
             else _context.Entry(phanCa).State = EntityState.Modified;
             await _context.SaveChangesAsync();
 
+            string? assignStaffingWarning = null;
+            if (emp.MaChucVu.HasValue)
+            {
+                var affectedShiftIds = existing.Where(s => s.TrangThai != "DA_HUY").Select(s => s.MaCa).Append(ca.MaCa).Distinct();
+                var warnings = await BuildStaffingShortageWarningsAsync(
+                    affectedShiftIds.Select(cid => (targetDate, cid, emp.MaChucVu.Value, emp.MaPhongBan ?? emp.ChucVu?.MaPhongBan)));
+                if (warnings.Count > 0)
+                {
+                    assignStaffingWarning = "⚠️ Lưu ý định biên: " + string.Join(" ", warnings);
+                }
+            }
+
+            var assignSnapshot = await BuildLiveStaffingSnapshotAsync(targetDate, scopeDeptId);
+            var tenPhongBanEmp = emp.MaPhongBan.HasValue
+                ? await _context.PhongBans.AsNoTracking().Where(pb => pb.MaPhongBan == emp.MaPhongBan.Value).Select(pb => pb.TenPhongBan).FirstOrDefaultAsync()
+                : null;
+
             return Json(new
             {
                 success = true,
                 action = "assigned",
                 maPhanCa = phanCa.MaPhanCa,
                 maNhanVien = input.MaNhanVien,
+                hoTen = $"{emp.Ho} {emp.Ten}".Trim(),
+                maChucVu = emp.MaChucVu,
+                tenChucVu = emp.ChucVu?.TenChucVu ?? "Nhân viên",
+                maPhongBan = emp.MaPhongBan,
+                tenPhongBan = tenPhongBanEmp ?? "Khách sạn",
                 ngayLamViec = input.NgayLamViec,
                 maCa = ca.MaCa,
                 tenCa = ca.TenCa,
@@ -2098,15 +3398,125 @@ public class PhanCaController : Controller
                 // Trả về loại ca + sắc thái để JS chọn đúng màu thẻ: trước đây ca
                 // hành chính (không có "Sáng"/"Chiều"/"Đêm" trong tên) bị tô như ca sáng.
                 loaiCa = ca.LoaiCa,
-                sacThai = ca.SacThaiCa
+                sacThai = ca.SacThaiCa,
+                staffingWarning = assignStaffingWarning,
+                staffingSnapshot = assignSnapshot
             });
             });
+        }
+        catch (ShiftChangeReasonRequiredException ex)
+        {
+            return Json(new { success = false, requiresReason = true, message = ex.Message });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Lỗi khi gán nhanh ca trực cho nhân viên {MaNhanVien} ngày {NgayLamViec}", input.MaNhanVien, input.NgayLamViec);
             return Json(new { success = false, message = "Lỗi khi lưu dữ liệu vào CSDL: " + ex.Message });
         }
+    }
+
+    private async Task<object> BuildLiveStaffingSnapshotAsync(DateOnly targetDate, int? scopeDeptId)
+    {
+        var weekStart = HourlyEventRules.WeekStart(targetDate);
+        var weekEnd = weekStart.AddDays(6);
+
+        var dinhBienCa = await DocDinhBienCaAsync();
+        var dinhBienNgayRows = await _context.DinhBienNgays.AsNoTracking()
+            .Where(d => d.Ngay >= weekStart && d.Ngay <= weekEnd)
+            .ToListAsync();
+
+        var weekShifts = await _context.PhanCas.AsNoTracking()
+            .Include(p => p.NhanVien)
+            .Where(p => p.NgayLamViec >= weekStart && p.NgayLamViec <= weekEnd && p.TrangThai != "DA_HUY" && p.TrangThai != "VANG_MAT")
+            .ToListAsync();
+
+        var scheduledBySlot = weekShifts
+            .Where(s => s.NhanVien?.MaChucVu != null)
+            .GroupBy(s => (s.NgayLamViec, s.MaCa, MaChucVu: s.NhanVien!.MaChucVu!.Value, MaPhongBan: s.NhanVien.MaPhongBan))
+            .ToDictionary(g => g.Key, g => g.Select(x => x.MaNhanVien).Distinct().Count());
+
+        var caNameById = await _context.CaLamViecs.AsNoTracking()
+            .ToDictionaryAsync(c => c.MaCa, c => c.TenCa);
+        var cvById = await _context.ChucVus.AsNoTracking()
+            .ToDictionaryAsync(c => c.MaChucVu);
+        var scopedChucVuIds = scopeDeptId.HasValue
+            ? (await _context.NhanViens.AsNoTracking()
+                .Where(n => n.MaPhongBan == scopeDeptId.Value && n.TrangThai == "DANG_LAM" && n.MaChucVu.HasValue)
+                .Select(n => n.MaChucVu!.Value)
+                .Distinct()
+                .ToListAsync()).ToHashSet()
+            : new HashSet<int>();
+
+        var allWeekShortages = new List<string>();
+        var scopedWeekShortages = new List<string>();
+        var scopedWeekMissingHeads = 0;
+        var targetDateShortageShifts = new HashSet<int>();
+
+        if (dinhBienCa.Count > 0 || dinhBienNgayRows.Count > 0)
+        {
+            for (int i = 0; i < 7; i++)
+            {
+                var d = weekStart.AddDays(i);
+                var dayOverrides = dinhBienNgayRows.Where(x => x.Ngay == d).ToList();
+                var keys = dinhBienCa.Select(b => (b.MaCa, b.MaChucVu, b.MaPhongBan))
+                    .Concat(dayOverrides.Select(o => (o.MaCa, o.MaChucVu, o.MaPhongBan)))
+                    .Distinct();
+
+                foreach (var (maCa, maChucVu, maPhongBan) in keys)
+                {
+                    var dayOv = dayOverrides.FirstOrDefault(o => o.MaCa == maCa && o.MaChucVu == maChucVu && o.MaPhongBan == maPhongBan);
+                    var baseN = dinhBienCa.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan);
+                    var required = dayOv?.SoNguoiToiThieu ?? baseN?.SoNguoiToiThieu ?? 0;
+                    if (required <= 0) continue;
+
+                    var actual = maPhongBan.HasValue
+                        ? scheduledBySlot.GetValueOrDefault((d, maCa, maChucVu, maPhongBan))
+                        : scheduledBySlot.Where(kv => kv.Key.NgayLamViec == d && kv.Key.MaCa == maCa && kv.Key.MaChucVu == maChucVu).Sum(kv => kv.Value);
+
+                    if (actual < required)
+                    {
+                        var tenCa = caNameById.GetValueOrDefault(maCa, $"Ca #{maCa}");
+                        var cvInfo = cvById.GetValueOrDefault(maChucVu);
+                        var tenCv = cvInfo?.TenChucVu ?? $"CV #{maChucVu}";
+                        var label = $"{d:dd/MM} · {tenCa} · {tenCv}: {actual}/{required} người";
+                        allWeekShortages.Add(label);
+
+                        var effectiveDept = maPhongBan ?? cvInfo?.MaPhongBan;
+                        var inScope = !scopeDeptId.HasValue
+                            || effectiveDept == scopeDeptId.Value
+                            || (!maPhongBan.HasValue && cvInfo?.MaPhongBan == null && scopedChucVuIds.Contains(maChucVu));
+                        if (inScope)
+                        {
+                            scopedWeekShortages.Add(label);
+                            scopedWeekMissingHeads += (required - actual);
+                            if (d == targetDate)
+                            {
+                                targetDateShortageShifts.Add(maCa);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        var scopedWeekShifts = scopeDeptId.HasValue
+            ? weekShifts.Where(p => p.NhanVien?.MaPhongBan == scopeDeptId.Value).ToList()
+            : weekShifts;
+
+        return new
+        {
+            weekStart = weekStart.ToString("yyyy-MM-dd"),
+            weekLabel = $"{weekStart:dd/MM} – {weekEnd:dd/MM}",
+            targetDate = targetDate.ToString("yyyy-MM-dd"),
+            targetDayShiftCount = scopedWeekShifts.Count(p => p.NgayLamViec == targetDate),
+            totalWeekShifts = scopedWeekShifts.Count,
+            targetDateShortageShiftCount = targetDateShortageShifts.Count,
+            totalWeekShortages = allWeekShortages.Count,
+            scopedWeekMissingHeads,
+            scopedWeekShortages,
+            allWeekShortages,
+            isScoped = scopeDeptId.HasValue
+        };
     }
 
     private Task<T> WriteScheduleAsync<T>(Func<Task<T>> operation) =>
@@ -2120,17 +3530,34 @@ public class PhanCaController : Controller
             return result;
         });
 
-    private async Task CancelSourceShiftsAsync(IReadOnlyList<PhanCa> shifts, string? reason)
+    private async Task CancelSourceShiftsAsync(IReadOnlyList<PhanCa> shifts, string? reason, bool isQuickRemove = false)
     {
         var active = shifts.Where(s => s.TrangThai != "DA_HUY").ToList();
         if (active.Count == 0) return;
-        reason = reason?.Trim();
-        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500)
-            throw new InvalidOperationException("Ghi lý do hủy / đổi ca (tối đa 500 ký tự). Phân công sự kiện từ ca này sẽ cần xác nhận lại.");
-        await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('app.shift_change_reason', {reason}, true)");
+
         var ids = active.Select(s => s.MaPhanCa).ToList();
         var referenced = await _context.PhanCongDuAns.Where(p => p.MaPhanCa.HasValue && ids.Contains(p.MaPhanCa.Value))
             .Select(p => p.MaPhanCa!.Value).Distinct().ToListAsync();
+
+        reason = reason?.Trim();
+        if (referenced.Count > 0)
+        {
+            if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500)
+            {
+                throw new ShiftChangeReasonRequiredException(
+                    "Ca trực này đang gắn với phân công sự kiện — vui lòng nhập lý do hủy / đổi ca (tối đa 500 ký tự) để hệ thống ghi nhận và yêu cầu xác nhận lại sự kiện.");
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(reason))
+        {
+            reason = isQuickRemove ? "Xóa ca nhanh trên ma trận phân ca" : "Đổi ca nhanh trên ma trận phân ca";
+        }
+        else if (reason.Length > 500)
+        {
+            reason = reason[..500];
+        }
+
+        await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('app.shift_change_reason', {reason}, true)");
         foreach (var shift in active)
         {
             if (referenced.Contains(shift.MaPhanCa)) shift.TrangThai = "DA_HUY";
@@ -2141,7 +3568,7 @@ public class PhanCaController : Controller
             MaTaiKhoanThucHien = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId) ? accountId : null,
             TenNguoiThucHien = name.Length > 100 ? name[..100] : name,
             TenTaiKhoanBiTacDong = "LICH-CA", HanhDong = "HUY_DOI_CA",
-            NoiDung = "Hủy / thay thế ca #" + string.Join(", #", ids) + "; giữ ca có lịch sử sự kiện.", LyDo = reason
+            NoiDung = "Hủy / thay thế ca #" + string.Join(", #", ids) + (referenced.Count > 0 ? "; giữ ca có lịch sử sự kiện." : "."), LyDo = reason
         });
     }
 

@@ -63,9 +63,15 @@
 
 <div class="modal fade" id="modalDinhBien" tabindex="-1" aria-labelledby="modalDinhBienLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        @{
+            var initialEventsJson = System.Text.Json.JsonSerializer.Serialize(
+                Model.EventsOnSelectedDate,
+                new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase });
+        }
         <form method="post" asp-action="SaveDinhBien" id="formDinhBien"
               class="modal-content border-0 rounded-4 shadow-lg overflow-hidden"
               data-ngay="@Model.Ngay.ToString("yyyy-MM-dd")"
+              data-initial-events="@initialEventsJson"
               onsubmit="return submitDinhBien(event)">
             @Html.AntiForgeryToken()
             <input type="hidden" name="ReturnWeek" value="@Model.ReturnWeek" />
@@ -146,6 +152,12 @@
                                 <button type="button" class="btn btn-xs rounded-pill px-3 py-1 fw-bold dinh-bien-mode-btn btn-light"
                                         data-mode="ngay" onclick="switchDinhBienMode('ngay', this)" style="font-size: 0.75rem;">
                                     <i class="bi bi-calendar-day me-1 text-warning"></i>📅 Mức riêng theo ngày
+                                    @if (Model.TongSuKienTrongTuan > 0)
+                                    {
+                                        <span class="badge rounded-pill ms-1 px-1.5" style="font-size: 0.62rem; background: #7c3aed; color: #fff;">
+                                            <i class="bi bi-stars"></i> @Model.TongSuKienTrongTuan SK
+                                        </span>
+                                    }
                                 </button>
                             </div>
                         </div>
@@ -182,6 +194,12 @@
                                                     riêng
                                                 </span>
                                             }
+                                            @if (day.EventCount > 0)
+                                            {
+                                                <span class="badge rounded-pill ms-1 px-1.5 py-0" style="font-size: 0.58rem; background: #ede9fe; color: #5b21b6; border: 1px solid #c4b5fd;" title="Ngày này có @day.EventCount sự kiện khách sạn — cần kiểm tra tăng cường định biên">
+                                                    <i class="bi bi-stars"></i> @day.EventCount SK
+                                                </span>
+                                            }
                                         </button>
                                     }
                                 }
@@ -208,6 +226,35 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- 1.5. BÁO ĐỘNG SỰ KIỆN TRONG TUẦN (HIỆN NGAY CẢ KHI ĐANG Ở TAB MỨC CHUẨN ĐỂ KHÔNG BỊ BỎ SÓT) -->
+                @if (Model.TongSuKienTrongTuan > 0)
+                {
+                    var eventDays = Model.WeekDays.Where(d => d.EventCount > 0).ToList();
+                    <div class="alert border-0 rounded-3 shadow-xs d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3 mb-2.5"
+                         style="background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%); border-left: 4px solid #7c3aed !important; color: #4c1d95; font-size: 0.78rem;">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                                  style="width: 28px; height: 28px; background: #7c3aed; color: #fff;">
+                                <i class="bi bi-bell-fill"></i>
+                            </span>
+                            <div>
+                                <strong>Báo động sự kiện tuần này:</strong> Khách sạn có <strong>@Model.TongSuKienTrongTuan sự kiện</strong> diễn ra trong tuần — cần kiểm tra và tăng định biên ngày để điều thêm nhân sự!
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-1.5">
+                            @foreach (var ed in eventDays)
+                            {
+                                <button type="button"
+                                        class="btn btn-xs rounded-pill px-2.5 py-1 fw-bold shadow-2xs"
+                                        style="background: #7c3aed; color: #fff; font-size: 0.7rem;"
+                                        onclick="jumpToDinhBienEventDate('@ed.Date.ToString("yyyy-MM-dd")')">
+                                    <i class="bi bi-stars me-1"></i>Xem @ed.DayName (@ed.FormattedDate) · @ed.EventCount SK
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
 
                 <!-- 2. KHUNG THÔNG TIN PHÂN TÍCH NHU CẦU & CẦN THÊM NGƯỜI (CHỈ HIỆN KHI Ở TAB "MỨC RIÊNG THEO NGÀY") -->
                 <div id="dinhBienDayAlertsContainer" class="d-none mb-2.5">
