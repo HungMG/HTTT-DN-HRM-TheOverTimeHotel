@@ -1721,7 +1721,7 @@
 .account-range-popover {
   position: absolute;
   top: calc(100% + 8px);
-  right: 0;
+  left: 0;
   z-index: 100;
   display: none;
   width: 372px;
@@ -1964,7 +1964,9 @@
   max-height: min(90vh, 880px);
   margin: 0;
   border-radius: 20px;
+  overflow: visible;
 }
+.account-audit-filter-bar { position: relative; z-index: 2; }
 .account-audit-dialog .account-audit-heading { flex: 0 0 auto; }
 .account-audit-dialog [data-account-audit-content] {
   min-height: 0;
@@ -2020,7 +2022,7 @@
   .account-range-popover {
     right: auto;
     left: 0;
-    width: min(372px, calc(100vw - 54px));
+    width: min(372px, calc(100vw - 90px));
   }
 }
 
@@ -2119,48 +2121,997 @@
 }
 
 
-/* Account details dialog */
-.account-detail-dialog { max-width: 620px; }
-.account-detail-modal { border-radius: 20px; overflow: hidden; background: #f8fafc; }
-.account-detail-header { padding: 20px 26px; color: #fff; background: #142448; border: 0; }
-.account-detail-header-label { display: block; margin-bottom: 4px; color: #e7cc86; font-size: .6rem; font-weight: 700; letter-spacing: .16em; }
-.account-detail-header .modal-title { color: #fff; font-family: var(--font-serif, Georgia, serif); font-size: 1.28rem; font-weight: 600; }
-.account-detail-dismiss { display: grid; place-items: center; width: 34px; height: 34px; margin-left: auto; color: #e8edf7; border: 1px solid rgba(255,255,255,.24); border-radius: 10px; background: rgba(255,255,255,.08); }
-.account-detail-dismiss:hover, .account-detail-dismiss:focus-visible { color: #fff; background: rgba(255,255,255,.18); }
-.account-detail-identity { display: flex; align-items: center; gap: 16px; padding: 23px 26px; background: #fff; border-bottom: 1px solid #e8edf4; }
-.account-detail-avatar { display: grid; place-items: center; width: 58px; height: 58px; flex: 0 0 58px; border: 1px solid #d7bd7e; border-radius: 16px; background: #edf1f9; color: #203b70; font-family: var(--font-serif, Georgia, serif); font-size: 1.25rem; font-weight: 700; }
-.account-detail-person { flex: 1; min-width: 0; }
-.account-detail-eyebrow { display: block; margin-bottom: 3px; color: #8b7551; font-size: .61rem; font-weight: 700; letter-spacing: .1em; }
-.account-detail-person h3 { margin: 0 0 5px; color: #1a2945; font-family: var(--font-serif, Georgia, serif); font-size: 1.22rem; font-weight: 600; overflow-wrap: anywhere; }
-.account-detail-subline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #758198; font-size: .73rem; }
-.account-detail-username { color: #385988; font-weight: 600; overflow-wrap: anywhere; }
-.account-detail-dot { width: 3px; height: 3px; border-radius: 50%; background: #aeb8c8; }
-.account-detail-status { display: inline-flex; align-items: center; flex-shrink: 0; gap: 6px; padding: 6px 9px; border: 1px solid #bfe8d8; border-radius: 999px; background: #effaf5; color: #18734f; font-size: .68rem; font-weight: 700; white-space: nowrap; }
-.account-detail-status span { width: 6px; height: 6px; border-radius: 50%; background: #20a573; }
-.account-detail-status.is-locked { border-color: #f2d0cd; background: #fff4f3; color: #a23c36; }
-.account-detail-status.is-locked span { background: #cf6158; }
-.account-detail-body { display: grid; gap: 13px; padding: 18px 26px; }
-.account-detail-section { padding: 16px; border: 1px solid #e5eaf1; border-radius: 14px; background: #fff; }
-.account-detail-section-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
-.account-detail-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; border-radius: 10px; background: #edf2fb; color: #315c9b; font-size: 1rem; }
-.account-detail-icon--gold { color: #96702c; background: #fbf5e7; }
-.account-detail-section-heading h4 { margin: 0 0 3px; color: #202f4c; font-size: .82rem; font-weight: 700; }
-.account-detail-section-heading p { margin: 0; color: #8490a1; font-size: .69rem; }
-.account-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 0; }
-.account-detail-grid > div { min-width: 0; padding: 12px 13px; border-radius: 10px; background: #f7f9fc; }
-.account-detail-grid dt { margin-bottom: 6px; color: #8692a5; font-size: .61rem; font-weight: 700; letter-spacing: .06em; }
-.account-detail-grid dd { margin: 0; color: #2b3b56; font-size: .77rem; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
-.account-detail-list { margin: 0; }
-.account-detail-list > div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid #eef1f5; }
-.account-detail-list dt { flex-shrink: 0; color: #78859a; font-size: .73rem; font-weight: 400; }
-.account-detail-list dd { min-width: 0; margin: 0; color: #263753; font-size: .75rem; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
-.account-detail-role { display: inline-block; padding: 4px 9px; border: 1px solid #d9e4f6; border-radius: 6px; background: #f2f6fc; color: #355b91; }
-#accountDetailsModalContent.account-detail-message { padding: 28px !important; color: #64748b; }
+/* ──────────────────────────────────────────────────────────────────────────
+   MODAL HỒ SƠ ĐỊNH DANH TÀI KHOẢN CHUẨN 5★ (ACCOUNT DETAILS DIALOG)
+   ────────────────────────────────────────────────────────────────────────── */
+.account-detail-dialog {
+  --bs-modal-width: 680px;
+  max-width: 680px;
+  width: calc(100% - 24px);
+}
+
+.account-detail-modal {
+  border-radius: 22px;
+  overflow: hidden;
+  background: #f8fafc;
+  box-shadow: 0 28px 80px rgba(15, 23, 42, 0.28), 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+}
+
+.account-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.account-detail-header-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.12), rgba(37, 99, 235, 0.08));
+  border: 1px solid rgba(30, 58, 138, 0.16);
+  color: #1e3a8a;
+  font-size: 1.2rem;
+}
+
+.account-detail-header .modal-title {
+  margin: 0;
+  color: #0f172a;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.account-detail-header-sub {
+  display: block;
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.account-detail-dismiss {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  margin-left: auto;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+  border-radius: 50%;
+  background: #f8fafc;
+  font-size: 0.85rem;
+  transition: all 0.18s ease;
+}
+
+.account-detail-dismiss:hover,
+.account-detail-dismiss:focus-visible {
+  color: #0f172a;
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+  transform: translateY(-1px);
+}
+
+/* Hero Banner Hoàng Gia */
+.account-detail-hero-wrap {
+  padding: 20px 24px 0;
+}
+
+.account-detail-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #0b1325 0%, #0f172a 44%, #1e3a8a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 2px solid rgba(212, 175, 55, 0.55);
+  box-shadow: 0 14px 32px -8px rgba(15, 23, 42, 0.38);
+  color: #ffffff;
+}
+
+.account-detail-hero::before {
+  content: "";
+  position: absolute;
+  top: -75px;
+  right: -55px;
+  width: 230px;
+  height: 230px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(212, 175, 55, 0.22) 0%, rgba(212, 175, 55, 0) 70%);
+  pointer-events: none;
+}
+
+.account-detail-hero-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.account-detail-avatar-wrap {
+  position: relative;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+}
+
+.account-detail-avatar {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  border: 2px solid rgba(212, 175, 55, 0.85);
+  background: linear-gradient(145deg, #2563eb 0%, #1e3a8a 58%, #0f172a 100%);
+  box-shadow: 0 8px 20px rgba(8, 13, 28, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.account-detail-presence {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2.5px solid #0f172a;
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
+}
+
+.account-detail-presence.is-locked {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
+}
+
+.account-detail-person {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-detail-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.account-detail-person h3 {
+  margin: 0;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.account-detail-status {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  background: rgba(16, 185, 129, 0.18);
+  color: #a7f3d0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+}
+
+.account-detail-status span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 8px #34d399;
+}
+
+.account-detail-status.is-locked {
+  border-color: rgba(252, 165, 165, 0.42);
+  background: rgba(239, 68, 68, 0.2);
+  color: #fecaca;
+}
+
+.account-detail-status.is-locked span {
+  background: #f87171;
+  box-shadow: 0 0 8px #f87171;
+}
+
+.account-detail-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account-detail-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.35;
+  backdrop-filter: blur(8px);
+}
+
+.account-detail-chip i {
+  color: #93c5fd;
+  font-size: 0.84rem;
+}
+
+.account-detail-chip--mono {
+  border-color: rgba(212, 175, 55, 0.38);
+  background: rgba(212, 175, 55, 0.14);
+  color: #fef08a;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.account-detail-chip--mono i {
+  color: #fde047;
+  font-size: 0.92rem;
+  margin-right: -2px;
+}
+
+/* Nội dung thân Modal */
+.account-detail-body {
+  display: grid;
+  gap: 14px;
+  padding: 16px 24px 20px;
+}
+
+.account-detail-section {
+  padding: 18px 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+.account-detail-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.account-detail-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 11px;
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  color: #1e3a8a;
+  font-size: 1rem;
+}
+
+.account-detail-icon--gold {
+  background: #fefce8;
+  border-color: #fef08a;
+  color: #a16207;
+}
+
+.account-detail-section-heading h4 {
+  margin: 0 0 2px;
+  color: #0f172a;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.account-detail-section-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.76rem;
+}
+
+.account-detail-emp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+  white-space: nowrap;
+}
+
+.account-detail-emp-badge.is-leave {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.account-detail-emp-badge.is-pending {
+  border-color: #bae6fd;
+  background: #f0f9ff;
+  color: #0369a1;
+}
+
+.account-detail-emp-badge.is-resigned {
+  border-color: #e2e8f0;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+/* Lưới 2 cột công việc */
+.account-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.account-detail-tile {
+  min-width: 0;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  border-left-width: 3.5px;
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+}
+
+.account-detail-tile--navy {
+  border-left-color: #1e3a8a;
+}
+
+.account-detail-tile--gold {
+  border-left-color: #d4af37;
+}
+
+.account-detail-tile dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.account-detail-tile--navy dt i {
+  color: #1e3a8a;
+}
+
+.account-detail-tile--gold dt i {
+  color: #b45309;
+}
+
+.account-detail-tile dd {
+  margin: 0;
+  color: #0f172a;
+  font-size: 0.88rem;
+  font-weight: 650;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* Dải thông tin bổ trợ (Ngày vào làm & Điện thoại) */
+.account-detail-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.account-detail-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.account-detail-meta-item span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+}
+
+.account-detail-meta-item span i {
+  color: #3b82f6;
+}
+
+.account-detail-meta-item strong {
+  color: #1e293b;
+  font-weight: 650;
+}
+
+/* Danh sách định danh & quyền */
+.account-detail-list {
+  margin: 0;
+}
+
+.account-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.account-detail-row:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.account-detail-row:last-child {
+  padding-bottom: 0;
+}
+
+.account-detail-row--role {
+  align-items: flex-start;
+}
+
+.account-detail-row dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  color: #475569;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.account-detail-row dt i {
+  color: #64748b;
+  font-size: 0.92rem;
+}
+
+.account-detail-row dd {
+  min-width: 0;
+  margin: 0;
+  color: #0f172a;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.account-detail-role-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.account-detail .role-badge-luxury {
+  gap: 6px;
+  padding: 5px 13px;
+  font-size: 0.78rem;
+}
+
+.account-detail .role-badge-luxury i {
+  margin-right: 0;
+  font-size: 0.88rem;
+}
+
+.account-detail-role-scope {
+  color: #64748b;
+  font-size: 0.73rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.account-detail-code {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid #dbeafe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.account-detail-email {
+  color: #1e293b;
+}
+
+.account-detail-email.is-empty {
+  color: #94a3b8;
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* Chân trang thao tác */
+.account-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 24px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+}
+
+.account-detail-footer-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #64748b;
+  font-size: 0.76rem;
+}
+
+.account-detail-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.account-detail-btn-close {
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.account-detail-btn-edit {
+  font-size: 0.82rem;
+  color: #ffffff !important;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%);
+  box-shadow: 0 4px 12px rgba(30, 58, 138, 0.22);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.account-detail-btn-edit:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 6px 16px rgba(30, 58, 138, 0.3);
+}
+
+/* Trạng thái tải Skeleton & Lỗi */
+#accountDetailsModalContent.account-detail-message {
+  padding: 24px !important;
+  color: #64748b;
+}
+
+.account-detail-skeleton-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 24px;
+  margin-bottom: 14px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+}
+
+.account-detail-skeleton-box {
+  border-radius: 14px;
+  background: #e2e8f0;
+  animation: accountDetailPulse 1.25s ease-in-out infinite;
+}
+
+.account-detail-skeleton-hero .account-detail-skeleton-box {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+@keyframes accountDetailPulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0.95; }
+}
+
 @media (max-width: 575.98px) {
-  .account-detail-header, .account-detail-identity { padding-left: 18px; padding-right: 18px; }
-  .account-detail-identity { flex-wrap: wrap; gap: 12px; }
-  .account-detail-person { flex: 1 1 calc(100% - 70px); }
-  .account-detail-status { margin-left: 70px; }
-  .account-detail-body { padding: 15px 18px; }
-  .account-detail-grid { grid-template-columns: 1fr; }
+  .account-detail-header {
+    padding: 15px 18px;
+  }
+  .account-detail-hero-wrap {
+    padding: 16px 16px 0;
+  }
+  .account-detail-hero {
+    padding: 18px;
+  }
+  .account-detail-hero-main {
+    align-items: flex-start;
+  }
+  .account-detail-body {
+    padding: 14px 16px 18px;
+  }
+  .account-detail-grid {
+    grid-template-columns: 1fr;
+  }
+  .account-detail-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .account-detail-row dd {
+    text-align: left;
+  }
+  .account-detail-role-stack {
+    align-items: flex-start;
+  }
+  .account-detail-footer {
+    padding: 14px 16px;
+  }
+  .account-detail-footer-note {
+    display: none;
+  }
+  .account-detail-footer-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   BIỂU MẪU & POPUP CHỈNH SỬA TÀI KHOẢN CHUẨN 5★ (EDIT ACCOUNT MODAL & PAGE)
+   ────────────────────────────────────────────────────────────────────────── */
+.account-edit-dialog {
+  --bs-modal-width: 760px;
+  max-width: 760px;
+  width: calc(100% - 24px);
+}
+
+.account-edit-header-mark {
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.16), rgba(30, 58, 138, 0.1));
+  border-color: rgba(212, 175, 55, 0.38);
+  color: #1e3a8a;
+}
+
+.account-edit-eyebrow {
+  display: block;
+  margin-bottom: 3px;
+  color: #fde68a;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.account-edit-body {
+  gap: 14px;
+  padding: 16px 24px 20px;
+}
+
+.account-edit-section {
+  padding: 18px 20px;
+}
+
+.account-edit-icon--teal {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.account-edit-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid #dbeafe;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.account-edit-tag--amber {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.account-edit-tag--teal {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.account-edit-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.account-edit-label b {
+  color: #dc2626;
+}
+
+.account-edit-lock-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #64748b;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Hộp nhập liệu liền khối hiện đại (giữ nguyên .input-group cho JS) */
+.account-edit-field-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  min-height: 44px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  overflow: hidden;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.account-edit-field-group:hover:not(.is-locked) {
+  border-color: #94a3b8;
+}
+
+.account-edit-field-group:focus-within {
+  border-color: #1e3a8a;
+  box-shadow: 0 0 0 3.5px rgba(30, 58, 138, 0.12);
+}
+
+.account-edit-field-group.is-locked {
+  border-color: #e2e8f0;
+  background: #f1f5f9;
+}
+
+.account-edit-field-group > .account-edit-addon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-right: 1px solid #eef2f7 !important;
+  border-radius: 0 !important;
+  background: #f8fafc !important;
+  color: #64748b;
+  font-size: 0.92rem;
+  align-self: stretch;
+}
+
+.account-edit-field-group.is-locked > .account-edit-addon {
+  background: transparent !important;
+  border-right-color: #e2e8f0 !important;
+}
+
+.account-edit-addon--mono {
+  color: #1e3a8a !important;
+  font-family: var(--font-mono);
+  font-size: 0.95rem !important;
+  font-weight: 700;
+}
+
+.account-edit-field-group > .account-edit-control {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 42px;
+  margin: 0 !important;
+  padding: 8px 14px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: #0f172a;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.account-edit-field-group > select.account-edit-control:disabled {
+  color: #475569;
+  font-weight: 600;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.account-edit-field-group > .account-edit-control::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.account-edit-eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 42px;
+  flex: 0 0 40px;
+  padding: 0;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.95rem;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.account-edit-eye:hover,
+.account-edit-eye:focus-visible {
+  color: #1e3a8a;
+  background: #f1f5f9;
+  outline: none;
+}
+
+.account-edit-inline-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.77rem;
+  line-height: 1.45;
+}
+
+.account-edit-inline-tip i {
+  color: #2563eb;
+  font-size: 0.88rem;
+  flex-shrink: 0;
+}
+
+.account-edit-textarea {
+  padding: 11px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.87rem;
+  line-height: 1.5;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.account-edit-textarea:hover {
+  border-color: #94a3b8;
+}
+
+.account-edit-textarea:focus {
+  border-color: #1e3a8a;
+  box-shadow: 0 0 0 3.5px rgba(30, 58, 138, 0.12);
+}
+
+.account-edit-textarea::placeholder {
+  color: #94a3b8;
+}
+
+.account-edit-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: #64748b;
+  font-size: 0.73rem;
+  line-height: 1.4;
+}
+
+.account-edit-error {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.account-edit-error:empty {
+  display: none;
+}
+
+.account-edit-alert {
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: #fef2f2;
+  border: 1px solid #fecaca !important;
+}
+
+.account-edit-alert-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  background: rgba(220, 38, 38, 0.12);
+  color: #dc2626;
+  font-size: 1rem;
+}
+
+.account-edit-load-error {
+  margin: 18px 24px;
+}
+
+.account-edit-modal .account-edit-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+}
+
+.account-edit-footer button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+/* Trang độc lập /UserAccounts/Edit/{id} */
+.account-edit-standalone {
+  position: relative;
+  z-index: 1;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.account-edit-page-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.account-edit-page-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(30, 58, 138, 0.16);
+  background: #ffffff;
+  color: #1e3a8a;
+  font-size: 0.76rem;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.account-edit-page-card {
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.08) !important;
+}
+
+@media (max-width: 575.98px) {
+  .account-edit-body {
+    padding: 14px 16px 18px;
+  }
+  .account-edit-section {
+    padding: 15px 16px;
+  }
+  .account-edit-load-error {
+    margin: 14px 16px;
+  }
 }

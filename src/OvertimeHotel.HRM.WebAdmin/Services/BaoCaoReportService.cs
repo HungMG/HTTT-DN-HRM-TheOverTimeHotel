@@ -1,6 +1,5 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 using OvertimeHotel.HRM.Core.Policies;
 using OvertimeHotel.HRM.Data.Context;
 using OvertimeHotel.HRM.WebAdmin.Models;
@@ -25,24 +24,18 @@ namespace OvertimeHotel.HRM.WebAdmin.Services;
 /// </summary>
 public sealed class BaoCaoReportService
 {
-    /// <summary>Thời gian sống của bộ nhớ đệm số liệu báo cáo, tính bằng giây.</summary>
-    private const int CacheSeconds = 300;
-
     /// <summary>Danh sách tab hợp lệ; giá trị khác sẽ rơi về tab mặc định.</summary>
     private static readonly string[] ValidTabs =
         ["bien-dong", "co-cau", "hoc-van", "quy-luong", "chuyen-can", "su-kien"];
 
     private readonly AppDbContext _context;
-    private readonly IMemoryCache _cache;
     private readonly ILogger<BaoCaoReportService> _logger;
 
     public BaoCaoReportService(
         AppDbContext context,
-        IMemoryCache cache,
         ILogger<BaoCaoReportService> logger)
     {
         _context = context;
-        _cache = cache;
         _logger = logger;
     }
 
@@ -72,8 +65,7 @@ public sealed class BaoCaoReportService
     }
 
     /// <summary>
-    /// Dựng toàn bộ sáu báo cáo cho kỳ và phạm vi đã chọn. Kết quả được đệm 60 giây theo
-    /// khóa gồm đủ tham số, vì các báo cáo này quét lượng lớn dữ liệu chấm công và phiếu lương.
+    /// Dựng toàn bộ sáu báo cáo từ dữ liệu mới nhất cho kỳ và phạm vi đã chọn.
     /// </summary>
     /// <param name="scope">Phạm vi dữ liệu đã được <see cref="ReportPolicy.ResolveScope"/> phê duyệt.</param>
     /// <param name="role">Tên vai trò người đang xem, quyết định có kèm báo cáo quỹ lương hay không.</param>
@@ -99,19 +91,6 @@ public sealed class BaoCaoReportService
         int? departmentId = scope.IsWholeHotel
             ? (phongBan is > 0 ? phongBan : null)
             : scope.DepartmentId;
-
-        var cacheKey = string.Join('|',
-            "BaoCaoMetrics_V2", role ?? "-", canViewPayroll, periodKind, year, month, quarter, departmentId, today.DayNumber,
-            _cache.Get<string>(PayrollBudgetService.RevisionKey) ?? "initial");
-
-        if (_cache.TryGetValue(cacheKey, out BaoCaoViewModel? cached) && cached is not null)
-        {
-            // Tab là trạng thái giao diện, không nằm trong khóa đệm. Trả bản sao thay vì ghi
-            // thẳng vào object đệm: mục đệm được chia sẻ giữa các yêu cầu (và giữa trang
-            // Báo cáo với cầu dữ liệu của Trợ lý AI), nên sửa tại chỗ sẽ khiến yêu cầu này
-            // đổi tab của yêu cầu khác.
-            return cached.CloneWithTab(NormalizeTab(tab));
-        }
 
         var model = new BaoCaoViewModel
         {
@@ -289,12 +268,6 @@ public sealed class BaoCaoReportService
         {
             _logger.LogWarning(ex, "Lỗi nạp số liệu báo cáo thống kê từ CSDL Supabase.");
             model.IsDatabaseOnline = false;
-        }
-
-        // Chỉ đệm khi lấy được dữ liệu: ghim luôn kết quả lỗi sẽ khiến trang trắng suốt 60 giây.
-        if (model.IsDatabaseOnline)
-        {
-            _cache.Set(cacheKey, model, TimeSpan.FromSeconds(CacheSeconds));
         }
 
         return model;

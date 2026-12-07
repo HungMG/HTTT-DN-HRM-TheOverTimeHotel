@@ -3,21 +3,35 @@
     ViewData["Title"] = "Chỉnh sửa tài khoản";
 }
 
-<div class="account-workspace account-workspace--bleed py-2">
-    <!-- THANH ĐIỀU HƯỚNG & TIÊU ĐỀ TRANG -->
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-        <div class="d-flex align-items-center gap-3">
-            <a asp-action="Index" class="btn btn-sm btn-outline-secondary rounded-pill px-3.5 py-2 fw-semibold hover-lift d-flex align-items-center gap-2" style="font-size: 0.82rem;">
-                <i class="bi bi-arrow-left fs-6"></i> Quay lại danh sách
+<div class="account-workspace account-workspace--bleed py-3">
+    <div class="account-edit-standalone">
+        <!-- THANH ĐIỀU HƯỚNG & TIÊU ĐỀ TRANG -->
+        <div class="account-edit-page-bar">
+            <a asp-action="Index" class="btn btn-sm btn-light border rounded-pill px-3.5 py-2 fw-semibold hover-lift d-inline-flex align-items-center gap-2" style="font-size: 0.82rem;">
+                <i class="bi bi-arrow-left"></i> Quay lại danh sách
             </a>
-            <div>
-                <h4 class="mb-0 fw-bold font-serif text-dark" style="font-size: 1.15rem;">Cập Nhật Tài Khoản #@Model.AccountId.ToString("D3")</h4>
-                <small class="text-muted" style="font-size: 0.75rem;">Điều chỉnh thông tin đăng nhập, vai trò RBAC và kiểm soát khóa bảo mật</small>
+            <span class="account-edit-page-badge">
+                <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>Quản trị bảo mật tài khoản
+            </span>
+        </div>
+
+        <!-- KHUNG BIỂU MẪU CHUẨN 5★ ĐỒNG BỘ VỚI POPUP -->
+        <div class="account-detail-modal account-edit-page-card border-0">
+            <div class="account-detail-header">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    <span class="account-detail-header-mark account-edit-header-mark" aria-hidden="true">
+                        <i class="bi bi-pencil-square"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h1 class="modal-title">Chỉnh Sửa Tài Khoản #@Model.AccountId.ToString("D3")</h1>
+                        <small class="account-detail-header-sub">Điều chỉnh thông tin đăng nhập, đặt lại mật khẩu và lưu nhật ký kiểm toán</small>
+                    </div>
+                </div>
             </div>
+
+            <partial name="_EditAccountForm" model="Model" />
         </div>
     </div>
-
-    <partial name="_EditAccountForm" model="Model" />
 </div>
 
 @section Scripts {

@@ -175,7 +175,7 @@
         if (from && to) return from === to ? formatAuditDate(from) : `${formatAuditDate(from)} → ${formatAuditDate(to)}`;
         if (from) return `Từ ${formatAuditDate(from)}`;
         if (to) return `Đến ${formatAuditDate(to)}`;
-        return "Chọn khoảng ngày";
+        return "Tháng này";
     };
 
     const setAuditRangePickerOpen = (isOpen) => {
@@ -212,7 +212,7 @@
     };
 
     const getPresetRange = (preset) => {
-        const current = new Date();
+        const current = new Date(`${vietnamDate(new Date())}T00:00:00`);
         current.setHours(0, 0, 0, 0);
 
         if (preset === "today") {
@@ -220,18 +220,8 @@
             return { from: today, to: today };
         }
 
-        if (preset === "yesterday") {
-            current.setDate(current.getDate() - 1);
-            const yesterday = dateInputValue(current);
-            return { from: yesterday, to: yesterday };
-        }
-
-        const dayOfWeek = current.getDay() || 7;
-        const lastWeekEnd = new Date(current);
-        lastWeekEnd.setDate(current.getDate() - dayOfWeek);
-        const lastWeekStart = new Date(lastWeekEnd);
-        lastWeekStart.setDate(lastWeekEnd.getDate() - 6);
-        return { from: dateInputValue(lastWeekStart), to: dateInputValue(lastWeekEnd) };
+        const fromInput = auditFilter?.querySelector("[name='auditFrom']");
+        return { from: fromInput?.dataset.monthStart || "", to: fromInput?.dataset.monthEnd || "" };
     };
 
     const syncAuditRangePicker = () => {
@@ -250,8 +240,8 @@
         if (!auditFilter) return;
         const fromInput = auditFilter.querySelector("[name='auditFrom']");
         const toInput = auditFilter.querySelector("[name='auditTo']");
-        if (fromInput) fromInput.max = toInput?.value || "";
-        if (toInput) toInput.min = fromInput?.value || "";
+        if (fromInput) fromInput.max = toInput?.value || fromInput.dataset.monthEnd;
+        if (toInput) toInput.min = fromInput?.value || fromInput?.dataset.monthStart || "";
     };
 
     const updateAuditFilterUrl = (formData) => {

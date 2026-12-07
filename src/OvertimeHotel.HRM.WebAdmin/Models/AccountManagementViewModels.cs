@@ -52,11 +52,14 @@ public class AccountDetailViewModel
     public int EmployeeId { get; set; }
     public string EmployeeName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
     public string Username { get; set; } = string.Empty;
     public string Department { get; set; } = string.Empty;
     public string Position { get; set; } = string.Empty;
     public string RoleName { get; set; } = string.Empty;
     public bool IsActive { get; set; }
+    public DateOnly? StartDate { get; set; }
+    public string? EmployeeStatus { get; set; }
 }
 
 public class CreateAccountViewModel

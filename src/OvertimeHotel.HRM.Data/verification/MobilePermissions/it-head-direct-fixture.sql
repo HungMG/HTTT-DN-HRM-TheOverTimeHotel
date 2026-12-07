@@ -7,8 +7,9 @@ CREATE TABLE phu_luc_luong(ma_phu_luc bigint PRIMARY KEY, ma_hop_dong integer, n
 UPDATE nhan_vien SET ma_chuc_vu=2 WHERE ma_nhan_vien=1;
 INSERT INTO vai_tro_quyen VALUES(3,2);
 \ir ../../migrations/20261117_it_head_direct_grant.sql
+\ir ../../migrations/20261202_merge_it_head_grant_into_account.sql
 DO $$ BEGIN
- IF has_table_privilege('authenticated','public.it_head_grant','INSERT') OR
+ IF to_regclass('public.it_head_grant') IS NOT NULL OR
     has_function_privilege('authenticated','public.hrm_it_head_access(integer)','EXECUTE') THEN
   RAISE EXCEPTION 'Mobile sessions must not create grants or inspect another employee'; END IF;
 END $$;
@@ -19,7 +20,20 @@ INSERT INTO phu_luc_luong VALUES(10,10,CURRENT_DATE,2);
 UPDATE nhan_vien SET ma_chuc_vu=2 WHERE ma_nhan_vien=2;
 SELECT set_config('test.employee','2',false);
 DO $$ BEGIN IF hrm_is_it_head() OR hrm_has_permission('XEM_DON_NGHI') OR NOT hrm_has_permission('NOP_DON_TU') THEN RAISE EXCEPTION 'Head access granted before direct grant'; END IF; END $$;
-INSERT INTO it_head_grant(ma_nhan_vien,ma_phu_luc,ma_nguoi_cap) SELECT 2,10,ma_tai_khoan FROM tai_khoan WHERE ma_nhan_vien=1;
+-- Even a broad existing table UPDATE grant must not permit self-promotion.
+GRANT SELECT, UPDATE ON tai_khoan TO authenticated;
+SET ROLE authenticated;
+DO $$ BEGIN
+ BEGIN
+  UPDATE tai_khoan SET thoi_gian_cap_quyen_it=now() WHERE ma_nhan_vien=2;
+  RAISE EXCEPTION 'Mobile session could modify IT head grant';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+END $$;
+RESET ROLE;
+UPDATE tai_khoan SET ma_phu_luc_cap_quyen_it=10,
+ ma_nguoi_cap_quyen_it=(SELECT ma_tai_khoan FROM tai_khoan WHERE ma_nhan_vien=1),
+ thoi_gian_cap_quyen_it=now() WHERE ma_nhan_vien=2;
 DO $$ BEGIN IF NOT hrm_is_it_head() OR NOT hrm_has_permission('XEM_DON_NGHI') THEN RAISE EXCEPTION 'Direct grant not effective'; END IF; END $$;
 -- Renewing a contract without changing position must not revoke the grant.
 UPDATE hop_dong SET trang_thai='HET_HAN',ngay_ket_thuc=CURRENT_DATE WHERE ma_hop_dong=10;

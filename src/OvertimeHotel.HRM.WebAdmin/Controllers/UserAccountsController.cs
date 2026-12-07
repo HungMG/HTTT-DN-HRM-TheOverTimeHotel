@@ -313,7 +313,7 @@ public class UserAccountsController : Controller
                 return ItHeadGrantFailure("Cần có phụ lục bổ nhiệm trưởng bộ phận đã có hiệu lực.");
             if (await _context.Database.SqlQuery<bool>($"SELECT public.hrm_it_head_access({target.MaNhanVien}) AS \"Value\"").SingleAsync())
                 return ItHeadGrantFailure("Tài khoản đã có quyền trưởng bộ phận IT.");
-            await _context.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO public.it_head_grant (ma_nhan_vien, ma_phu_luc, ma_nguoi_cap) VALUES ({target.MaNhanVien}, {eventId.Value}, {actorId.Value}) ON CONFLICT (ma_nhan_vien) DO UPDATE SET ma_phu_luc=EXCLUDED.ma_phu_luc, ma_nguoi_cap=EXCLUDED.ma_nguoi_cap, thoi_gian_cap=now()");
+            await _context.Database.ExecuteSqlInterpolatedAsync($"UPDATE public.tai_khoan SET ma_phu_luc_cap_quyen_it={eventId.Value}, ma_nguoi_cap_quyen_it={actorId.Value}, thoi_gian_cap_quyen_it=now() WHERE ma_tai_khoan={target.MaTaiKhoan}");
             _context.NhatKyQuanTris.Add(CreateAuditLog(id, target.TenDangNhap, "GRANT_IT_HEAD", "Cấp quyền trưởng bộ phận IT theo phụ lục đã có hiệu lực.", "IT", "IT và quyền trưởng bộ phận", $"Phụ lục #{eventId.Value}"));
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
@@ -406,11 +406,14 @@ public class UserAccountsController : Controller
                 EmployeeId = a.MaNhanVien,
                 EmployeeName = a.NhanVien == null ? "Chưa liên kết nhân viên" : (a.NhanVien.Ho + " " + a.NhanVien.Ten).Trim(),
                 Email = a.NhanVien == null ? "" : a.NhanVien.EmailCongVu,
+                Phone = a.NhanVien == null ? "" : a.NhanVien.DienThoai,
                 Username = a.TenDangNhap,
                 Department = a.NhanVien == null || a.NhanVien.PhongBan == null ? "Chưa xác định" : a.NhanVien.PhongBan.TenPhongBan,
                 Position = a.NhanVien == null || a.NhanVien.ChucVu == null ? "Chưa xác định" : a.NhanVien.ChucVu.TenChucVu,
                 RoleName = a.VaiTro == null ? "Chưa cấp" : a.VaiTro.TenVaiTro,
-                IsActive = a.TrangThai
+                IsActive = a.TrangThai,
+                StartDate = a.NhanVien == null ? null : a.NhanVien.NgayVaoLam,
+                EmployeeStatus = a.NhanVien == null ? null : a.NhanVien.TrangThai
             }).SingleOrDefaultAsync();
         return account == null ? NotFound() : PartialView("_AccountDetail", account);
     }
@@ -848,6 +851,9 @@ public class UserAccountsController : Controller
     {
         var query = _context.NhatKyQuanTris.AsNoTracking().AsQueryable();
         var vietnamOffset = TimeSpan.FromHours(7);
+        var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(vietnamOffset).DateTime);
+        auditFrom ??= new DateOnly(today.Year, today.Month, 1);
+        auditTo ??= new DateOnly(today.Year, today.Month, DateTime.DaysInMonth(today.Year, today.Month));
 
         if (auditFrom.HasValue)
         {
@@ -898,9 +904,14 @@ public class UserAccountsController : Controller
 
     private static string? GetAuditDateValidationMessage(DateOnly? auditFrom, DateOnly? auditTo)
     {
+        var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
+        var firstDay = new DateOnly(today.Year, today.Month, 1);
+        var lastDay = new DateOnly(today.Year, today.Month, DateTime.DaysInMonth(today.Year, today.Month));
+        if ((auditFrom.HasValue && (auditFrom < firstDay || auditFrom > lastDay)) ||
+            (auditTo.HasValue && (auditTo < firstDay || auditTo > lastDay)))
+            return "Chỉ có thể lọc nhật ký trong tháng hiện tại.";
         return auditFrom.HasValue && auditTo.HasValue && auditFrom > auditTo
-            ? "Ngày bắt đầu không được sau ngày kết thúc."
-            : null;
+            ? "Ngày bắt đầu không được sau ngày kết thúc." : null;
     }
 
     private NhatKyQuanTri CreateAuditLog(

@@ -35,7 +35,7 @@
         let alert = content.querySelector("[data-edit-account-error]");
         if (!alert) {
             alert = document.createElement("div");
-            alert.className = "alert alert-danger border-0 rounded-4";
+            alert.className = "alert alert-danger border-0 rounded-4 account-edit-load-error";
             alert.setAttribute("role", "alert");
             alert.dataset.editAccountError = "";
             content.prepend(alert);
@@ -93,12 +93,32 @@
                 : "Điều chỉnh thông tin đăng nhập và đặt lại mật khẩu";
         }
 
-        content.innerHTML = `<div class="text-center py-5 text-muted">
-            <div class="spinner-border text-primary mb-2" role="status"><span class="visually-hidden">Đang tải...</span></div>
-            <div class="small">Đang tải thông tin tài khoản...</div>
-        </div>`;
-        modal.show();
-        void loadForm(url.toString());
+        content.innerHTML = `<div class="p-4" aria-hidden="true">
+            <div class="account-detail-skeleton-hero">
+                <div class="account-detail-skeleton-box" style="width: 64px; height: 64px; border-radius: 18px; flex-shrink: 0;"></div>
+                <div class="flex-grow-1">
+                    <div class="account-detail-skeleton-box mb-2" style="width: 45%; height: 22px; border-radius: 999px;"></div>
+                    <div class="account-detail-skeleton-box" style="width: 72%; height: 18px; border-radius: 999px;"></div>
+                </div>
+            </div>
+            <div class="account-detail-skeleton-box mb-3" style="height: 138px; background: #e8eef5;"></div>
+            <div class="account-detail-skeleton-box mb-3" style="height: 158px; background: #e8eef5;"></div>
+            <div class="account-detail-skeleton-box" style="height: 124px; background: #e8eef5;"></div>
+        </div>
+        <span class="visually-hidden">Đang tải thông tin tài khoản...</span>`;
+
+        const detailsDialog = document.getElementById("accountDetailsModal");
+        const showEditModal = () => {
+            modal.show();
+            void loadForm(url.toString());
+        };
+
+        if (detailsDialog && detailsDialog.classList.contains("show")) {
+            detailsDialog.addEventListener("hidden.bs.modal", showEditModal, { once: true });
+            bootstrap.Modal.getOrCreateInstance(detailsDialog).hide();
+        } else {
+            showEditModal();
+        }
     });
 
     content.addEventListener("submit", async (event) => {

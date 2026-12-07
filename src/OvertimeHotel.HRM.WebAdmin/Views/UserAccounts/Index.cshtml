@@ -3,6 +3,9 @@
 @using OvertimeHotel.HRM.WebAdmin.Security
 @{
     ViewData["Title"] = "Quản trị tài khoản & RBAC";
+    var auditToday = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
+    var auditMonthStart = new DateOnly(auditToday.Year, auditToday.Month, 1).ToString("yyyy-MM-dd");
+    var auditMonthEnd = new DateOnly(auditToday.Year, auditToday.Month, DateTime.DaysInMonth(auditToday.Year, auditToday.Month)).ToString("yyyy-MM-dd");
 }
 
 <div class="container-fluid px-3 px-md-4 py-3 account-workspace" data-account-workspace data-status-filter="@(Model.IsActive.HasValue ? Model.IsActive.Value.ToString().ToLowerInvariant() : string.Empty)" data-audit-from="@(Model.AuditFrom?.ToString("yyyy-MM-dd"))" data-audit-to="@(Model.AuditTo?.ToString("yyyy-MM-dd"))">
@@ -218,7 +221,7 @@
 
     <!-- 6. DIALOG NHẬT KÝ QUẢN TRỊ (AUDIT LOG DIALOG) -->
     <dialog id="accountAuditDialog" class="account-audit-dialog shadow-lg" data-account-audit-dialog aria-labelledby="auditLogTitle">
-        <section class="account-audit-panel account-audit-dialog-panel position-relative border-0 rounded-4 overflow-hidden bg-white" aria-labelledby="auditLogTitle">
+        <section class="account-audit-panel account-audit-dialog-panel position-relative border-0 rounded-4 bg-white" aria-labelledby="auditLogTitle">
             <div id="auditLoadingOverlay" class="in-place-loading-overlay d-none">
                 <div class="spinner-border text-primary mb-2" role="status" style="width: 2rem; height: 2rem;">
                     <span class="visually-hidden">Đang tải...</span>
@@ -249,7 +252,7 @@
             </div>
 
             <!-- THANH LỌC THỜI GIAN NHẬT KÝ -->
-            <div class="px-4 py-3 bg-light bg-opacity-50 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3" style="padding-left: 28px !important; padding-right: 28px !important;">
+            <div class="account-audit-filter-bar px-4 py-3 bg-light bg-opacity-50 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3" style="padding-left: 28px !important; padding-right: 28px !important;">
                 <form method="get" asp-action="Index" class="account-audit-filter d-flex align-items-center gap-2" data-account-audit-filter data-audit-endpoint="@Url.Action("AuditLogs")" aria-label="Lọc nhật ký theo ngày">
                     <input type="hidden" name="keyword" value="@Model.Keyword" />
                     <input type="hidden" name="roleId" value="@Model.RoleId" />
@@ -263,23 +266,22 @@
                     <div class="account-range-picker" data-account-range-picker>
                         <button type="button" class="account-range-trigger" data-account-range-trigger aria-expanded="false" aria-controls="auditRangePopover">
                             <i class="bi bi-calendar3"></i>
-                            <span data-account-range-label>Chọn khoảng ngày</span>
+                            <span data-account-range-label>Tháng này</span>
                             <i class="bi bi-chevron-down account-range-chevron"></i>
                         </button>
                         <div id="auditRangePopover" class="account-range-popover shadow-lg" data-account-range-popover role="dialog" aria-label="Chọn khoảng ngày nhật ký">
                             <div class="account-range-popover-heading">
                                 <span>Thời gian</span>
-                                <small>Chọn nhanh hoặc khoảng tùy chỉnh</small>
+                                <small>Chọn khoảng ngày trong tháng hiện tại</small>
                             </div>
                             <div class="account-range-presets" aria-label="Khoảng ngày gợi ý">
                                 <button type="button" data-account-audit-preset="today">Hôm nay</button>
-                                <button type="button" data-account-audit-preset="yesterday">Hôm qua</button>
-                                <button type="button" data-account-audit-preset="last-week">Tuần trước</button>
+                                <button type="button" data-account-audit-preset="month">Tháng này</button>
                             </div>
                             <div class="account-range-fields">
-                                <label><span>Từ</span><input type="date" name="auditFrom" value="@(Model.AuditFrom?.ToString("yyyy-MM-dd"))" max="@(Model.AuditTo?.ToString("yyyy-MM-dd"))" /></label>
+                                <label><span>Từ</span><input type="date" name="auditFrom" value="@(Model.AuditFrom?.ToString("yyyy-MM-dd"))" min="@auditMonthStart" max="@(Model.AuditTo?.ToString("yyyy-MM-dd") ?? auditMonthEnd)" data-month-start="@auditMonthStart" data-month-end="@auditMonthEnd" /></label>
                                 <i class="bi bi-arrow-right" aria-hidden="true"></i>
-                                <label><span>Đến</span><input type="date" name="auditTo" value="@(Model.AuditTo?.ToString("yyyy-MM-dd"))" min="@(Model.AuditFrom?.ToString("yyyy-MM-dd"))" /></label>
+                                <label><span>Đến</span><input type="date" name="auditTo" value="@(Model.AuditTo?.ToString("yyyy-MM-dd"))" min="@(Model.AuditFrom?.ToString("yyyy-MM-dd") ?? auditMonthStart)" max="@auditMonthEnd" /></label>
                             </div>
                             <button type="submit" class="account-range-apply"><i class="bi bi-check2"></i><span>Áp dụng</span></button>
                         </div>
@@ -327,8 +329,18 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable account-detail-dialog">
         <div class="modal-content account-detail-modal border-0 shadow-lg">
             <div class="modal-header account-detail-header">
-                <div><span class="account-detail-header-label">THE OVERTIME HOTEL</span><h2 class="modal-title" id="accountDetailsModalTitle">Thông tin tài khoản</h2></div>
-                <button type="button" class="account-detail-dismiss" data-bs-dismiss="modal" aria-label="Đóng"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    <span class="account-detail-header-mark" aria-hidden="true">
+                        <i class="bi bi-person-vcard-fill"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h2 class="modal-title" id="accountDetailsModalTitle">Thông Tin Tài Khoản</h2>
+                        <small class="account-detail-header-sub">Hồ sơ định danh &amp; phân quyền truy cập hệ thống</small>
+                    </div>
+                </div>
+                <button type="button" class="account-detail-dismiss" data-bs-dismiss="modal" aria-label="Đóng">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
             </div>
             <div class="modal-body p-0" id="accountDetailsModalContent" aria-live="polite"></div>
         </div>
@@ -336,16 +348,23 @@
 </div>
 
 <div class="modal fade" id="editAccountModal" tabindex="-1" aria-labelledby="editAccountModalTitle" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-scrollable">
-        <div class="modal-content rounded-4 border-0 shadow-lg">
-            <div class="modal-header border-bottom bg-white">
-                <div>
-                    <h2 class="modal-title fs-5 fw-bold font-serif mb-0" id="editAccountModalTitle">Chỉnh Sửa Tài Khoản</h2>
-                    <small class="text-muted" id="editAccountModalSubtitle">Điều chỉnh thông tin đăng nhập và đặt lại mật khẩu</small>
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable account-edit-dialog">
+        <div class="modal-content account-detail-modal account-edit-modal border-0 shadow-lg">
+            <div class="modal-header account-detail-header">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    <span class="account-detail-header-mark account-edit-header-mark" aria-hidden="true">
+                        <i class="bi bi-pencil-square"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h2 class="modal-title" id="editAccountModalTitle">Chỉnh Sửa Tài Khoản</h2>
+                        <small class="account-detail-header-sub" id="editAccountModalSubtitle">Điều chỉnh thông tin đăng nhập và đặt lại mật khẩu</small>
+                    </div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                <button type="button" class="account-detail-dismiss" data-bs-dismiss="modal" aria-label="Đóng">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
             </div>
-            <div class="modal-body bg-light p-4" id="editAccountModalContent" aria-live="polite"></div>
+            <div class="modal-body p-0" id="editAccountModalContent" aria-live="polite"></div>
         </div>
     </div>
 </div>

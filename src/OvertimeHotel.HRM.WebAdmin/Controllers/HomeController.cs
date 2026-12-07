@@ -2,7 +2,6 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 using OvertimeHotel.HRM.Core.Policies;
 using OvertimeHotel.HRM.Data.Context;
 using OvertimeHotel.HRM.WebAdmin.Models;
@@ -16,13 +15,11 @@ namespace OvertimeHotel.HRM.WebAdmin.Controllers;
 public class HomeController : Controller
 {
     private readonly AppDbContext _context;
-    private readonly IMemoryCache _cache;
     private readonly ILogger<HomeController> _logger;
 
-    public HomeController(AppDbContext context, IMemoryCache cache, ILogger<HomeController> logger)
+    public HomeController(AppDbContext context, ILogger<HomeController> logger)
     {
         _context = context;
-        _cache = cache;
         _logger = logger;
     }
 
@@ -30,14 +27,7 @@ public class HomeController : Controller
     {
         if (!WebAdminLanding.CanViewDashboard(User)) return View("Welcome");
         var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
-        var cacheKey = $"HomeDashboardMetrics_V3_{role}";
-
-        if (!_cache.TryGetValue(cacheKey, out HomeDashboardViewModel? model) || model is null)
-        {
-            model = await BuildDashboardAsync(role);
-            _cache.Set(cacheKey, model, TimeSpan.FromMinutes(5));
-        }
-
+        var model = await BuildDashboardAsync(role);
         return View(model);
     }
 

@@ -1,54 +1,192 @@
 @model AccountDetailViewModel
 @{
-    var roleName = Model.RoleName switch
+    var (roleClass, roleIcon, roleName, roleScope) = Model.RoleName switch
     {
-        "Admin" => "Quản trị viên",
-        "HR" => "Nhân sự",
-        "Manager" => "Quản lý",
-        "Employee" => "Nhân viên",
-        "IT" => "Công nghệ thông tin (IT)",
-        _ => Model.RoleName
+        "Admin" => ("role-badge-luxury--admin", "bi-shield-fill-check", "Quản trị viên", "Giám sát điều hành & phê duyệt nghiệp vụ cấp cao"),
+        "IT" => ("role-badge-luxury--it", "bi-terminal-fill", "Công nghệ thông tin (IT)", "Quản trị tài khoản, phân quyền RBAC & sao lưu hệ thống"),
+        "HR" => ("role-badge-luxury--hr", "bi-person-badge-fill", "Nhân sự (HR)", "Quản lý hồ sơ nhân sự, hợp đồng lao động & bảng lương"),
+        "Manager" => ("role-badge-luxury--manager", "bi-star-fill", "Quản lý bộ phận", "Xếp ca 24/7, duyệt đơn từ & giám sát chấm công bộ phận"),
+        "Employee" => ("role-badge-luxury--employee", "bi-person-vcard-fill", "Nhân viên", "Tự phục vụ chấm công di động, lịch ca & phiếu lương"),
+        _ => ("role-badge-luxury--employee", "bi-person-fill", Model.RoleName, "Phân quyền theo cấu hình vai trò hiện hành")
     };
-    var initials = string.Join("", Model.EmployeeName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(part => part[..1].ToUpperInvariant()));
+
+    var (empStatusLabel, empStatusClass, empStatusIcon) = Model.EmployeeStatus switch
+    {
+        "DANG_LAM" => ("Đang làm việc", "is-working", "bi-check-circle-fill"),
+        "NGHI_PHEP" => ("Tạm nghỉ", "is-leave", "bi-clock-history"),
+        "CHO_HOP_DONG" => ("Chờ hợp đồng", "is-pending", "bi-hourglass-split"),
+        "DA_THOI_VIEC" => ("Đã nghỉ việc", "is-resigned", "bi-x-circle-fill"),
+        _ => ("Đã liên kết hồ sơ", "is-working", "bi-person-check-fill")
+    };
+
+    var initials = string.Join(
+        "",
+        Model.EmployeeName
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .TakeLast(2)
+            .Select(part => part[..1].ToUpperInvariant()));
     if (string.IsNullOrEmpty(initials)) initials = "NV";
+
+    var hasEmail = !string.IsNullOrWhiteSpace(Model.Email);
+    var hasPhone = !string.IsNullOrWhiteSpace(Model.Phone);
 }
+
 <div class="account-detail">
-    <div class="account-detail-identity">
-        <div class="account-detail-avatar" aria-hidden="true">@initials</div>
-        <div class="account-detail-person">
-            <span class="account-detail-eyebrow">HỒ SƠ TÀI KHOẢN</span>
-            <h3>@Model.EmployeeName</h3>
-            <div class="account-detail-subline">
-                <span class="account-detail-username">@@@Model.Username</span>
-                <span class="account-detail-dot" aria-hidden="true"></span>
-                <span>Mã NV #@Model.EmployeeId</span>
+    <!-- HERO ĐỊNH DANH 5★ NAVY & GOLD -->
+    <div class="account-detail-hero-wrap">
+        <div class="account-detail-hero">
+            <div class="account-detail-hero-main">
+                <div class="account-detail-avatar-wrap" aria-hidden="true">
+                    <div class="account-detail-avatar">@initials</div>
+                    <span class="account-detail-presence @(Model.IsActive ? "is-active" : "is-locked")"></span>
+                </div>
+
+                <div class="account-detail-person">
+                    <div class="account-detail-title-row">
+                        <h3>@Model.EmployeeName</h3>
+                        <span class="account-detail-status @(Model.IsActive ? "is-active" : "is-locked")">
+                            <span aria-hidden="true"></span>
+                            @(Model.IsActive ? "Đang hoạt động" : "Đã khóa")
+                        </span>
+                    </div>
+
+                    <div class="account-detail-chips">
+                        <span class="account-detail-chip account-detail-chip--mono" title="Tên đăng nhập Web Admin">
+                            <i class="bi bi-at" aria-hidden="true"></i>@Model.Username
+                        </span>
+                        <span class="account-detail-chip" title="Mã nhân viên liên kết">
+                            <i class="bi bi-person-badge" aria-hidden="true"></i>Mã NV #@Model.EmployeeId
+                        </span>
+                        <span class="account-detail-chip" title="Mã định danh tài khoản">
+                            <i class="bi bi-fingerprint" aria-hidden="true"></i>TK #@Model.AccountId.ToString("D3")
+                        </span>
+                    </div>
+                </div>
             </div>
         </div>
-        <span class="account-detail-status @(Model.IsActive ? "is-active" : "is-locked")"><span aria-hidden="true"></span>@(Model.IsActive ? "Đang hoạt động" : "Đã khóa")</span>
     </div>
 
+    <!-- NỘI DUNG CHI TIẾT 2 KHỐI -->
     <div class="account-detail-body">
+        <!-- KHỐI 1: THÔNG TIN CÔNG VIỆC -->
         <section class="account-detail-section" aria-labelledby="accountDetailWorkTitle">
             <div class="account-detail-section-heading">
-                <span class="account-detail-icon"><i class="bi bi-building" aria-hidden="true"></i></span>
-                <div><h4 id="accountDetailWorkTitle">Thông tin công việc</h4><p>Vị trí và đơn vị hiện tại</p></div>
+                <div class="d-flex align-items-center gap-2.5 min-w-0">
+                    <span class="account-detail-icon">
+                        <i class="bi bi-building-fill" aria-hidden="true"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h4 id="accountDetailWorkTitle">Thông tin công việc</h4>
+                        <p>Đơn vị trực thuộc và vị trí đảm nhiệm hiện tại</p>
+                    </div>
+                </div>
+                <span class="account-detail-emp-badge @empStatusClass">
+                    <i class="bi @empStatusIcon" aria-hidden="true"></i>@empStatusLabel
+                </span>
             </div>
+
             <dl class="account-detail-grid">
-                <div><dt>PHÒNG BAN</dt><dd>@Model.Department</dd></div>
-                <div><dt>CHỨC VỤ</dt><dd>@Model.Position</dd></div>
+                <div class="account-detail-tile account-detail-tile--navy">
+                    <dt><i class="bi bi-diagram-3" aria-hidden="true"></i>Phòng ban</dt>
+                    <dd>@Model.Department</dd>
+                </div>
+                <div class="account-detail-tile account-detail-tile--gold">
+                    <dt><i class="bi bi-briefcase" aria-hidden="true"></i>Chức vụ</dt>
+                    <dd>@Model.Position</dd>
+                </div>
             </dl>
+
+            @if (Model.StartDate.HasValue || hasPhone)
+            {
+                <div class="account-detail-meta-strip">
+                    @if (Model.StartDate.HasValue)
+                    {
+                        <div class="account-detail-meta-item">
+                            <span><i class="bi bi-calendar-check" aria-hidden="true"></i>Ngày vào làm</span>
+                            <strong>@Model.StartDate.Value.ToString("dd/MM/yyyy")</strong>
+                        </div>
+                    }
+                    @if (hasPhone)
+                    {
+                        <div class="account-detail-meta-item">
+                            <span><i class="bi bi-telephone" aria-hidden="true"></i>Điện thoại</span>
+                            <strong class="tabular-nums">@Model.Phone</strong>
+                        </div>
+                    }
+                </div>
+            }
         </section>
 
+        <!-- KHỐI 2: ĐỊNH DANH & PHÂN QUYỀN TÀI KHOẢN -->
         <section class="account-detail-section account-detail-section--login" aria-labelledby="accountDetailLoginTitle">
             <div class="account-detail-section-heading">
-                <span class="account-detail-icon account-detail-icon--gold"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
-                <div><h4 id="accountDetailLoginTitle">Thông tin đăng nhập</h4><p>Vai trò và liên hệ tài khoản</p></div>
+                <div class="d-flex align-items-center gap-2.5 min-w-0">
+                    <span class="account-detail-icon account-detail-icon--gold">
+                        <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h4 id="accountDetailLoginTitle">Định danh &amp; Phân quyền truy cập</h4>
+                        <p>Vai trò RBAC và thông tin đăng nhập Web / Mobile App</p>
+                    </div>
+                </div>
             </div>
+
             <dl class="account-detail-list">
-                <div><dt>Vai trò tài khoản</dt><dd><span class="account-detail-role">@roleName</span></dd></div>
-                <div><dt>Email công vụ</dt><dd class="account-detail-email">@(string.IsNullOrWhiteSpace(Model.Email) ? "Chưa có" : Model.Email)</dd></div>
-                <div><dt>Mã tài khoản</dt><dd>#@Model.AccountId</dd></div>
+                <div class="account-detail-row account-detail-row--role">
+                    <dt>
+                        <i class="bi bi-person-gear" aria-hidden="true"></i>
+                        <span>Vai trò hệ thống</span>
+                    </dt>
+                    <dd>
+                        <div class="account-detail-role-stack">
+                            <span class="role-badge-luxury @roleClass">
+                                <i class="bi @roleIcon" aria-hidden="true"></i>@roleName
+                            </span>
+                            <small class="account-detail-role-scope">@roleScope</small>
+                        </div>
+                    </dd>
+                </div>
+
+                <div class="account-detail-row">
+                    <dt>
+                        <i class="bi bi-terminal" aria-hidden="true"></i>
+                        <span>Tài khoản Web Admin</span>
+                    </dt>
+                    <dd>
+                        <code class="account-detail-code">@@@Model.Username</code>
+                    </dd>
+                </div>
+
+                <div class="account-detail-row">
+                    <dt>
+                        <i class="bi bi-envelope-at" aria-hidden="true"></i>
+                        <span>Email công vụ (App)</span>
+                    </dt>
+                    <dd class="account-detail-email @(!hasEmail ? "is-empty" : null)">
+                        @(hasEmail ? Model.Email : "Chưa thiết lập email công vụ")
+                    </dd>
+                </div>
             </dl>
         </section>
+    </div>
+
+    <!-- CHÂN TRANG THAO TÁC NHANH -->
+    <div class="account-detail-footer">
+        <div class="account-detail-footer-note">
+            <i class="bi bi-shield-check text-success" aria-hidden="true"></i>
+            <span>Đồng bộ kiểm soát truy cập RBAC</span>
+        </div>
+        <div class="account-detail-footer-actions">
+            <button type="button" class="btn btn-light border rounded-pill px-3.5 py-1.5 fw-semibold account-detail-btn-close" data-bs-dismiss="modal">
+                Đóng
+            </button>
+            <button type="button"
+                    class="btn rounded-pill px-3.5 py-1.5 fw-semibold account-detail-btn-edit"
+                    data-account-edit-open
+                    data-account-edit-url="@Url.Action("Edit", "UserAccounts", new { id = Model.AccountId })"
+                    data-account-name="@Model.EmployeeName">
+                <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Chỉnh sửa tài khoản
+            </button>
+        </div>
     </div>
 </div>

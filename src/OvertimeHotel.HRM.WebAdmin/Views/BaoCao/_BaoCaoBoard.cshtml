@@ -924,25 +924,6 @@
                         </tbody>
                     </table>
                 </div>
-                <h3 class="baocao-card-title mt-3">So sánh giữa các quý</h3>
-                <p class="small text-muted">Chênh lệch so với quý liền trước; tỷ lệ phần trăm được so sánh bằng điểm phần trăm.</p>
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle">
-                        <thead><tr><th>Chỉ số</th><th>Đơn vị</th><th class="text-end">Quý 2 − Quý 1</th><th class="text-end">Quý 3 − Quý 2</th><th class="text-end">Quý 4 − Quý 3</th></tr></thead>
-                        <tbody>
-                        @foreach (var metric in group)
-                        {
-                            <tr><th scope="row">@metric.Label</th><td>@(metric.Unit == "%" ? "điểm %" : metric.Unit)</td>
-                            @for (var i = 1; i < metric.Values.Count; i++)
-                            {
-                                var delta = metric.Values[i] - metric.Values[i - 1];
-                                <td class="text-end">@(delta.HasValue ? (delta.Value > 0 ? "+" : "") + delta.Value.ToString("N1").TrimEnd('0').TrimEnd(',', '.') : "—")</td>
-                            }
-                            </tr>
-                        }
-                        </tbody>
-                    </table>
-                </div>
             </section>
         }
     }
