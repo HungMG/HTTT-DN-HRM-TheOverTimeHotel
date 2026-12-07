@@ -39,324 +39,398 @@
     <section class="baocao-panel" data-baocao-panel="bien-dong" hidden="@(tab != "bien-dong")">
         @if (Model.BienDong.SoHoSoThieuNgayThoiViec > 0)
         {
-            <div class="alert alert-warning py-2 px-3 small rounded-3 mb-3">
+            <div class="alert alert-warning py-2 px-3 small rounded-3 mb-0">
                 <i class="bi bi-exclamation-triangle-fill me-1 text-warning"></i>
                 Hệ thống ghi nhận <strong>@Model.BienDong.SoHoSoThieuNgayThoiViec</strong> hồ sơ đã thôi việc nhưng chưa cập nhật ngày thôi việc chính thức. Quân số quá khứ được bảo toàn và không tự động trừ trước ngày vào làm.
             </div>
         }
-        <div class="baocao-kpi-grid">
-            <div class="catalog-kpi-card catalog-kpi-card--allowance shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-box-arrow-in-right"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Tuyển mới trong kỳ</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="tuyen-moi" aria-label="Xem chi tiết Tuyển mới trong kỳ"><span data-count-to="@Model.BienDong.TuyenMoi">@Model.BienDong.TuyenMoi</span> <small>người</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">
-                        @if (!string.IsNullOrEmpty(Model.BienDong.KyTruocLabel))
-                        {
-                            <span>So với @Model.BienDong.KyTruocLabel: <strong class="@(Model.BienDong.TuyenMoiThayDoi >= 0 ? "baocao-up" : "baocao-down")">@(Model.BienDong.TuyenMoiThayDoi >= 0 ? "+" : "")@Model.BienDong.TuyenMoiThayDoi</strong> &bull; </span>
-                        }
-                    </p>
-                </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--deduction shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-box-arrow-right"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Thôi việc trong kỳ</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="thoi-viec" aria-label="Xem chi tiết Thôi việc trong kỳ"><span data-count-to="@Model.BienDong.NghiViec">@Model.BienDong.NghiViec</span> <small>người</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">
-                        @if (!string.IsNullOrEmpty(Model.BienDong.KyTruocLabel))
-                        {
-                            <span>So với @Model.BienDong.KyTruocLabel: <strong class="@(Model.BienDong.NghiViecThayDoi <= 0 ? "baocao-up" : "baocao-down")">@(Model.BienDong.NghiViecThayDoi >= 0 ? "+" : "")@Model.BienDong.NghiViecThayDoi</strong> &bull; </span>
-                        }
-                    </p>
-                </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--bonus shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-people-fill"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">@(isMonthly ? "Nhân sự cuối tháng" : "Nhân sự cuối kỳ")</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="cuoi-ky" aria-label="Danh sách nhân sự cuối kỳ"><span data-count-to="@Model.BienDong.CuoiKy">@Model.BienDong.CuoiKy</span> <small>người</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">Đầu kỳ @Model.BienDong.DauKy · biến động ròng @(Model.BienDong.BienDongRong >= 0 ? "+" : "")@Model.BienDong.BienDongRong</p>
-                </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--allowance shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-graph-down-arrow"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Tỷ lệ thôi việc</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="thoi-viec" aria-label="Xem chi tiết Tỷ lệ thôi việc">@Model.BienDong.TyLeThoiViec.ToString("0.#") <small>%</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">Thôi việc trên quân số bình quân</p>
-                </div>
-            </div>
-        </div>
 
-        <div class="baocao-grid-2">
-            <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">@(Model.KyBaoCao == "QUY" && Model.Quy == null ? "Diễn biến theo quý" : "Diễn biến theo tháng") · @Model.NhanKy</h2></div>
-                <div class="baocao-chart" data-chart="bien-dong-series" style="height:320px"></div>
-            </section>
-            <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Quân số theo phòng ban</h2></div>
-                <div class="baocao-chart" data-chart="bien-dong-phongban" style="height:320px"></div>
-            </section>
-        </div>
+        <div class="baocao-split">
+            @* CARD TRÁI: Bảng thống kê biến động theo phòng ban *@
+            <section class="baocao-split-card">
+                <div class="baocao-split-head">
+                    <h2 class="baocao-split-title">Thống Kê Biến Động Nhân Sự</h2>
+                    <p class="baocao-split-sub">Theo phòng ban &bull; @Model.NhanKy &bull; @Model.PhamViLabel</p>
+                </div>
 
-        <section class="catalog-card shadow-sm">
-            <div class="catalog-toolbar"><h2 class="baocao-card-title">Chi tiết theo phòng ban</h2></div>
-            @if (Model.BienDong.TheoPhongBan.Count == 0)
-            {
-                <div class="baocao-empty"><i class="bi bi-inbox"></i> Không có phòng ban nào phát sinh biến động trong kỳ này.</div>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table baocao-table align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th>Phòng ban</th>
-                                <th class="text-end">Quân số</th>
-                                <th class="text-end">Tuyển mới</th>
-                                <th class="text-end">Thôi việc</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var item in Model.BienDong.TheoPhongBan)
-                            {
+                @if (Model.BienDong.TheoPhongBan.Count == 0)
+                {
+                    <div class="baocao-empty"><i class="bi bi-inbox"></i> Không có phòng ban nào phát sinh biến động trong kỳ này.</div>
+                }
+                else
+                {
+                    <div class="table-responsive baocao-split-table-wrap">
+                        <table class="table baocao-table baocao-modern-table align-middle mb-0">
+                            <thead>
                                 <tr>
-                                    <td>@item.PhongBan</td>
-                                    <td class="text-end">@item.QuanSo</td>
-                                    <td class="text-end baocao-up">@(item.TuyenMoi > 0 ? "+" + item.TuyenMoi : "0")</td>
-                                    <td class="text-end baocao-down">@(item.NghiViec > 0 ? "-" + item.NghiViec : "0")</td>
+                                    <th>Phòng ban</th>
+                                    <th class="text-end">Tuyển mới</th>
+                                    <th class="text-end">Thôi việc</th>
+                                    <th class="text-end">Quân số</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @{ var bdIdx = 1; }
+                                @foreach (var item in Model.BienDong.TheoPhongBan)
+                                {
+                                    var delta = item.TuyenMoi - item.NghiViec;
+                                    <tr class="baocao-focus-row" data-focus-chart="bien-dong-series" data-focus-key="@item.PhongBan" data-focus-label="@item.PhongBan" data-focus-quanso="@item.QuanSo" data-focus-tuyenmoi="@item.TuyenMoi" data-focus-nghiviec="@item.NghiViec">
+                                        <td>
+                                            <div class="baocao-row-primary">@(bdIdx++). @item.PhongBan</div>
+                                            <div class="baocao-row-sub">Ròng: @(delta >= 0 ? "+" : "")@delta &bull; <span class="baocao-row-chart-link">Xem biểu đồ</span></div>
+                                        </td>
+                                        <td class="text-end baocao-up">@(item.TuyenMoi > 0 ? "+" + item.TuyenMoi : "0")</td>
+                                        <td class="text-end baocao-down">@(item.NghiViec > 0 ? "-" + item.NghiViec : "0")</td>
+                                        <td class="text-end baocao-total-cell">@item.QuanSo</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            @* CARD PHẢI: Pastel KPI + Biểu đồ diễn biến *@
+            <section class="baocao-split-card">
+                <div class="baocao-split-head baocao-split-head--row">
+                    <div>
+                        <h2 class="baocao-split-title">@(Model.KyBaoCao == "QUY" && Model.Quy == null ? "Diễn Biến Nhân Sự Theo Quý" : "Diễn Biến Nhân Sự Theo Tháng")</h2>
+                        <p class="baocao-split-accent" data-focus-subtitle="bien-dong-series" data-default-subtitle="@Model.PhamViLabel • @Model.NhanKy">@Model.PhamViLabel &bull; @Model.NhanKy</p>
+                    </div>
+                    <button type="button" class="baocao-reset-focus" data-focus-reset="bien-dong-series" hidden><i class="bi bi-arrow-counterclockwise"></i> Xem tất cả</button>
                 </div>
-            }
+
+                <div class="baocao-pastel-kpis">
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--blue" data-baocao-drill="tuyen-moi" aria-label="Xem chi tiết Tuyển mới trong kỳ">
+                        <span class="baocao-pastel-label">Tuyển mới trong kỳ <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value"><span data-count-to="@Model.BienDong.TuyenMoi">@Model.BienDong.TuyenMoi</span> <small>người</small></strong>
+                        <span class="baocao-pastel-meta">
+                            @if (!string.IsNullOrEmpty(Model.BienDong.KyTruocLabel))
+                            {
+                                <text>So với @Model.BienDong.KyTruocLabel: @(Model.BienDong.TuyenMoiThayDoi >= 0 ? "+" : "")@Model.BienDong.TuyenMoiThayDoi</text>
+                            }
+                            else
+                            {
+                                <text>Nhân sự gia nhập mới</text>
+                            }
+                        </span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--rose" data-baocao-drill="thoi-viec" aria-label="Xem chi tiết Thôi việc trong kỳ">
+                        <span class="baocao-pastel-label">Thôi việc trong kỳ <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value"><span data-count-to="@Model.BienDong.NghiViec">@Model.BienDong.NghiViec</span> <small>người</small></strong>
+                        <span class="baocao-pastel-meta">Tỷ lệ thôi việc: @Model.BienDong.TyLeThoiViec.ToString("0.#")%</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--emerald" data-baocao-drill="cuoi-ky" aria-label="Danh sách nhân sự cuối kỳ">
+                        <span class="baocao-pastel-label">@(isMonthly ? "Nhân sự cuối tháng" : "Nhân sự cuối kỳ") <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value"><span data-count-to="@Model.BienDong.CuoiKy">@Model.BienDong.CuoiKy</span> <small>người</small></strong>
+                        <span class="baocao-pastel-meta">Đầu kỳ @Model.BienDong.DauKy &bull; Ròng @(Model.BienDong.BienDongRong >= 0 ? "+" : "")@Model.BienDong.BienDongRong</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--amber" data-baocao-drill="thoi-viec" aria-label="Xem chi tiết Tỷ lệ thôi việc">
+                        <span class="baocao-pastel-label">Tỷ lệ thôi việc <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value">@Model.BienDong.TyLeThoiViec.ToString("0.#")<small>%</small></strong>
+                        <span class="baocao-pastel-meta">Thôi việc trên quân số bình quân</span>
+                    </button>
+                </div>
+
+                <div class="baocao-chart" data-chart="bien-dong-series" style="height:310px"></div>
+            </section>
+        </div>
+
+        <section class="baocao-split-card">
+            <div class="baocao-split-head">
+                <h2 class="baocao-card-title">Quân số theo phòng ban</h2>
+            </div>
+            <div class="baocao-chart" data-chart="bien-dong-phongban" style="height:300px"></div>
         </section>
     </section>
 
     @* ══════════════════════ 10.2 — CƠ CẤU NHÂN LỰC ══════════════════════ *@
     <section class="baocao-panel" data-baocao-panel="co-cau" hidden="@(tab != "co-cau")">
-        <p class="text-muted small">Người có nghỉ phép trong kỳ có thể đồng thời thuộc nhóm đang làm việc hoặc nghỉ việc. Trạng thái và phòng ban trong quá khứ có thể không còn đầy đủ.</p>
+        <p class="text-muted small mb-0">Người có nghỉ phép trong kỳ có thể đồng thời thuộc nhóm đang làm việc hoặc nghỉ việc. Trạng thái và phòng ban trong quá khứ có thể không còn đầy đủ.</p>
         @if (Model.BienDong.SoHoSoThieuNgayThoiViec > 0)
         {
-            <div class="alert alert-warning">Có @Model.BienDong.SoHoSoThieuNgayThoiViec hồ sơ thôi việc thiếu ngày; quân số có thể chưa chính xác.</div>
+            <div class="alert alert-warning py-2 px-3 small rounded-3 mb-0">Có @Model.BienDong.SoHoSoThieuNgayThoiViec hồ sơ thôi việc thiếu ngày; quân số có thể chưa chính xác.</div>
         }
-        <div class="baocao-kpi-grid">
-            <div class="catalog-kpi-card catalog-kpi-card--allowance shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-people-fill"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">@(isMonthly ? "Nhân sự cuối tháng" : "Nhân sự cuối kỳ")</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="cuoi-ky" aria-label="Danh sách nhân sự cuối kỳ"><span data-count-to="@Model.BienDong.CuoiKy">@Model.BienDong.CuoiKy</span> <small>người</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">Gồm người đang nghỉ phép</p>
-                </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--bonus shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-person-check-fill"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Đang làm việc</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="dang-lam" aria-label="Danh sách nhân sự đang làm việc"><span data-count-to="@Model.CoCau.DangLam">@Model.CoCau.DangLam</span> <small>người</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">
-                        <span>Trạng thái hồ sơ cuối kỳ</span>
-                    </p>
-                </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--allowance shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-airplane"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">@(isMonthly ? "Có nghỉ phép trong tháng" : "Có nghỉ phép trong kỳ")</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="nghi-phep-trong-ky" aria-label="Danh sách nhân viên nghỉ phép trong kỳ"><span data-count-to="@Model.CoCau.CoNghiPhepTrongKy">@Model.CoCau.CoNghiPhepTrongKy</span> <small>người</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">
-                        <span>Đơn đã duyệt</span>
-                    </p>
-                </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--deduction shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-person-dash"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">@(isMonthly ? "Nghỉ việc trong tháng" : "Nghỉ việc trong kỳ")</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="thoi-viec" aria-label="Danh sách nhân viên nghỉ việc trong kỳ"><span data-count-to="@Model.BienDong.NghiViec">@Model.BienDong.NghiViec</span> <small>người</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">
-                        <span>Theo ngày nghỉ việc</span>
-                    </p>
-                </div>
-            </div>
-        </div>
 
-        @* Tỉ lệ cột 1.35 : 1.35 : 1 — hai biểu đồ đầu nhiều lát và tên tiếng Việt dài
-           (9 phòng ban, 8 chức vụ) nên cần bề ngang rộng hơn hẳn ô giới tính chỉ có
-           2 lát. Chia đều ba cột như trước thì chú giải phải cắt cụt chữ. *@
-        <div class="baocao-grid-cocau">
-            <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Theo phòng ban</h2></div>
-                <div class="baocao-chart" data-chart="co-cau-phongban" style="height:320px"></div>
-            </section>
-            <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Theo chức vụ</h2></div>
-                <div class="baocao-chart" data-chart="co-cau-chucvu" style="height:320px"></div>
-            </section>
-            <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Theo giới tính</h2></div>
-                <div class="baocao-chart" data-chart="co-cau-gioitinh" style="height:320px"></div>
-            </section>
-        </div>
+        <div class="baocao-split">
+            @* CARD TRÁI: Cơ cấu nhân sự theo phòng ban *@
+            <section class="baocao-split-card">
+                <div class="baocao-split-head">
+                    <h2 class="baocao-split-title">Cơ Cấu Theo Phòng Ban</h2>
+                    <p class="baocao-split-sub">Phân bổ nhân sự &bull; @Model.NhanKy &bull; @Model.PhamViLabel</p>
+                </div>
 
-        <section class="catalog-card shadow-sm">
-            <div class="catalog-toolbar"><h2 class="baocao-card-title">Cơ cấu theo trạng thái làm việc</h2></div>
-            @if (Model.CoCau.TheoTrangThai.Count == 0)
-            {
-                <div class="baocao-empty"><i class="bi bi-inbox"></i> Chưa có dữ liệu nhân sự trong phạm vi này.</div>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table baocao-table align-middle mb-0">
-                        <thead>
-                            <tr><th>Trạng thái</th><th class="text-end">Số người</th><th class="text-end">Tỷ lệ</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var item in Model.CoCau.TheoTrangThai)
-                            {
-                                <tr>
-                                    <td class="fw-semibold">@item.Nhan</td>
-                                    <td class="text-end">@item.GiaTri</td>
-                                    <td class="text-end">@item.TyLe.ToString("0.#")%</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-        </section>
-    </section>
-
-    @* ══════════════════════ 10.3 — HỌC VẤN, THÂM NIÊN & MỨC LƯƠNG ══════════════════════ *@
-    <section class="baocao-panel" data-baocao-panel="hoc-van" hidden="@(tab != "hoc-van")">
-        <div class="alert alert-light border mb-3">
-            Thống kê nhân viên còn làm việc tại ngày @Model.DenNgay.ToString("dd/MM/yyyy").
-            Phòng ban, chức vụ và trình độ dựa trên hồ sơ hiện tại; dữ liệu quá khứ có thể không đầy đủ.
-        </div>
-        <div class="baocao-kpi-grid">
-            <div class="catalog-kpi-card catalog-kpi-card--allowance shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-mortarboard-fill"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Từ đại học trở lên</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="dai-hoc" aria-label="Xem chi tiết Từ đại học trở lên"><span data-count-to="@Model.HocVanThamNien.SoDaiHocTroLen">@Model.HocVanThamNien.SoDaiHocTroLen</span> <small>người</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">Gồm bậc Đại học và Sau Đại học (chuẩn PRD 10.3)</p>
-                </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--bonus shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-percent"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Tỷ lệ đại học trở lên</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="thong-tin-nhan-su" aria-label="Xem chi tiết Tỷ lệ đại học trở lên">@Model.HocVanThamNien.TyLeDaiHocTroLen.ToString("0.#") <small>%</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">Chỉ số chất lượng nhân sự</p>
-                </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--allowance shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-hourglass-split"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Thâm niên trung bình</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="thong-tin-nhan-su" aria-label="Xem chi tiết Thâm niên trung bình">@Model.HocVanThamNien.ThamNienTrungBinh.ToString("0.#") <small>năm</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">Tính tại mốc @Model.DenNgay.ToString("dd/MM/yyyy")</p>
-                </div>
-            </div>
-            @if (Model.HocVanThamNien.CanViewSalaryInfo)
-            {
-                <div class="catalog-kpi-card catalog-kpi-card--bonus shadow-sm">
-                    <div class="catalog-kpi-icon"><i class="bi bi-cash-stack"></i></div>
-                    <div>
-                        <span class="catalog-kpi-label">Lương cơ bản TB</span>
-                        <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="muc-luong" aria-label="Xem chi tiết Lương cơ bản TB">@(Model.HocVanThamNien.SoNhanSuCoLuong > 0 ? Model.HocVanThamNien.LuongCoBanTrungBinh.ToString("N0") + " đ" : "Chưa có dữ liệu") <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                        <p class="catalog-kpi-desc">
-                            <span>Có lương: @Model.HocVanThamNien.SoNhanSuCoLuong người; chưa có: @Model.HocVanThamNien.SoNhanSuThieuLuong người</span>
-                        </p>
-                    </div>
-                </div>
-            }
-        </div>
-
-        <div class="baocao-grid-2">
-            <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Phân bổ trình độ đào tạo</h2></div>
-                <div class="baocao-chart" data-chart="hoc-van-trinhdo" style="height:340px"></div>
-            </section>
-            <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Phân bổ thâm niên</h2></div>
-                <div class="baocao-chart" data-chart="hoc-van-thamnien" style="height:340px"></div>
-            </section>
-        </div>
-
-        @if (Model.HocVanThamNien.CanViewSalaryInfo && Model.HocVanThamNien.TheoMucLuong.Count > 0)
-        {
-            <div class="baocao-grid-2 mt-3">
-                <section class="catalog-card shadow-sm">
-                    <div class="catalog-toolbar"><h2 class="baocao-card-title">Phân bổ theo dải mức lương cơ bản</h2></div>
-                    <div class="baocao-chart" data-chart="hoc-van-mucluong" style="height:340px"></div>
-                </section>
-                <section class="catalog-card shadow-sm">
-                    <div class="catalog-toolbar d-flex justify-content-between align-items-center">
-                        <h2 class="baocao-card-title">Chi tiết dải mức lương</h2>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="table baocao-table align-middle mb-0">
+                @if (Model.CoCau.TheoPhongBan.Count == 0)
+                {
+                    <div class="baocao-empty"><i class="bi bi-inbox"></i> Chưa có dữ liệu nhân sự trong phạm vi này.</div>
+                }
+                else
+                {
+                    <div class="table-responsive baocao-split-table-wrap">
+                        <table class="table baocao-table baocao-modern-table align-middle mb-0">
                             <thead>
-                                <tr><th>Dải mức lương</th><th class="text-end">Số người</th><th class="text-end">Tỷ lệ</th></tr>
+                                <tr>
+                                    <th>Phòng ban</th>
+                                    <th class="text-end">Tỷ lệ</th>
+                                    <th class="text-end">Số người</th>
+                                </tr>
                             </thead>
                             <tbody>
-                                @foreach (var item in Model.HocVanThamNien.TheoMucLuong)
+                                @{ var ccIdx = 1; }
+                                @foreach (var item in Model.CoCau.TheoPhongBan)
+                                {
+                                    <tr class="baocao-focus-row" data-focus-chart="co-cau-phongban" data-focus-key="@item.Nhan" data-focus-label="@item.Nhan">
+                                        <td>
+                                            <div class="baocao-row-primary">@(ccIdx++). @item.Nhan</div>
+                                            <div class="baocao-row-sub">Chiếm @item.TyLe.ToString("0.#")% &bull; <span class="baocao-row-chart-link">Xem biểu đồ</span></div>
+                                        </td>
+                                        <td class="text-end"><span class="baocao-pill">@item.TyLe.ToString("0.#")%</span></td>
+                                        <td class="text-end baocao-total-cell">@item.GiaTri</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            @* CARD PHẢI: 4 Pastel KPI + Biểu đồ cơ cấu phòng ban *@
+            <section class="baocao-split-card">
+                <div class="baocao-split-head baocao-split-head--row">
+                    <div>
+                        <h2 class="baocao-split-title">Tình Hình Nhân Sự</h2>
+                        <p class="baocao-split-accent" data-focus-subtitle="co-cau-phongban" data-default-subtitle="@Model.PhamViLabel • @Model.NhanKy">@Model.PhamViLabel &bull; @Model.NhanKy</p>
+                    </div>
+                    <button type="button" class="baocao-reset-focus" data-focus-reset="co-cau-phongban" hidden><i class="bi bi-arrow-counterclockwise"></i> Xem tất cả</button>
+                </div>
+
+                <div class="baocao-pastel-kpis">
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--blue" data-baocao-drill="cuoi-ky" aria-label="Danh sách nhân sự cuối kỳ">
+                        <span class="baocao-pastel-label">@(isMonthly ? "Nhân sự cuối tháng" : "Nhân sự cuối kỳ") <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value"><span data-count-to="@Model.BienDong.CuoiKy">@Model.BienDong.CuoiKy</span> <small>người</small></strong>
+                        <span class="baocao-pastel-meta">Gồm người đang nghỉ phép</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--emerald" data-baocao-drill="dang-lam" aria-label="Danh sách nhân sự đang làm việc">
+                        <span class="baocao-pastel-label">Đang làm việc <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value"><span data-count-to="@Model.CoCau.DangLam">@Model.CoCau.DangLam</span> <small>người</small></strong>
+                        <span class="baocao-pastel-meta">Trạng thái hồ sơ cuối kỳ</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--amber" data-baocao-drill="nghi-phep-trong-ky" aria-label="Danh sách nhân viên nghỉ phép trong kỳ">
+                        <span class="baocao-pastel-label">@(isMonthly ? "Nghỉ phép trong tháng" : "Nghỉ phép trong kỳ") <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value"><span data-count-to="@Model.CoCau.CoNghiPhepTrongKy">@Model.CoCau.CoNghiPhepTrongKy</span> <small>người</small></strong>
+                        <span class="baocao-pastel-meta">Đơn đã duyệt</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--rose" data-baocao-drill="thoi-viec" aria-label="Danh sách nhân viên nghỉ việc trong kỳ">
+                        <span class="baocao-pastel-label">@(isMonthly ? "Nghỉ việc trong tháng" : "Nghỉ việc trong kỳ") <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value"><span data-count-to="@Model.BienDong.NghiViec">@Model.BienDong.NghiViec</span> <small>người</small></strong>
+                        <span class="baocao-pastel-meta">Theo ngày nghỉ việc</span>
+                    </button>
+                </div>
+
+                <div class="baocao-chart" data-chart="co-cau-phongban" style="height:310px"></div>
+            </section>
+        </div>
+
+        <div class="baocao-grid-cocau">
+            <section class="baocao-split-card">
+                <div class="baocao-split-head"><h2 class="baocao-card-title">Theo chức vụ</h2></div>
+                <div class="baocao-chart" data-chart="co-cau-chucvu" style="height:300px"></div>
+            </section>
+            <section class="baocao-split-card">
+                <div class="baocao-split-head"><h2 class="baocao-card-title">Theo giới tính</h2></div>
+                <div class="baocao-chart" data-chart="co-cau-gioitinh" style="height:300px"></div>
+            </section>
+            <section class="baocao-split-card">
+                <div class="baocao-split-head"><h2 class="baocao-card-title">Trạng thái làm việc</h2></div>
+                @if (Model.CoCau.TheoTrangThai.Count == 0)
+                {
+                    <div class="baocao-empty"><i class="bi bi-inbox"></i> Chưa có dữ liệu.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table baocao-table baocao-modern-table align-middle mb-0">
+                            <thead>
+                                <tr><th>Trạng thái</th><th class="text-end">Số người</th><th class="text-end">Tỷ lệ</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.CoCau.TheoTrangThai)
                                 {
                                     <tr>
-                                        <td>@item.Nhan</td>
-                                        <td class="text-end fw-semibold">@item.GiaTri</td>
+                                        <td class="fw-semibold">@item.Nhan</td>
+                                        <td class="text-end baocao-total-cell">@item.GiaTri</td>
                                         <td class="text-end">@item.TyLe.ToString("0.#")%</td>
                                     </tr>
                                 }
                             </tbody>
                         </table>
                     </div>
-                </section>
-            </div>
-        }
+                }
+            </section>
+        </div>
+    </section>
 
-        <section class="catalog-card shadow-sm">
-            <div class="catalog-toolbar"><h2 class="baocao-card-title">Chi tiết trình độ</h2></div>
-            @if (Model.HocVanThamNien.TheoTrinhDo.Count == 0)
-            {
-                <div class="baocao-empty"><i class="bi bi-inbox"></i> Chưa có dữ liệu trình độ đào tạo.</div>
-            }
-            else
-            {
+    @* ══════════════════════ 10.3 — HỌC VẤN, THÂM NIÊN & MỨC LƯƠNG ══════════════════════ *@
+    <section class="baocao-panel" data-baocao-panel="hoc-van" hidden="@(tab != "hoc-van")">
+        <div class="alert alert-light border py-2 px-3 small rounded-3 mb-0">
+            Thống kê nhân viên còn làm việc tại ngày @Model.DenNgay.ToString("dd/MM/yyyy").
+            Phòng ban, chức vụ và trình độ dựa trên hồ sơ hiện tại; dữ liệu quá khứ có thể không đầy đủ.
+        </div>
+
+        <div class="baocao-split">
+            @* CARD TRÁI: Chi tiết trình độ đào tạo *@
+            <section class="baocao-split-card">
+                <div class="baocao-split-head">
+                    <h2 class="baocao-split-title">Phân Bổ Trình Độ Đào Tạo</h2>
+                    <p class="baocao-split-sub">Nhân sự đang làm việc &bull; mốc @Model.DenNgay.ToString("dd/MM/yyyy")</p>
+                </div>
+
+                @if (Model.HocVanThamNien.TheoTrinhDo.Count == 0)
+                {
+                    <div class="baocao-empty"><i class="bi bi-inbox"></i> Chưa có dữ liệu trình độ đào tạo.</div>
+                }
+                else
+                {
+                    <div class="table-responsive baocao-split-table-wrap">
+                        <table class="table baocao-table baocao-modern-table align-middle mb-0">
+                            <thead>
+                                <tr><th>Trình độ</th><th class="text-end">Tỷ lệ</th><th class="text-end">Số người</th></tr>
+                            </thead>
+                            <tbody>
+                                @{ var hvIdx = 1; }
+                                @foreach (var item in Model.HocVanThamNien.TheoTrinhDo)
+                                {
+                                    <tr class="baocao-focus-row" data-focus-chart="hoc-van-trinhdo" data-focus-key="@item.Nhan" data-focus-label="@item.Nhan">
+                                        <td>
+                                            <div class="baocao-row-primary">@(hvIdx++). @item.Nhan</div>
+                                            <div class="baocao-row-sub">Tỷ trọng @item.TyLe.ToString("0.#")% &bull; <span class="baocao-row-chart-link">Xem biểu đồ</span></div>
+                                        </td>
+                                        <td class="text-end"><span class="baocao-pill">@item.TyLe.ToString("0.#")%</span></td>
+                                        <td class="text-end baocao-total-cell">@item.GiaTri</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            @* CARD PHẢI: Pastel KPIs + Biểu đồ trình độ *@
+            <section class="baocao-split-card">
+                <div class="baocao-split-head baocao-split-head--row">
+                    <div>
+                        <h2 class="baocao-split-title">Chất Lượng &amp; Thâm Niên Nhân Sự</h2>
+                        <p class="baocao-split-accent" data-focus-subtitle="hoc-van-trinhdo" data-default-subtitle="@Model.PhamViLabel • @Model.NhanKy">@Model.PhamViLabel &bull; @Model.NhanKy</p>
+                    </div>
+                    <button type="button" class="baocao-reset-focus" data-focus-reset="hoc-van-trinhdo" hidden><i class="bi bi-arrow-counterclockwise"></i> Xem tất cả</button>
+                </div>
+
+                <div class="baocao-pastel-kpis">
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--blue" data-baocao-drill="dai-hoc" aria-label="Xem chi tiết Từ đại học trở lên">
+                        <span class="baocao-pastel-label">Từ đại học trở lên <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value"><span data-count-to="@Model.HocVanThamNien.SoDaiHocTroLen">@Model.HocVanThamNien.SoDaiHocTroLen</span> <small>người</small></strong>
+                        <span class="baocao-pastel-meta">Đại học &amp; Sau Đại học</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--emerald" data-baocao-drill="thong-tin-nhan-su" aria-label="Xem chi tiết Tỷ lệ đại học trở lên">
+                        <span class="baocao-pastel-label">Tỷ lệ đại học trở lên <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value">@Model.HocVanThamNien.TyLeDaiHocTroLen.ToString("0.#")<small>%</small></strong>
+                        <span class="baocao-pastel-meta">Chỉ số chất lượng nhân sự</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--amber" data-baocao-drill="thong-tin-nhan-su" aria-label="Xem chi tiết Thâm niên trung bình">
+                        <span class="baocao-pastel-label">Thâm niên trung bình <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value">@Model.HocVanThamNien.ThamNienTrungBinh.ToString("0.#") <small>năm</small></strong>
+                        <span class="baocao-pastel-meta">Tính tại @Model.DenNgay.ToString("dd/MM/yyyy")</span>
+                    </button>
+                    @if (Model.HocVanThamNien.CanViewSalaryInfo)
+                    {
+                        <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--rose" data-baocao-drill="muc-luong" aria-label="Xem chi tiết Lương cơ bản TB">
+                            <span class="baocao-pastel-label">Lương cơ bản TB <i class="bi bi-box-arrow-up-right"></i></span>
+                            <strong class="baocao-pastel-value">@(Model.HocVanThamNien.SoNhanSuCoLuong > 0 ? Model.HocVanThamNien.LuongCoBanTrungBinh.ToString("N0") + " đ" : "Chưa có")</strong>
+                            <span class="baocao-pastel-meta">Có lương: @Model.HocVanThamNien.SoNhanSuCoLuong &bull; Thiếu: @Model.HocVanThamNien.SoNhanSuThieuLuong</span>
+                        </button>
+                    }
+                </div>
+
+                <div class="baocao-chart" data-chart="hoc-van-trinhdo" style="height:300px"></div>
+            </section>
+        </div>
+
+        <div class="baocao-split">
+            <section class="baocao-split-card">
+                <div class="baocao-split-head">
+                    <h2 class="baocao-card-title">Chi tiết thâm niên</h2>
+                </div>
                 <div class="table-responsive">
-                    <table class="table baocao-table align-middle mb-0">
-                        <thead>
-                            <tr><th>Trình độ</th><th class="text-end">Số người</th><th class="text-end">Tỷ lệ</th></tr>
-                        </thead>
+                    <table class="table baocao-table baocao-modern-table align-middle mb-0">
+                        <thead><tr><th>Thâm niên</th><th class="text-end">Tỷ lệ</th><th class="text-end">Số người</th></tr></thead>
                         <tbody>
-                            @foreach (var item in Model.HocVanThamNien.TheoTrinhDo)
+                            @foreach (var item in Model.HocVanThamNien.TheoThamNien)
                             {
-                                <tr>
-                                    <td>@item.Nhan</td>
-                                    <td class="text-end">@item.GiaTri</td>
+                                <tr class="baocao-focus-row" data-focus-chart="hoc-van-thamnien" data-focus-key="@item.Nhan" data-focus-label="@item.Nhan">
+                                    <td>
+                                        <div class="baocao-row-primary">@item.Nhan</div>
+                                        <div class="baocao-row-sub"><span class="baocao-row-chart-link">Xem biểu đồ</span></div>
+                                    </td>
                                     <td class="text-end">@item.TyLe.ToString("0.#")%</td>
+                                    <td class="text-end baocao-total-cell">@item.GiaTri</td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
-            }
-        </section>
-        <section class="catalog-card shadow-sm mt-3">
-            <div class="catalog-toolbar"><h2 class="baocao-card-title">Chi tiết thâm niên</h2></div>
-            <div class="table-responsive"><table class="table baocao-table align-middle mb-0">
-                <thead><tr><th>Thâm niên</th><th class="text-end">Số người</th><th class="text-end">Tỷ lệ</th></tr></thead>
-                <tbody>@foreach (var item in Model.HocVanThamNien.TheoThamNien)
-                {
-                    <tr><td>@item.Nhan</td><td class="text-end">@item.GiaTri</td><td class="text-end">@item.TyLe.ToString("0.#")%</td></tr>
-                }</tbody>
-            </table></div>
-        </section>
+            </section>
+            <section class="baocao-split-card">
+                <div class="baocao-split-head baocao-split-head--row">
+                    <div>
+                        <h2 class="baocao-card-title">Phân bổ thâm niên</h2>
+                        <p class="baocao-split-accent" data-focus-subtitle="hoc-van-thamnien" data-default-subtitle="Tất cả nhóm thâm niên">Tất cả nhóm thâm niên</p>
+                    </div>
+                    <button type="button" class="baocao-reset-focus" data-focus-reset="hoc-van-thamnien" hidden><i class="bi bi-arrow-counterclockwise"></i> Xem tất cả</button>
+                </div>
+                <div class="baocao-chart" data-chart="hoc-van-thamnien" style="height:300px"></div>
+            </section>
+        </div>
 
+        @if (Model.HocVanThamNien.CanViewSalaryInfo && Model.HocVanThamNien.TheoMucLuong.Count > 0)
+        {
+            <div class="baocao-split">
+                <section class="baocao-split-card">
+                    <div class="baocao-split-head">
+                        <h2 class="baocao-card-title">Chi tiết dải mức lương</h2>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table baocao-table baocao-modern-table align-middle mb-0">
+                            <thead>
+                                <tr><th>Dải mức lương</th><th class="text-end">Tỷ lệ</th><th class="text-end">Số người</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.HocVanThamNien.TheoMucLuong)
+                                {
+                                    <tr class="baocao-focus-row" data-focus-chart="hoc-van-mucluong" data-focus-key="@item.Nhan" data-focus-label="@item.Nhan">
+                                        <td>
+                                            <div class="baocao-row-primary">@item.Nhan</div>
+                                            <div class="baocao-row-sub"><span class="baocao-row-chart-link">Xem biểu đồ</span></div>
+                                        </td>
+                                        <td class="text-end">@item.TyLe.ToString("0.#")%</td>
+                                        <td class="text-end baocao-total-cell">@item.GiaTri</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="baocao-split-card">
+                    <div class="baocao-split-head baocao-split-head--row">
+                        <div>
+                            <h2 class="baocao-card-title">Phân bổ theo dải mức lương cơ bản</h2>
+                            <p class="baocao-split-accent" data-focus-subtitle="hoc-van-mucluong" data-default-subtitle="Tất cả dải mức lương">Tất cả dải mức lương</p>
+                        </div>
+                        <button type="button" class="baocao-reset-focus" data-focus-reset="hoc-van-mucluong" hidden><i class="bi bi-arrow-counterclockwise"></i> Xem tất cả</button>
+                    </div>
+                    <div class="baocao-chart" data-chart="hoc-van-mucluong" style="height:300px"></div>
+                </section>
+            </div>
+        }
     </section>
 
     @* ══════════════════════ 10.4 — ĐỐI SOÁT QUỸ LƯƠNG ══════════════════════
@@ -364,51 +438,7 @@
     @if (Model.CanViewPayrollFund)
     {
         <section class="baocao-panel" data-baocao-panel="quy-luong" hidden="@(tab != "quy-luong")">
-            <div class="baocao-kpi-grid">
-                <div class="catalog-kpi-card catalog-kpi-card--allowance shadow-sm">
-                    <div class="catalog-kpi-icon"><i class="bi bi-wallet2"></i></div>
-                    <div>
-                        <span class="catalog-kpi-label">Tổng lương đã tính</span>
-                        <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="phieu-luong" aria-label="Xem chi tiết Tổng lương đã tính">@Model.QuyLuong.ThucChiGross.ToString(Money) <small>đ</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                        <p class="catalog-kpi-desc">Lương công + tăng ca + phụ cấp + thưởng</p>
-                    </div>
-                </div>
-                <div class="catalog-kpi-card catalog-kpi-card--bonus shadow-sm">
-                    <div class="catalog-kpi-icon"><i class="bi bi-cash-stack"></i></div>
-                    <div>
-                        <span class="catalog-kpi-label">Thực nhận đã tính</span>
-                        <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="thuc-nhan" aria-label="Xem chi tiết Thực nhận đã tính">@Model.QuyLuong.ThucChi.ToString(Money) <small>đ</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                        <p class="catalog-kpi-desc">
-                            Sau khấu trừ, gồm cả phiếu nháp · @Model.QuyLuong.SoPhieuLuong phiếu &bull;
-                            <a href="javascript:void(0)" class="text-decoration-none fw-semibold" data-baocao-drill="thuc-nhan"><i class="bi bi-zoom-in"></i> Chi tiết</a>
-                        </p>
-                    </div>
-                </div>
-                <div class="catalog-kpi-card catalog-kpi-card--allowance shadow-sm">
-                    <div class="catalog-kpi-icon"><i class="bi bi-bullseye"></i></div>
-                    <div>
-                        <span class="catalog-kpi-label">@Model.QuyLuong.NhanDinhMucThamChieu</span>
-                        <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="dinh-muc" aria-label="Xem chi tiết định mức lương">@Model.QuyLuong.NganSachThamChieu.ToString(Money) <small>đ</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                        <p class="catalog-kpi-desc">@Model.QuyLuong.SoHopDong hợp đồng hiệu lực trong @Model.QuyLuong.SoThangTrongKy tháng</p>
-                    </div>
-                </div>
-                <div class="catalog-kpi-card @(Model.QuyLuong.VuotNguong ? "catalog-kpi-card--deduction" : "catalog-kpi-card--bonus") shadow-sm">
-                    <div class="catalog-kpi-icon"><i class="bi bi-speedometer2"></i></div>
-                    <div>
-                        <span class="catalog-kpi-label">Tỷ lệ so với định mức</span>
-                        <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="dinh-muc" aria-label="Xem căn cứ định mức">@Model.QuyLuong.PhanTramGiaiNgan.ToString("0.#") <small>%</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                        <p class="catalog-kpi-desc">
-                            Chênh lệch @Model.QuyLuong.ChenhLech.ToString(Money) đ
-                            @if (Model.QuyLuong.VuotNguong)
-                            {
-                                <text> · </text><strong class="baocao-danger">Vượt định mức</strong>
-                            }
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
                 <span class="badge bg-success-subtle text-success border border-success-subtle py-1 px-2">
                     <i class="bi bi-check-circle me-1"></i>@Model.QuyLuong.SoPhieuDaDuyet phiếu đã duyệt (@Model.QuyLuong.ThucChiGrossDaDuyet.ToString(Money) đ)
                 </span>
@@ -424,79 +454,152 @@
                 }
             </div>
 
-            <p class="small text-muted">Phiếu đánh dấu đã thanh toán: @Model.QuyLuong.SoPhieuDanhDauDaThanhToan phiếu, thực nhận @Model.QuyLuong.LuongDanhDauDaThanhToan.ToString(Money) đ. Trạng thái này cần đối chiếu chứng từ chuyển tiền thực tế.</p>
+            <p class="small text-muted mb-0">Phiếu đánh dấu đã thanh toán: @Model.QuyLuong.SoPhieuDanhDauDaThanhToan phiếu, thực nhận @Model.QuyLuong.LuongDanhDauDaThanhToan.ToString(Money) đ. Trạng thái này cần đối chiếu chứng từ chuyển tiền thực tế.</p>
             @if (!string.IsNullOrEmpty(Model.QuyLuong.GhiChuPhuongPhap))
             {
-                <div class="baocao-note @(Model.QuyLuong.SoNhanSuThieuCanCuLuong > 0 ? "alert alert-warning" : "")">
+                <div class="baocao-note @(Model.QuyLuong.SoNhanSuThieuCanCuLuong > 0 ? "alert alert-warning mb-0" : "")">
                     <i class="bi bi-info-circle-fill"></i> @Model.QuyLuong.GhiChuPhuongPhap
                 </div>
             }
 
-            <div class="baocao-grid-2">
-                <section class="catalog-card shadow-sm">
-                    <div class="catalog-toolbar">
-                        <h2 class="baocao-card-title">
-                            @(Model.KyBaoCao == "QUY" && Model.Quy == null ? "Định mức và lương đã tính theo quý" : "Định mức và lương đã tính theo tháng")
-                        </h2>
+            <div class="baocao-split">
+                @* CARD TRÁI: Đối soát quỹ lương theo phòng ban *@
+                <section class="baocao-split-card">
+                    <div class="baocao-split-head">
+                        <h2 class="baocao-split-title">Đối Soát Quỹ Lương Theo Phòng Ban</h2>
+                        <p class="baocao-split-sub">@Model.NhanKy &bull; @Model.PhamViLabel &bull; @Model.QuyLuong.SoPhieuLuong phiếu lương</p>
                     </div>
-                    <div class="baocao-chart" data-chart="quy-luong-series" style="height:340px"></div>
+
+                    @if (Model.QuyLuong.TheoPhongBan.Count == 0)
+                    {
+                        <div class="baocao-empty"><i class="bi bi-inbox"></i> Chưa có phiếu lương nào trong kỳ này.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive baocao-split-table-wrap">
+                            <table class="table baocao-table baocao-modern-table align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Phòng ban</th>
+                                        <th class="text-end">Định mức</th>
+                                        <th class="text-end">Chênh lệch</th>
+                                        <th class="text-end">Lương đã tính</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @{ var qlIdx = 1; }
+                                    @foreach (var item in Model.QuyLuong.TheoPhongBan)
+                                    {
+                                        <tr class="baocao-focus-row" data-focus-chart="quy-luong-series" data-focus-key="@item.PhongBan" data-focus-label="@item.PhongBan" data-focus-ngansach="@item.NganSach" data-focus-thucchi="@item.ThucChi">
+                                            <td>
+                                                <div class="baocao-row-primary">@(qlIdx++). @item.PhongBan</div>
+                                                <div class="baocao-row-sub">@(item.ChenhLech > 0 ? "Vượt định mức" : "Trong định mức") &bull; <span class="baocao-row-chart-link">Xem biểu đồ</span></div>
+                                            </td>
+                                            <td class="text-end">@item.NganSach.ToString(Money)đ</td>
+                                            <td class="text-end @(item.ChenhLech > 0 ? "baocao-danger" : "baocao-up")">@(item.ChenhLech > 0 ? "+" : "")@item.ChenhLech.ToString(Money)đ</td>
+                                            <td class="text-end baocao-total-cell">@item.ThucChi.ToString(Money)đ</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
                 </section>
-                <section class="catalog-card shadow-sm">
-                    <div class="catalog-toolbar"><h2 class="baocao-card-title">Chi phí lương theo phòng ban</h2></div>
-                    <div class="baocao-chart" data-chart="quy-luong-phongban" style="height:340px"></div>
+
+                @* CARD PHẢI: Pastel KPI + Biểu đồ định mức & lương đã tính *@
+                <section class="baocao-split-card">
+                    <div class="baocao-split-head baocao-split-head--row">
+                        <div>
+                            <h2 class="baocao-split-title">@(Model.KyBaoCao == "QUY" && Model.Quy == null ? "Định Mức & Quỹ Lương Theo Quý" : "Định Mức & Quỹ Lương Theo Tháng")</h2>
+                            <p class="baocao-split-accent" data-focus-subtitle="quy-luong-series" data-default-subtitle="@(Model.QuyLuong.VuotNguong ? "Cảnh báo vượt định mức tham chiếu" : "Tổng hợp quỹ lương " + Model.NhanKy)">@(Model.QuyLuong.VuotNguong ? "Cảnh báo vượt định mức tham chiếu" : "Tổng hợp quỹ lương " + Model.NhanKy)</p>
+                        </div>
+                        <button type="button" class="baocao-reset-focus" data-focus-reset="quy-luong-series" hidden><i class="bi bi-arrow-counterclockwise"></i> Xem tất cả</button>
+                    </div>
+
+                    <div class="baocao-pastel-kpis">
+                        <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--blue" data-baocao-drill="phieu-luong" aria-label="Xem chi tiết Tổng lương đã tính">
+                            <span class="baocao-pastel-label">Tổng lương đã tính <i class="bi bi-box-arrow-up-right"></i></span>
+                            <strong class="baocao-pastel-value">@Model.QuyLuong.ThucChiGross.ToString(Money)<small>đ</small></strong>
+                            <span class="baocao-pastel-meta">Lương công + tăng ca + phụ cấp + thưởng</span>
+                        </button>
+                        <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--emerald" data-baocao-drill="thuc-nhan" aria-label="Xem chi tiết Thực nhận đã tính">
+                            <span class="baocao-pastel-label">Thực nhận đã tính <i class="bi bi-box-arrow-up-right"></i></span>
+                            <strong class="baocao-pastel-value">@Model.QuyLuong.ThucChi.ToString(Money)<small>đ</small></strong>
+                            <span class="baocao-pastel-meta">Sau khấu trừ &bull; @Model.QuyLuong.SoPhieuLuong phiếu</span>
+                        </button>
+                        <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--amber" data-baocao-drill="dinh-muc" aria-label="Xem chi tiết định mức lương">
+                            <span class="baocao-pastel-label">@Model.QuyLuong.NhanDinhMucThamChieu <i class="bi bi-box-arrow-up-right"></i></span>
+                            <strong class="baocao-pastel-value">@Model.QuyLuong.NganSachThamChieu.ToString(Money)<small>đ</small></strong>
+                            <span class="baocao-pastel-meta">@Model.QuyLuong.SoHopDong hợp đồng / @Model.QuyLuong.SoThangTrongKy tháng</span>
+                        </button>
+                        <button type="button" class="baocao-pastel-kpi @(Model.QuyLuong.VuotNguong ? "baocao-pastel-kpi--rose" : "baocao-pastel-kpi--emerald")" data-baocao-drill="dinh-muc" aria-label="Xem căn cứ định mức">
+                            <span class="baocao-pastel-label">Tỷ lệ so với định mức <i class="bi bi-box-arrow-up-right"></i></span>
+                            <strong class="baocao-pastel-value">@Model.QuyLuong.PhanTramGiaiNgan.ToString("0.#")<small>%</small></strong>
+                            <span class="baocao-pastel-meta">Chênh lệch @Model.QuyLuong.ChenhLech.ToString(Money)đ</span>
+                        </button>
+                    </div>
+
+                    <div class="baocao-chart" data-chart="quy-luong-series" style="height:310px"></div>
                 </section>
             </div>
 
             @* ══════════ TÍNH NĂNG 1: PHÂN RÃ CƠ CẤU QUỸ LƯƠNG THEO TỪNG THÀNH PHẦN ══════════ *@
-            <div class="baocao-grid-2">
-                <section class="catalog-card shadow-sm">
-                    <div class="catalog-toolbar">
-                        <h2 class="baocao-card-title"><i class="bi bi-pie-chart me-1"></i> Cơ cấu thành phần quỹ lương</h2>
-                    </div>
-                    <div class="baocao-chart" data-chart="quy-luong-cocau" style="height:340px"></div>
-                </section>
-                <section class="catalog-card shadow-sm">
-                    <div class="catalog-toolbar">
+            <div class="baocao-split">
+                <section class="baocao-split-card">
+                    <div class="baocao-split-head">
                         <h2 class="baocao-card-title"><i class="bi bi-list-columns-reverse me-1"></i> Bóc tách chi phí lương (Gross)</h2>
                     </div>
                     <div class="table-responsive">
-                        <table class="table baocao-table align-middle mb-0">
+                        <table class="table baocao-table baocao-modern-table align-middle mb-0">
                             <thead>
                                 <tr>
                                     <th>Khoản mục chi</th>
-                                    <th class="text-end">Số tiền</th>
                                     <th class="text-end">Tỷ trọng</th>
-                                    <th>Ý nghĩa & Ghi chú</th>
+                                    <th class="text-end">Số tiền</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach (var item in Model.QuyLuong.CoCauThanhPhan.DanhSach)
                                 {
-                                    <tr>
-                                        <td class="fw-semibold">
-                                            <span class="d-inline-block rounded-circle me-1" style="width:10px;height:10px;background-color:@item.MauSac"></span>
-                                            @item.TenThanhPhan
+                                    <tr class="baocao-focus-row" data-focus-chart="quy-luong-cocau" data-focus-key="@item.TenThanhPhan" data-focus-label="@item.TenThanhPhan">
+                                        <td>
+                                            <div class="baocao-row-primary">
+                                                <span class="d-inline-block rounded-circle me-1" style="width:10px;height:10px;background-color:@item.MauSac"></span>
+                                                @item.TenThanhPhan
+                                            </div>
+                                            <div class="baocao-row-sub">@item.MoTa &bull; <span class="baocao-row-chart-link">Xem biểu đồ</span></div>
                                         </td>
-                                        <td class="text-end fw-bold">@item.SoTien.ToString(Money) đ</td>
-                                        <td class="text-end">
-                                            <span class="badge bg-light text-dark border">@item.TyTrong.ToString("0.0") %</span>
-                                        </td>
-                                        <td class="small text-muted">@item.MoTa</td>
+                                        <td class="text-end"><span class="badge bg-light text-dark border">@item.TyTrong.ToString("0.0")%</span></td>
+                                        <td class="text-end baocao-total-cell">@item.SoTien.ToString(Money)đ</td>
                                     </tr>
                                 }
                             </tbody>
                             <tfoot>
                                 <tr class="table-light fw-bold">
                                     <td>Tổng chi phí gộp (Gross)</td>
-                                    <td class="text-end text-primary">@Model.QuyLuong.CoCauThanhPhan.TongGross.ToString(Money) đ</td>
-                                    <td class="text-end"><span class="badge bg-primary text-white">100.0 %</span></td>
-                                    <td class="small text-muted">Lương công + tăng ca + phụ cấp + thưởng</td>
+                                    <td class="text-end"><span class="badge bg-primary text-white">100.0%</span></td>
+                                    <td class="text-end text-primary">@Model.QuyLuong.CoCauThanhPhan.TongGross.ToString(Money)đ</td>
                                 </tr>
                             </tfoot>
                         </table>
                     </div>
                 </section>
+                <section class="baocao-split-card">
+                    <div class="baocao-split-head baocao-split-head--row">
+                        <div>
+                            <h2 class="baocao-card-title"><i class="bi bi-bar-chart me-1"></i> Cơ cấu thành phần quỹ lương</h2>
+                            <p class="baocao-split-accent" data-focus-subtitle="quy-luong-cocau" data-default-subtitle="Tất cả khoản mục chi">Tất cả khoản mục chi</p>
+                        </div>
+                        <button type="button" class="baocao-reset-focus" data-focus-reset="quy-luong-cocau" hidden><i class="bi bi-arrow-counterclockwise"></i> Xem tất cả</button>
+                    </div>
+                    <div class="baocao-chart" data-chart="quy-luong-cocau" style="height:320px"></div>
+                </section>
             </div>
+
+            <section class="baocao-split-card">
+                <div class="baocao-split-head"><h2 class="baocao-card-title">Chi phí lương theo phòng ban</h2></div>
+                <div class="baocao-chart" data-chart="quy-luong-phongban" style="height:310px"></div>
+            </section>
 
             @* ══════════ TÍNH NĂNG 2: TỰ ĐỘNG PHÂN TÍCH NGUYÊN NHÂN CHÊNH LỆCH ══════════ *@
             <section class="catalog-card shadow-sm">
@@ -638,32 +741,51 @@
                 </div>
             </section>
 
-            <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Đối soát theo phòng ban</h2></div>
-                @if (Model.QuyLuong.TheoPhongBan.Count == 0)
+        </section>
+    }
+
+    @* ══════════════════════ 10.5 — CHUYÊN CẦN & VI PHẠM ══════════════════════ *@
+    <section class="baocao-panel" data-baocao-panel="chuyen-can" hidden="@(tab != "chuyen-can")">
+        <p class="baocao-note mb-0">Chỉ xét ca đã công bố và kết thúc. Nghỉ được duyệt: @Model.ChuyenCan.SoCaNghiDuocDuyet ca;
+            thiếu quẹt cần đối soát: @Model.ChuyenCan.SoCaThieuQuet ca. Hai nhóm này không tính vào mẫu số chuyên cần.</p>
+        @{ var viPham = Model.ChuyenCan.DiTre + Model.ChuyenCan.VeSom + Model.ChuyenCan.TreVaSom; }
+
+        <div class="baocao-split">
+            @* CARD TRÁI: Xếp hạng vi phạm kỷ luật *@
+            <section class="baocao-split-card">
+                <div class="baocao-split-head">
+                    <h2 class="baocao-split-title">Xếp Hạng Vi Phạm Kỷ Luật</h2>
+                    <p class="baocao-split-sub">Top 10 nhân sự vi phạm &bull; @Model.NhanKy &bull; @Model.PhamViLabel</p>
+                </div>
+
+                @if (Model.ChuyenCan.XepHangViPham.Count == 0)
                 {
-                    <div class="baocao-empty"><i class="bi bi-inbox"></i> Chưa có phiếu lương nào trong kỳ này.</div>
+                    <div class="baocao-empty"><i class="bi bi-emoji-smile"></i> Không có lượt vi phạm nào trong kỳ.</div>
                 }
                 else
                 {
-                    <div class="table-responsive">
-                        <table class="table baocao-table align-middle mb-0">
+                    <div class="table-responsive baocao-split-table-wrap">
+                        <table class="table baocao-table baocao-modern-table align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th>Phòng ban</th>
-                                    <th class="text-end">Định mức</th>
-                                    <th class="text-end">Lương đã tính (gộp)</th>
-                                    <th class="text-end">Chênh lệch</th>
+                                    <th>Nhân viên</th>
+                                    <th class="text-end">Phút trễ</th>
+                                    <th class="text-end">Phút sớm</th>
+                                    <th class="text-end">Số lần</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var item in Model.QuyLuong.TheoPhongBan)
+                                @{ var rank = 1; }
+                                @foreach (var item in Model.ChuyenCan.XepHangViPham)
                                 {
-                                    <tr>
-                                        <td>@item.PhongBan</td>
-                                        <td class="text-end">@item.NganSach.ToString(Money)</td>
-                                        <td class="text-end">@item.ThucChi.ToString(Money)</td>
-                                        <td class="text-end @(item.ChenhLech > 0 ? "baocao-danger" : "baocao-up")">@item.ChenhLech.ToString(Money)</td>
+                                    <tr class="baocao-focus-row" data-focus-chart="chuyen-can-series" data-focus-key="@item.HoTen" data-focus-label="@item.HoTen" data-focus-solan="@item.SoLanViPham" data-focus-tre="@item.TongPhutTre" data-focus-som="@item.TongPhutVeSom">
+                                        <td>
+                                            <div class="baocao-row-primary">@(rank++). @item.HoTen</div>
+                                            <div class="baocao-row-sub">@item.PhongBan &bull; <span class="baocao-row-chart-link">Xem biểu đồ</span></div>
+                                        </td>
+                                        <td class="text-end">@item.TongPhutTre phút</td>
+                                        <td class="text-end">@item.TongPhutVeSom phút</td>
+                                        <td class="text-end"><span class="baocao-pill baocao-pill--danger">@item.SoLanViPham lần</span></td>
                                     </tr>
                                 }
                             </tbody>
@@ -671,114 +793,60 @@
                     </div>
                 }
             </section>
-        </section>
-    }
 
-    @* ══════════════════════ 10.5 — CHUYÊN CẦN & VI PHẠM ══════════════════════ *@
-    <section class="baocao-panel" data-baocao-panel="chuyen-can" hidden="@(tab != "chuyen-can")">
-        <p class="baocao-note">Chỉ xét ca đã công bố và kết thúc. Nghỉ được duyệt: @Model.ChuyenCan.SoCaNghiDuocDuyet ca;
-            thiếu quẹt cần đối soát: @Model.ChuyenCan.SoCaThieuQuet ca. Hai nhóm này không tính vào mẫu số chuyên cần.</p>
-        <div class="baocao-kpi-grid">
-            <div class="catalog-kpi-card catalog-kpi-card--allowance shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-fingerprint"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Tỷ lệ chuyên cần</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="chuyen-can" aria-label="Xem chi tiết Tỷ lệ chuyên cần">@Model.ChuyenCan.TyLeChuyenCan.ToString("0.#") <small>%</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">Đúng giờ trên tổng lượt chấm công</p>
+            @* CARD PHẢI: Pastel KPI + Biểu đồ chuyên cần *@
+            <section class="baocao-split-card">
+                <div class="baocao-split-head baocao-split-head--row">
+                    <div>
+                        <h2 class="baocao-split-title">Chuyên Cần &amp; Vi Phạm Theo @(Model.KyBaoCao == "QUY" && Model.Quy == null ? "Quý" : "Tháng")</h2>
+                        <p class="baocao-split-accent" data-focus-subtitle="chuyen-can-series" data-default-subtitle="@Model.PhamViLabel • @Model.NhanKy">@Model.PhamViLabel &bull; @Model.NhanKy</p>
+                    </div>
+                    <button type="button" class="baocao-reset-focus" data-focus-reset="chuyen-can-series" hidden><i class="bi bi-arrow-counterclockwise"></i> Xem tất cả</button>
                 </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--bonus shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-check2-circle"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Lượt đúng giờ</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="dung-gio" aria-label="Xem chi tiết Lượt đúng giờ"><span data-count-to="@Model.ChuyenCan.DungGio">@Model.ChuyenCan.DungGio</span> <small>lượt</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">Trên tổng @Model.ChuyenCan.TongBanGhi lượt trong kỳ</p>
-                </div>
-            </div>
-            @{ var viPham = Model.ChuyenCan.DiTre + Model.ChuyenCan.VeSom + Model.ChuyenCan.TreVaSom; }
-            <div class="catalog-kpi-card catalog-kpi-card--deduction shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-exclamation-triangle"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Lượt vi phạm</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="vi-pham" aria-label="Xem chi tiết Lượt vi phạm"><span data-count-to="@viPham">@viPham</span> <small>lượt</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">
-                        Trễ @Model.ChuyenCan.DiTre · sớm @Model.ChuyenCan.VeSom &bull;
-                        <a href="javascript:void(0)" class="text-decoration-none fw-semibold" data-baocao-drill="vi-pham"><i class="bi bi-zoom-in"></i> Chi tiết</a>
-                    </p>
-                </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--allowance shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-clock-history"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Tổng giờ tăng ca</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="tang-ca" aria-label="Xem chi tiết Tổng giờ tăng ca">@Model.ChuyenCan.TongGioOt.ToString("0.#") <small>giờ</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">Trễ @Model.ChuyenCan.TongPhutTre phút · sớm @Model.ChuyenCan.TongPhutVeSom phút</p>
-                </div>
-            </div>
-        </div>
 
-        <div class="baocao-grid-2">
-            <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Chuyên cần và vi phạm theo @(Model.KyBaoCao == "QUY" && Model.Quy == null ? "quý" : "tháng")</h2></div>
+                <div class="baocao-pastel-kpis">
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--blue" data-baocao-drill="chuyen-can" aria-label="Xem chi tiết Tỷ lệ chuyên cần">
+                        <span class="baocao-pastel-label">Tỷ lệ chuyên cần <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value">@Model.ChuyenCan.TyLeChuyenCan.ToString("0.#")<small>%</small></strong>
+                        <span class="baocao-pastel-meta">Đúng giờ trên tổng lượt chấm công</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--emerald" data-baocao-drill="dung-gio" aria-label="Xem chi tiết Lượt đúng giờ">
+                        <span class="baocao-pastel-label">Lượt đúng giờ <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value"><span data-count-to="@Model.ChuyenCan.DungGio">@Model.ChuyenCan.DungGio</span> <small>lượt</small></strong>
+                        <span class="baocao-pastel-meta">Trên tổng @Model.ChuyenCan.TongBanGhi lượt</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--rose" data-baocao-drill="vi-pham" aria-label="Xem chi tiết Lượt vi phạm">
+                        <span class="baocao-pastel-label">Lượt vi phạm <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value"><span data-count-to="@viPham">@viPham</span> <small>lượt</small></strong>
+                        <span class="baocao-pastel-meta">Trễ @Model.ChuyenCan.DiTre &bull; Sớm @Model.ChuyenCan.VeSom</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--amber" data-baocao-drill="tang-ca" aria-label="Xem chi tiết Tổng giờ tăng ca">
+                        <span class="baocao-pastel-label">Tổng giờ tăng ca <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value">@Model.ChuyenCan.TongGioOt.ToString("0.#") <small>giờ</small></strong>
+                        <span class="baocao-pastel-meta">Trễ @Model.ChuyenCan.TongPhutTre p &bull; Sớm @Model.ChuyenCan.TongPhutVeSom p</span>
+                    </button>
+                </div>
+
                 @if (Model.ChuyenCan.Series.Count == 0)
                 {
                     <div class="baocao-empty"><i class="bi bi-inbox"></i> Kỳ này chưa có lượt chấm công nào.</div>
                 }
                 else
                 {
-                    <div class="baocao-chart" data-chart="chuyen-can-series" style="height:320px"></div>
-                }
-            </section>
-            <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Tỷ lệ chuyên cần theo phòng ban</h2></div>
-                @if (Model.ChuyenCan.TheoPhongBan.Count == 0)
-                {
-                    <div class="baocao-empty"><i class="bi bi-inbox"></i> Chưa có dữ liệu chấm công theo phòng ban.</div>
-                }
-                else
-                {
-                    <div class="baocao-chart" data-chart="chuyen-can-phongban" style="height:320px"></div>
+                    <div class="baocao-chart" data-chart="chuyen-can-series" style="height:310px"></div>
                 }
             </section>
         </div>
 
-        <section class="catalog-card shadow-sm">
-            <div class="catalog-toolbar"><h2 class="baocao-card-title">Xếp hạng vi phạm kỷ luật (top 10)</h2></div>
-            @if (Model.ChuyenCan.XepHangViPham.Count == 0)
+        <section class="baocao-split-card">
+            <div class="baocao-split-head"><h2 class="baocao-card-title">Tỷ lệ chuyên cần theo phòng ban</h2></div>
+            @if (Model.ChuyenCan.TheoPhongBan.Count == 0)
             {
-                <div class="baocao-empty"><i class="bi bi-emoji-smile"></i> Không có lượt vi phạm nào trong kỳ.</div>
+                <div class="baocao-empty"><i class="bi bi-inbox"></i> Chưa có dữ liệu chấm công theo phòng ban.</div>
             }
             else
             {
-                <div class="table-responsive">
-                    <table class="table baocao-table align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>Nhân viên</th>
-                                <th>Phòng ban</th>
-                                <th class="text-end">Số lần</th>
-                                <th class="text-end">Phút trễ</th>
-                                <th class="text-end">Phút sớm</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @{ var rank = 1; }
-                            @foreach (var item in Model.ChuyenCan.XepHangViPham)
-                            {
-                                <tr>
-                                    <td class="baocao-rank">@rank</td>
-                                    <td>@item.HoTen</td>
-                                    <td>@item.PhongBan</td>
-                                    <td class="text-end"><span class="baocao-pill baocao-pill--danger">@item.SoLanViPham</span></td>
-                                    <td class="text-end">@item.TongPhutTre</td>
-                                    <td class="text-end">@item.TongPhutVeSom</td>
-                                </tr>
-                                rank++;
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                <div class="baocao-chart" data-chart="chuyen-can-phongban" style="height:300px"></div>
             }
         </section>
     </section>
@@ -787,105 +855,105 @@
     <section class="baocao-panel" data-baocao-panel="su-kien" hidden="@(tab != "su-kien")">
         @if (!string.IsNullOrEmpty(Model.SuKien.GhiChuPhamVi))
         {
-            <div class="alert alert-info py-2 px-3 small rounded-3 mb-3">
+            <div class="alert alert-info py-2 px-3 small rounded-3 mb-0">
                 <i class="bi bi-info-circle-fill me-1 text-info"></i>
                 @Model.SuKien.GhiChuPhamVi
             </div>
         }
-        <div class="baocao-kpi-grid">
-            <div class="catalog-kpi-card catalog-kpi-card--allowance shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-calendar-event"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Sự kiện trong kỳ</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="danh-sach-su-kien" aria-label="Xem chi tiết Sự kiện trong kỳ"><span data-count-to="@Model.SuKien.TongSuKien">@Model.SuKien.TongSuKien</span> <small>sự kiện</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">Đang diễn ra @Model.SuKien.DangDienRa · hoàn thành @Model.SuKien.DaHoanThanh · hủy @Model.SuKien.DaHuy</p>
+
+        <div class="baocao-split">
+            @* CARD TRÁI: Danh sách sự kiện *@
+            <section class="baocao-split-card">
+                <div class="baocao-split-head">
+                    <h2 class="baocao-split-title">Thống Kê Sự Kiện Trong Kỳ</h2>
+                    <p class="baocao-split-sub">@Model.NhanKy &bull; @Model.SuKien.TongSuKien sự kiện &bull; @Model.PhamViLabel</p>
                 </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--bonus shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-person-workspace"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Lượt điều động nhân sự</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="phan-cong-su-kien" aria-label="Xem chi tiết Lượt điều động nhân sự"><span data-count-to="@Model.SuKien.TongLuotPhanCong">@Model.SuKien.TongLuotPhanCong</span> <small>lượt</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">
-                        Tổng số phân công &bull;
-                        <a href="javascript:void(0)" class="text-decoration-none fw-semibold" data-baocao-drill="phan-cong-su-kien"><i class="bi bi-zoom-in"></i> Chi tiết</a>
-                    </p>
+
+                @if (Model.SuKien.TongSuKien == 0)
+                {
+                    <div class="baocao-empty">
+                        <i class="bi bi-calendar-x"></i>
+                        Kỳ @Model.NhanKy chưa có sự kiện nào được lên kế hoạch.
+                        Hãy chọn kỳ khác, hoặc tạo sự kiện tại mục <strong>Sự kiện khách sạn</strong>.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive baocao-split-table-wrap">
+                        <table class="table baocao-table baocao-modern-table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Sự kiện</th>
+                                    <th class="text-end">Nhân sự</th>
+                                    <th class="text-end">Sử dụng</th>
+                                    <th class="text-end">Đã phân bổ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{ var skIdx = 1; }
+                                @foreach (var item in Model.SuKien.DanhSach)
+                                {
+                                    <tr class="baocao-focus-row" data-focus-chart="su-kien-loai" data-focus-key="@item.TenDuAn" data-focus-label="@item.TenDuAn" data-focus-ngansach="@item.NganSach" data-focus-phanbo="@item.PhuCapDaPhanBo" data-focus-nhansu="@item.SoNhanSu">
+                                        <td>
+                                            <div class="baocao-row-primary">@(skIdx++). @item.TenDuAn</div>
+                                            <div class="baocao-row-sub">@item.LoaiLabel &bull; @item.TrangThaiLabel &bull; @item.TuNgay.ToString("dd/MM") → @item.DenNgay.ToString("dd/MM/yyyy") &bull; <span class="baocao-row-chart-link">Xem biểu đồ</span></div>
+                                        </td>
+                                        <td class="text-end">@item.SoNhanSu người</td>
+                                        <td class="text-end"><span class="baocao-pill">@item.TyLeSuDungNganSach.ToString("0.#")%</span></td>
+                                        <td class="text-end baocao-total-cell">@item.PhuCapDaPhanBo.ToString(Money)đ</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            @* CARD PHẢI: Pastel KPI + Biểu đồ loại sự kiện *@
+            <section class="baocao-split-card">
+                <div class="baocao-split-head baocao-split-head--row">
+                    <div>
+                        <h2 class="baocao-split-title">Hiệu Quả Điều Động Sự Kiện</h2>
+                        <p class="baocao-split-accent" data-focus-subtitle="su-kien-loai" data-default-subtitle="@Model.PhamViLabel • @Model.NhanKy">@Model.PhamViLabel &bull; @Model.NhanKy</p>
+                    </div>
+                    <button type="button" class="baocao-reset-focus" data-focus-reset="su-kien-loai" hidden><i class="bi bi-arrow-counterclockwise"></i> Xem tất cả</button>
                 </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--allowance shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-cash-coin"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Tiền sự kiện phát sinh trong kỳ</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="su-kien" aria-label="Xem chi tiết Tiền sự kiện phát sinh trong kỳ">@Model.SuKien.TongPhuCapDaPhanBo.ToString(Money) <small>đ</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">Trên ngân sách dự kiến @Model.SuKien.TongNganSach.ToString(Money) đ</p>
+
+                <div class="baocao-pastel-kpis">
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--blue" data-baocao-drill="danh-sach-su-kien" aria-label="Xem chi tiết Sự kiện trong kỳ">
+                        <span class="baocao-pastel-label">Sự kiện trong kỳ <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value"><span data-count-to="@Model.SuKien.TongSuKien">@Model.SuKien.TongSuKien</span> <small>sự kiện</small></strong>
+                        <span class="baocao-pastel-meta">Đang chạy @Model.SuKien.DangDienRa &bull; Xong @Model.SuKien.DaHoanThanh &bull; Hủy @Model.SuKien.DaHuy</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--emerald" data-baocao-drill="phan-cong-su-kien" aria-label="Xem chi tiết Lượt điều động nhân sự">
+                        <span class="baocao-pastel-label">Lượt điều động <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value"><span data-count-to="@Model.SuKien.TongLuotPhanCong">@Model.SuKien.TongLuotPhanCong</span> <small>lượt</small></strong>
+                        <span class="baocao-pastel-meta">Tổng số phân công nhân sự</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--rose" data-baocao-drill="su-kien" aria-label="Xem chi tiết Tiền sự kiện phát sinh trong kỳ">
+                        <span class="baocao-pastel-label">Tiền sự kiện phát sinh <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value">@Model.SuKien.TongPhuCapDaPhanBo.ToString(Money)<small>đ</small></strong>
+                        <span class="baocao-pastel-meta">Ngân sách: @Model.SuKien.TongNganSach.ToString(Money)đ</span>
+                    </button>
+                    <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--amber" data-baocao-drill="phan-cong-su-kien" aria-label="Xem chi tiết Tỷ lệ xuất sắc">
+                        <span class="baocao-pastel-label">Tỷ lệ xuất sắc <i class="bi bi-box-arrow-up-right"></i></span>
+                        <strong class="baocao-pastel-value">@Model.SuKien.TyLeXuatSac.ToString("0.#")<small>%</small></strong>
+                        <span class="baocao-pastel-meta">Hoàn thành trở lên: @Model.SuKien.TyLeHoanThanh.ToString("0.#")%</span>
+                    </button>
                 </div>
-            </div>
-            <div class="catalog-kpi-card catalog-kpi-card--bonus shadow-sm">
-                <div class="catalog-kpi-icon"><i class="bi bi-star-fill"></i></div>
-                <div>
-                    <span class="catalog-kpi-label">Tỷ lệ xuất sắc</span>
-                    <h3 class="catalog-kpi-value"><button type="button" class="baocao-kpi-drill" data-baocao-drill="phan-cong-su-kien" aria-label="Xem chi tiết Tỷ lệ xuất sắc">@Model.SuKien.TyLeXuatSac.ToString("0.#") <small>%</small> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></h3>
-                    <p class="catalog-kpi-desc">Đạt hoàn thành trở lên: @Model.SuKien.TyLeHoanThanh.ToString("0.#")%</p>
-                </div>
-            </div>
+
+                @if (Model.SuKien.TongSuKien > 0)
+                {
+                    <div class="baocao-chart" data-chart="su-kien-loai" style="height:310px"></div>
+                }
+            </section>
         </div>
 
-        @if (Model.SuKien.TongSuKien == 0)
+        @if (Model.SuKien.TongSuKien > 0)
         {
-            <section class="catalog-card shadow-sm">
-                <div class="baocao-empty">
-                    <i class="bi bi-calendar-x"></i>
-                    Kỳ @Model.NhanKy chưa có sự kiện nào được lên kế hoạch.
-                    Hãy chọn kỳ khác, hoặc tạo sự kiện tại mục <strong>Sự kiện khách sạn</strong>.
-                </div>
-            </section>
-        }
-        else
-        {
-            <div class="baocao-grid-2">
-                <section class="catalog-card shadow-sm">
-                    <div class="catalog-toolbar"><h2 class="baocao-card-title">Cơ cấu theo loại sự kiện</h2></div>
-                    <div class="baocao-chart" data-chart="su-kien-loai" style="height:320px"></div>
-                </section>
-                <section class="catalog-card shadow-sm">
-                    <div class="catalog-toolbar"><h2 class="baocao-card-title">Đánh giá nhân sự tham gia</h2></div>
-                    <div class="baocao-chart" data-chart="su-kien-danhgia" style="height:320px"></div>
-                </section>
-            </div>
-
-            <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Danh sách sự kiện</h2></div>
-                <div class="table-responsive">
-                    <table class="table baocao-table align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th>Sự kiện</th>
-                                <th>Loại</th>
-                                <th>Trạng thái</th>
-                                <th>Thời gian</th>
-                                <th class="text-end">Nhân sự</th>
-                                <th class="text-end">Ngân sách</th>
-                                <th class="text-end">Đã phân bổ</th>
-                                <th class="text-end">Sử dụng</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var item in Model.SuKien.DanhSach)
-                            {
-                                <tr>
-                                    <td class="baocao-strong">@item.TenDuAn</td>
-                                    <td>@item.LoaiLabel</td>
-                                    <td><span class="baocao-pill">@item.TrangThaiLabel</span></td>
-                                    <td>@item.TuNgay.ToString("dd/MM") → @item.DenNgay.ToString("dd/MM/yyyy")</td>
-                                    <td class="text-end">@item.SoNhanSu</td>
-                                    <td class="text-end">@item.NganSach.ToString(Money)</td>
-                                    <td class="text-end">@item.PhuCapDaPhanBo.ToString(Money)</td>
-                                    <td class="text-end">@item.TyLeSuDungNganSach.ToString("0.#")%</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+            <section class="baocao-split-card">
+                <div class="baocao-split-head"><h2 class="baocao-card-title">Đánh giá nhân sự tham gia</h2></div>
+                <div class="baocao-chart" data-chart="su-kien-danhgia" style="height:300px"></div>
             </section>
         }
     </section>
@@ -894,35 +962,85 @@
     {
         @foreach (var group in Model.SoSanhCacQuy.GroupBy(item => item.Tab))
         {
-            <section class="catalog-card shadow-sm mb-3" data-quarter-comparison="@group.Key" hidden="@(tab != group.Key)">
-                <div class="catalog-toolbar"><h2 class="baocao-card-title">Số liệu 4 quý năm @Model.Nam</h2></div>
-                <p class="small text-muted">Nhân sự, cơ cấu và học vấn được tính tại cuối mỗi quý; các chỉ số phát sinh được tính trong từng quý.</p>
-                @if (group.Key == "su-kien")
-                {
-                    <p class="small text-muted">Sự kiện kéo dài qua nhiều quý được tính trong từng quý mà sự kiện diễn ra.</p>
-                }
-                @if (group.Key != "bien-dong")
-                {
-                    <label for="quarter-metric-@group.Key" class="form-label">Chỉ số trên biểu đồ</label>
-                    <select id="quarter-metric-@group.Key" class="form-select form-select-sm mb-2" data-quarter-metric="@group.Key" style="max-width: 320px">
-                        @for (var i = 0; i < group.Count(); i++)
-                        {
-                            var metric = group.ElementAt(i);
-                            <option value="@i">@metric.Label (@metric.Unit)</option>
-                        }
-                    </select>
-                    <div class="baocao-chart" data-chart="quarter-@group.Key" style="height:300px"></div>
-                }
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle">
-                        <thead><tr><th>Chỉ số</th><th>Đơn vị</th>@for (var q = 1; q <= 4; q++) { <th class="text-end">Quý @q</th> }</tr></thead>
-                        <tbody>
-                        @foreach (var metric in group)
-                        {
-                            <tr><th scope="row">@metric.Label</th><td>@metric.Unit</td>@foreach (var value in metric.Values) { <td class="text-end">@(value.HasValue ? value.Value.ToString("N1").TrimEnd('0').TrimEnd(',', '.') : "—")</td> }</tr>
-                        }
-                        </tbody>
-                    </table>
+            var metricsList = group.ToList();
+            <section class="baocao-quarter-wrap" data-quarter-comparison="@group.Key" hidden="@(tab != group.Key)">
+                <div class="baocao-split">
+                    @* CARD TRÁI: Bảng 4 quý Q1-Q4 giống mẫu thống kê *@
+                    <div class="baocao-split-card">
+                        <div class="baocao-split-head">
+                            <h2 class="baocao-split-title">Thống Kê 4 Quý Năm @Model.Nam</h2>
+                            <p class="baocao-split-sub">
+                                So sánh Q1 – Q4 &bull; năm @Model.Nam
+                                @if (group.Key == "su-kien")
+                                {
+                                    <text> &bull; Sự kiện nhiều quý tính theo từng quý diễn ra</text>
+                                }
+                            </p>
+                        </div>
+
+                        <div class="table-responsive baocao-split-table-wrap">
+                            <table class="table baocao-table baocao-modern-table align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Chỉ số</th>
+                                        <th class="text-end">Q1</th>
+                                        <th class="text-end">Q2</th>
+                                        <th class="text-end">Q3</th>
+                                        <th class="text-end">Q4</th>
+                                        <th class="text-end">Tổng / TB</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (var i = 0; i < metricsList.Count; i++)
+                                    {
+                                        var metric = metricsList[i];
+                                        var validVals = metric.Values.Where(v => v.HasValue).Select(v => v!.Value).ToList();
+                                        var isPercentOrAvg = metric.Unit.Contains("%") || metric.Unit.Contains("năm") || metric.Label.Contains("TB");
+                                        decimal? summaryVal = validVals.Count > 0 ? (isPercentOrAvg ? validVals.Average() : validVals.Sum()) : null;
+                                        <tr class="baocao-quarter-row @(i == 0 ? "is-selected" : "")" data-quarter-row="@i" data-quarter-tab="@group.Key">
+                                            <td>
+                                                <div class="baocao-row-primary">@(i + 1). @metric.Label</div>
+                                                <div class="baocao-row-sub">
+                                                    Đơn vị: @metric.Unit
+                                                    @if (group.Key != "bien-dong")
+                                                    {
+                                                        <text> &bull; </text><button type="button" class="baocao-row-chart-link" data-quarter-pick="@i">Xem biểu đồ</button>
+                                                    }
+                                                </div>
+                                            </td>
+                                            @foreach (var value in metric.Values)
+                                            {
+                                                <td class="text-end">@(value.HasValue ? value.Value.ToString("N1").TrimEnd('0').TrimEnd(',', '.') : "—")</td>
+                                            }
+                                            <td class="text-end baocao-total-cell">@(summaryVal.HasValue ? summaryVal.Value.ToString("N1").TrimEnd('0').TrimEnd(',', '.') : "—")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    @* CARD PHẢI: Biểu đồ theo quý *@
+                    @if (group.Key != "bien-dong")
+                    {
+                        var firstMetric = metricsList[0];
+                        <div class="baocao-split-card">
+                            <div class="baocao-split-head baocao-split-head--row">
+                                <div>
+                                    <h2 class="baocao-split-title">Biểu Đồ Theo Quý</h2>
+                                    <p class="baocao-split-accent" data-quarter-active-label="@group.Key">@firstMetric.Label (@firstMetric.Unit)</p>
+                                </div>
+                                <select id="quarter-metric-@group.Key" class="form-select form-select-sm baocao-pill-select baocao-quarter-select" data-quarter-metric="@group.Key">
+                                    @for (var i = 0; i < metricsList.Count; i++)
+                                    {
+                                        var metric = metricsList[i];
+                                        <option value="@i">@metric.Label (@metric.Unit)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="baocao-chart" data-chart="quarter-@group.Key" style="height:320px"></div>
+                        </div>
+                    }
                 </div>
             </section>
         }

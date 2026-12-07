@@ -81,7 +81,126 @@
   var activeTab = "bien-dong";
   var chartData = {};
   var chartInstances = new Map();
+  var focusedItems = {}; // chartKey -> Array<{ key, label, dataset }>
   var activeAbort = null;
+
+  function getFocusedList(chartKey) {
+    var list = focusedItems[chartKey];
+    return Array.isArray(list) ? list : [];
+  }
+
+  function syncFocusUi(chartKey) {
+    var list = getFocusedList(chartKey);
+    var selectedKeys = {};
+    list.forEach(function (entry) { selectedKeys[entry.key] = true; });
+
+    boardHost.querySelectorAll('[data-focus-chart="' + chartKey + '"]').forEach(function (row) {
+      var isSelected = !!selectedKeys[row.getAttribute("data-focus-key")];
+      row.classList.toggle("is-selected", isSelected);
+      var link = row.querySelector(".baocao-row-chart-link");
+      if (link) link.textContent = isSelected ? "✓ Đang chọn" : "Chọn xem biểu đồ";
+    });
+
+    var sub = boardHost.querySelector('[data-focus-subtitle="' + chartKey + '"]');
+    if (sub) {
+      if (list.length === 0) {
+        sub.textContent = sub.getAttribute("data-default-subtitle") || "";
+      } else if (list.length === 1) {
+        sub.textContent = "Đang xem: " + list[0].label;
+      } else if (list.length <= 3) {
+        sub.textContent = "Đang so sánh (" + list.length + "): " + list.map(function (x) { return x.label; }).join(", ");
+      } else {
+        sub.textContent = "Đang so sánh " + list.length + " mục đã chọn";
+      }
+    }
+
+    var resetBtn = boardHost.querySelector('[data-focus-reset="' + chartKey + '"]');
+    if (resetBtn) {
+      resetBtn.hidden = list.length === 0;
+    }
+  }
+
+  function toggleChartFocus(chartKey, key, label, dataset) {
+    if (!chartKey || !key) return;
+    var list = getFocusedList(chartKey).slice();
+    var existingIdx = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].key === key) {
+        existingIdx = i;
+        break;
+      }
+    }
+    if (existingIdx >= 0) {
+      list.splice(existingIdx, 1);
+    } else {
+      list.push({ key: key, label: label || key, dataset: dataset || {} });
+    }
+    if (list.length === 0) {
+      delete focusedItems[chartKey];
+    } else {
+      focusedItems[chartKey] = list;
+    }
+    syncFocusUi(chartKey);
+    renderCharts();
+  }
+
+  function clearChartFocus(chartKey) {
+    if (!chartKey || !focusedItems[chartKey]) return;
+    delete focusedItems[chartKey];
+    syncFocusUi(chartKey);
+    renderCharts();
+  }
+
+  // Biểu đồ cột nhóm dùng chung khi người dùng chọn nhiều dòng để so sánh.
+  function groupedCompareBarOption(labels, seriesList, options) {
+    var config = options || {};
+    var labelWidth = labels.length > 5 ? 72 : (labels.length > 3 ? 96 : 140);
+    return {
+      grid: { left: 10, right: 16, top: 28, bottom: 44, containLabel: true },
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        confine: true,
+        valueFormatter: config.valueFormatter || undefined
+      },
+      legend: legend(),
+      xAxis: {
+        type: "category",
+        data: labels,
+        axisTick: { show: false },
+        axisLine: { lineStyle: { color: "#e2e8f0" } },
+        axisLabel: {
+          color: "#475569",
+          fontSize: 11,
+          fontWeight: 600,
+          interval: 0,
+          rotate: 0,
+          width: labelWidth,
+          overflow: "truncate",
+          ellipsis: "…"
+        }
+      },
+      yAxis: {
+        type: "value",
+        name: config.yName || "",
+        nameTextStyle: { color: "#94a3b8", fontSize: 11 },
+        axisLabel: {
+          color: "#64748b",
+          formatter: config.money ? moneyAxisLabel : "{value}"
+        },
+        splitLine: { lineStyle: { color: "#f1f5f9", type: "dashed" } }
+      },
+      series: seriesList.map(function (s) {
+        return {
+          name: s.name,
+          type: "bar",
+          barMaxWidth: labels.length === 1 ? 36 : 22,
+          itemStyle: { color: s.color, borderRadius: [8, 8, 0, 0] },
+          data: s.data
+        };
+      })
+    };
+  }
 
   // ═══════════════════════════════════════════════════════════════════════
   //  DỰNG BIỂU ĐỒ
@@ -123,11 +242,11 @@
   }
 
   function baseGrid() {
-    return { left: 8, right: 16, top: 48, bottom: 8, containLabel: true };
+    return { left: 10, right: 16, top: 24, bottom: 38, containLabel: true };
   }
 
   function legend() {
-    return { top: 8, icon: "roundRect", itemWidth: 12, itemHeight: 8, textStyle: { color: "#475569" } };
+    return { bottom: 0, icon: "circle", itemWidth: 10, itemHeight: 10, itemGap: 14, textStyle: { color: "#475569", fontSize: 12 } };
   }
 
   // Lát cắt tròn dùng chung cho mọi biểu đồ cơ cấu.
@@ -274,23 +393,128 @@
     };
   }
 
+  var BAR_PALETTE = [
+    "#0ea5e9", "#f59e0b", "#10b981", "#8b5cf6",
+    "#f43f5e", "#06b6d4", "#ec4899", "#6366f1"
+  ];
+
+  // Biểu đồ cột đứng bo tròn đỉnh (thống nhất cho toàn bộ 6 tab báo cáo).
+  function verticalBarOption(items, options) {
+    var config = options || {};
+    var allRows = Array.isArray(items) ? items : [];
+    var valueFn = config.value || function (item) { return Number(item && item.GiaTri) || 0; };
+    var total = allRows.reduce(function (sum, item) {
+      return sum + (Number(valueFn(item)) || 0);
+    }, 0);
+
+    var focusList = config.chartKey ? getFocusedList(config.chartKey) : [];
+    var indexedRows = allRows.map(function (item, idx) {
+      return { item: item, colorIdx: idx };
+    });
+    if (focusList.length > 0) {
+      var focusMap = {};
+      focusList.forEach(function (entry) { focusMap[entry.key] = true; });
+      var matched = indexedRows.filter(function (entry) {
+        return !!focusMap[String(entry.item && entry.item.Nhan || "—")];
+      });
+      if (matched.length > 0) indexedRows = matched;
+    }
+
+    var labelWidth = indexedRows.length > 6 ? 68 : (indexedRows.length > 4 ? 86 : 120);
+
+    return {
+      grid: { left: 10, right: 16, top: 28, bottom: indexedRows.length > 4 ? 44 : 26, containLabel: true },
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        confine: true,
+        formatter: function (params) {
+          var first = Array.isArray(params) ? params[0] : params;
+          if (!first) return "";
+          var val = Number(first.value) || 0;
+          var pct = config.showPercent && total > 0
+            ? " (" + (Math.round((val / total) * 1000) / 10) + "%)"
+            : "";
+          return "<strong>" + first.name + "</strong><br/>" +
+            vnNumber(val) + (config.suffix || "") + pct;
+        }
+      },
+      xAxis: {
+        type: "category",
+        data: indexedRows.map(function (entry) { return String(entry.item.Nhan || "—"); }),
+        axisTick: { show: false },
+        axisLine: { lineStyle: { color: "#e2e8f0" } },
+        axisLabel: {
+          color: "#475569",
+          fontSize: 11,
+          interval: 0,
+          rotate: 0,
+          width: labelWidth,
+          lineHeight: 14,
+          overflow: "truncate",
+          ellipsis: "…"
+        }
+      },
+      yAxis: {
+        type: "value",
+        name: config.yName || "",
+        nameTextStyle: { color: "#94a3b8", fontSize: 11 },
+        min: typeof config.min === "number" ? config.min : null,
+        max: typeof config.max === "number" ? config.max : null,
+        axisLabel: {
+          color: "#64748b",
+          formatter: config.money ? moneyAxisLabel : "{value}"
+        },
+        splitLine: { lineStyle: { color: "#f1f5f9", type: "dashed" } }
+      },
+      series: [
+        {
+          type: "bar",
+          barMaxWidth: indexedRows.length === 1 ? 56 : 34,
+          data: indexedRows.map(function (entry) {
+            return {
+              value: Number(valueFn(entry.item)) || 0,
+              itemStyle: {
+                color: config.singleColor || BAR_PALETTE[entry.colorIdx % BAR_PALETTE.length],
+                borderRadius: [8, 8, 0, 0]
+              }
+            };
+          })
+        }
+      ]
+    };
+  }
+
   // Bảng cấu hình cho từng khung biểu đồ trong _BaoCaoBoard.
   // Mọi hàm đọc từ `chartData` — payload JSON của board đang hiển thị.
   var CHART_BUILDERS = {
     "bien-dong-series": function () {
+      var focusList = getFocusedList("bien-dong-series");
+      if (focusList.length > 0) {
+        return groupedCompareBarOption(
+          focusList.map(function (f) { return f.label; }),
+          [
+            { name: "Quân số", color: "#0ea5e9", data: focusList.map(function (f) { return Number(f.dataset.focusQuanso) || 0; }) },
+            { name: "Tuyển mới", color: "#10b981", data: focusList.map(function (f) { return Number(f.dataset.focusTuyenmoi) || 0; }) },
+            { name: "Thôi việc", color: "#f43f5e", data: focusList.map(function (f) { return Number(f.dataset.focusNghiviec) || 0; }) }
+          ],
+          { yName: "Người" }
+        );
+      }
       var rows = (chartData.BienDong && chartData.BienDong.Series) || [];
       var quarterly = (chartData.SoSanhCacQuy || []).filter(function (item) { return item.Tab === "bien-dong"; });
       if (quarterly.length) rows = [0, 1, 2, 3].map(function (i) {
-        return { Nhan: "Quý " + (i + 1), CuoiKy: quarterly[0].Values[i], TuyenMoi: quarterly[1].Values[i], NghiViec: quarterly[2].Values[i] };
+        return { Nhan: "Q" + (i + 1), CuoiKy: quarterly[0].Values[i], TuyenMoi: quarterly[1].Values[i], NghiViec: quarterly[2].Values[i] };
       });
       return {
         grid: baseGrid(),
-        tooltip: { trigger: "axis", confine: true },
+        tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, confine: true },
         legend: legend(),
         xAxis: {
           type: "category",
           data: rows.map(function (row) { return row.Nhan; }),
-          axisLabel: { color: "#64748b" },
+          axisTick: { show: false },
+          axisLabel: { color: "#64748b", fontWeight: 600 },
           axisLine: { lineStyle: { color: "#e2e8f0" } }
         },
         yAxis: [
@@ -299,7 +523,7 @@
             name: "Người",
             nameTextStyle: { color: "#94a3b8" },
             axisLabel: { color: "#64748b" },
-            splitLine: { lineStyle: { color: "#e2e8f0" } }
+            splitLine: { lineStyle: { color: "#f1f5f9", type: "dashed" } }
           },
           {
             type: "value",
@@ -313,23 +537,23 @@
           {
             name: "Tuyển mới",
             type: "bar",
-            barMaxWidth: 18,
-            itemStyle: { color: COLORS.up, borderRadius: [4, 4, 0, 0] },
+            barMaxWidth: 20,
+            itemStyle: { color: "#10b981", borderRadius: [8, 8, 0, 0] },
             data: rows.map(function (row) { return row.TuyenMoi; })
           },
           {
             name: "Thôi việc",
             type: "bar",
-            barMaxWidth: 18,
-            itemStyle: { color: COLORS.down, borderRadius: [4, 4, 0, 0] },
+            barMaxWidth: 20,
+            itemStyle: { color: "#f43f5e", borderRadius: [8, 8, 0, 0] },
             data: rows.map(function (row) { return row.NghiViec; })
           },
           {
             name: quarterly.length ? "Quân số cuối quý" : "Quân số cuối tháng",
             type: "bar",
             yAxisIndex: 1,
-            barMaxWidth: 18,
-            itemStyle: { color: COLORS.gold, borderRadius: [4, 4, 0, 0] },
+            barMaxWidth: 20,
+            itemStyle: { color: "#0ea5e9", borderRadius: [8, 8, 0, 0] },
             data: rows.map(function (row) { return row.CuoiKy; })
           }
         ]
@@ -338,57 +562,74 @@
 
     "bien-dong-phongban": function () {
       var rows = (chartData.BienDong && chartData.BienDong.TheoPhongBan) || [];
-      return horizontalBarOption(
+      return verticalBarOption(
         rows.map(function (row) {
           return { Nhan: row.PhongBan, GiaTri: row.QuanSo };
         }),
-        { color: COLORS.royal, suffix: " người", value: function (item) { return item.GiaTri; } }
+        { chartKey: "bien-dong-phongban", yName: "Người", suffix: " người", showPercent: true }
       );
     },
 
     "co-cau-phongban": function () {
-      return pieOption(chartData.CoCau && chartData.CoCau.TheoPhongBan, { unit: "người" });
+      return verticalBarOption(chartData.CoCau && chartData.CoCau.TheoPhongBan, {
+        chartKey: "co-cau-phongban", yName: "Người", suffix: " người", showPercent: true
+      });
     },
 
     "co-cau-chucvu": function () {
-      return pieOption(chartData.CoCau && chartData.CoCau.TheoChucVu, { unit: "người", donut: true });
+      return verticalBarOption(chartData.CoCau && chartData.CoCau.TheoChucVu, {
+        chartKey: "co-cau-chucvu", yName: "Người", suffix: " người", showPercent: true
+      });
     },
 
     "co-cau-gioitinh": function () {
-      return pieOption(chartData.CoCau && chartData.CoCau.TheoGioiTinh, { unit: "người", donut: true });
+      return verticalBarOption(chartData.CoCau && chartData.CoCau.TheoGioiTinh, {
+        chartKey: "co-cau-gioitinh", yName: "Người", suffix: " người", showPercent: true
+      });
     },
 
     "hoc-van-trinhdo": function () {
       var rows = (chartData.HocVanThamNien && chartData.HocVanThamNien.TheoTrinhDo) || [];
-      return horizontalBarOption(rows, {
-        color: COLORS.royal,
-        suffix: " người",
-        value: function (item) { return item.GiaTri; }
+      return verticalBarOption(rows, {
+        chartKey: "hoc-van-trinhdo", yName: "Người", suffix: " người", showPercent: true
       });
     },
 
     "hoc-van-thamnien": function () {
-      return pieOption(chartData.HocVanThamNien && chartData.HocVanThamNien.TheoThamNien, {
-        unit: "người",
-        donut: true
+      return verticalBarOption(chartData.HocVanThamNien && chartData.HocVanThamNien.TheoThamNien, {
+        chartKey: "hoc-van-thamnien", yName: "Người", suffix: " người", showPercent: true
       });
     },
 
     "hoc-van-mucluong": function () {
       var rows = (chartData.HocVanThamNien && chartData.HocVanThamNien.TheoMucLuong) || [];
-      return horizontalBarOption(rows, {
-        color: COLORS.gold,
-        suffix: " người",
-        value: function (item) { return item.GiaTri; }
+      return verticalBarOption(rows, {
+        chartKey: "hoc-van-mucluong", yName: "Người", suffix: " người", showPercent: true
       });
     },
 
     "quy-luong-series": function () {
+      var focusList = getFocusedList("quy-luong-series");
+      if (focusList.length > 0) {
+        return groupedCompareBarOption(
+          focusList.map(function (f) { return f.label; }),
+          [
+            { name: "Định mức", color: "#f59e0b", data: focusList.map(function (f) { return millions(f.dataset.focusNgansach); }) },
+            { name: "Lương đã tính", color: "#0ea5e9", data: focusList.map(function (f) { return millions(f.dataset.focusThucchi); }) }
+          ],
+          {
+            yName: "Triệu đồng",
+            money: true,
+            valueFormatter: function (value) { return vnNumber(value) + " triệu đồng"; }
+          }
+        );
+      }
       var rows = (chartData.QuyLuong && chartData.QuyLuong.Series) || [];
       return {
         grid: baseGrid(),
         tooltip: {
           trigger: "axis",
+          axisPointer: { type: "shadow" },
           confine: true,
           valueFormatter: function (value) {
             return vnNumber(value) + " triệu đồng";
@@ -398,7 +639,8 @@
         xAxis: {
           type: "category",
           data: rows.map(function (row) { return row.Nhan; }),
-          axisLabel: { color: "#64748b" },
+          axisTick: { show: false },
+          axisLabel: { color: "#64748b", fontWeight: 600 },
           axisLine: { lineStyle: { color: "#e2e8f0" } }
         },
         yAxis: {
@@ -406,21 +648,21 @@
           name: "Triệu đồng",
           nameTextStyle: { color: "#94a3b8" },
           axisLabel: { color: "#64748b", formatter: moneyAxisLabel },
-          splitLine: { lineStyle: { color: "#e2e8f0" } }
+          splitLine: { lineStyle: { color: "#f1f5f9", type: "dashed" } }
         },
         series: [
           {
             name: "Định mức tham chiếu",
             type: "bar",
-            barMaxWidth: 20,
-            itemStyle: { color: COLORS.muted, borderRadius: [4, 4, 0, 0] },
+            barMaxWidth: 22,
+            itemStyle: { color: "#f59e0b", borderRadius: [8, 8, 0, 0] },
             data: rows.map(function (row) { return millions(row.NganSach); })
           },
           {
             name: "Lương đã tính (gộp)",
             type: "bar",
-            barMaxWidth: 20,
-            itemStyle: { color: COLORS.royal, borderRadius: [4, 4, 0, 0] },
+            barMaxWidth: 22,
+            itemStyle: { color: "#0ea5e9", borderRadius: [8, 8, 0, 0] },
             data: rows.map(function (row) { return millions(row.ThucChi); })
           }
         ]
@@ -429,35 +671,30 @@
 
     "quy-luong-phongban": function () {
       var rows = (chartData.QuyLuong && chartData.QuyLuong.TheoPhongBan) || [];
-      return horizontalBarOption(
+      return verticalBarOption(
         rows.map(function (row) {
           return { Nhan: row.PhongBan, GiaTri: millions(row.ThucChi) };
         }),
-        {
-          color: COLORS.gold,
-          suffix: " triệu đồng",
-          value: function (item) { return item.GiaTri; }
-        }
+        { chartKey: "quy-luong-phongban", yName: "Triệu đồng", money: true, suffix: " triệu đồng" }
       );
     },
 
     "quy-luong-cocau": function () {
       var coCau = chartData.QuyLuong && chartData.QuyLuong.CoCauThanhPhan;
       var rows = (coCau && coCau.DanhSach) || [];
-      return pieOption(
+      return verticalBarOption(
         rows.map(function (item) {
           return { Nhan: item.TenThanhPhan, GiaTri: millions(item.SoTien) };
         }),
-        { unit: "triệu đồng", donut: true }
+        { chartKey: "quy-luong-cocau", yName: "Triệu đồng", money: true, suffix: " triệu đồng", showPercent: true }
       );
     },
 
     "quy-luong-biendong": function () {
       var pt = chartData.QuyLuong && chartData.QuyLuong.PhanTichChenhLech;
       var rows = (pt && pt.YeuToBienDong) || [];
-      var reversed = rows.slice().reverse();
       return {
-        grid: { top: 20, right: 30, bottom: 20, left: 160, containLabel: false },
+        grid: { left: 12, right: 16, top: 28, bottom: 42, containLabel: true },
         tooltip: {
           trigger: "axis",
           axisPointer: { type: "shadow" },
@@ -468,32 +705,32 @@
           }
         },
         xAxis: {
+          type: "category",
+          data: rows.map(function (r) { return r.TenYeuTo; }),
+          axisTick: { show: false },
+          axisLine: { lineStyle: { color: "#e2e8f0" } },
+          axisLabel: { color: "#475569", fontSize: 11, interval: 0, width: 96, overflow: "truncate" }
+        },
+        yAxis: {
           type: "value",
           name: "Triệu đồng",
           nameTextStyle: { color: "#94a3b8" },
           axisLabel: { color: "#64748b", formatter: moneyAxisLabel },
-          splitLine: { lineStyle: { color: "#e2e8f0" } }
-        },
-        yAxis: {
-          type: "category",
-          data: reversed.map(function (r) { return r.TenYeuTo; }),
-          axisLabel: { color: "#334155", fontSize: 11, width: 150, overflow: "truncate" },
-          axisTick: { show: false },
-          axisLine: { lineStyle: { color: "#e2e8f0" } }
+          splitLine: { lineStyle: { color: "#f1f5f9", type: "dashed" } }
         },
         series: [
           {
             type: "bar",
-            barMaxWidth: 20,
-            itemStyle: {
-              color: function (params) {
-                var val = params.value || 0;
-                return val > 0 ? COLORS.down : (val < 0 ? COLORS.up : COLORS.muted);
-              },
-              borderRadius: [0, 4, 4, 0]
-            },
-            data: reversed.map(function (r) {
-              return millions(r.ChenhLech);
+            barMaxWidth: 32,
+            data: rows.map(function (r) {
+              var val = millions(r.ChenhLech);
+              return {
+                value: val,
+                itemStyle: {
+                  color: val > 0 ? "#f43f5e" : (val < 0 ? "#10b981" : COLORS.muted),
+                  borderRadius: val >= 0 ? [8, 8, 0, 0] : [0, 0, 8, 8]
+                }
+              };
             })
           }
         ]
@@ -501,19 +738,32 @@
     },
 
     "chuyen-can-series": function () {
+      var focusList = getFocusedList("chuyen-can-series");
+      if (focusList.length > 0) {
+        return groupedCompareBarOption(
+          focusList.map(function (f) { return f.label; }),
+          [
+            { name: "Số lần vi phạm", color: "#f43f5e", data: focusList.map(function (f) { return Number(f.dataset.focusSolan) || 0; }) },
+            { name: "Phút đi trễ", color: "#f59e0b", data: focusList.map(function (f) { return Number(f.dataset.focusTre) || 0; }) },
+            { name: "Phút về sớm", color: "#8b5cf6", data: focusList.map(function (f) { return Number(f.dataset.focusSom) || 0; }) }
+          ],
+          { yName: "Giá trị" }
+        );
+      }
       var rows = (chartData.ChuyenCan && chartData.ChuyenCan.Series) || [];
       var quarterly = (chartData.SoSanhCacQuy || []).filter(function (item) { return item.Tab === "chuyen-can"; });
       if (quarterly.length) rows = [0, 1, 2, 3].map(function (i) {
-        return { Nhan: "Quý " + (i + 1), TyLeChuyenCan: quarterly[0].Values[i], ViPham: quarterly[1].Values[i] };
+        return { Nhan: "Q" + (i + 1), TyLeChuyenCan: quarterly[0].Values[i], ViPham: quarterly[1].Values[i] };
       });
       return {
         grid: baseGrid(),
-        tooltip: { trigger: "axis", confine: true },
+        tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, confine: true },
         legend: legend(),
         xAxis: {
           type: "category",
           data: rows.map(function (row) { return row.Nhan; }),
-          axisLabel: { color: "#64748b" },
+          axisTick: { show: false },
+          axisLabel: { color: "#64748b", fontWeight: 600 },
           axisLine: { lineStyle: { color: "#e2e8f0" } }
         },
         yAxis: [
@@ -524,7 +774,7 @@
             max: 100,
             nameTextStyle: { color: "#94a3b8" },
             axisLabel: { color: "#64748b" },
-            splitLine: { lineStyle: { color: "#e2e8f0" } }
+            splitLine: { lineStyle: { color: "#f1f5f9", type: "dashed" } }
           },
           {
             type: "value",
@@ -536,21 +786,18 @@
         ],
         series: [
           {
-            name: "Tỷ lệ chuyên cần",
-            type: "line",
-            smooth: true,
-            symbolSize: 6,
-            lineStyle: { width: 3, color: COLORS.up },
-            itemStyle: { color: COLORS.up },
-            areaStyle: { opacity: 0.08, color: COLORS.up },
+            name: "Tỷ lệ chuyên cần (%)",
+            type: "bar",
+            barMaxWidth: 22,
+            itemStyle: { color: "#10b981", borderRadius: [8, 8, 0, 0] },
             data: rows.map(function (row) { return row.TyLeChuyenCan; })
           },
           {
             name: "Lượt vi phạm",
             type: "bar",
             yAxisIndex: 1,
-            barMaxWidth: 18,
-            itemStyle: { color: COLORS.down, borderRadius: [4, 4, 0, 0], opacity: 0.75 },
+            barMaxWidth: 22,
+            itemStyle: { color: "#f43f5e", borderRadius: [8, 8, 0, 0] },
             data: rows.map(function (row) { return row.ViPham; })
           }
         ]
@@ -559,24 +806,39 @@
 
     "chuyen-can-phongban": function () {
       var rows = (chartData.ChuyenCan && chartData.ChuyenCan.TheoPhongBan) || [];
-      return horizontalBarOption(
+      return verticalBarOption(
         rows.map(function (row) {
           return { Nhan: row.Nhan, GiaTri: row.TyLe };
         }),
-        {
-          color: COLORS.up,
-          suffix: "% chuyên cần",
-          value: function (item) { return item.GiaTri; }
-        }
+        { chartKey: "chuyen-can-phongban", yName: "%", min: 0, max: 100, suffix: "% chuyên cần" }
       );
     },
 
     "su-kien-loai": function () {
-      return pieOption(chartData.SuKien && chartData.SuKien.TheoLoai, { unit: "sự kiện" });
+      var focusList = getFocusedList("su-kien-loai");
+      if (focusList.length > 0) {
+        return groupedCompareBarOption(
+          focusList.map(function (f) { return f.label; }),
+          [
+            { name: "Ngân sách", color: "#0ea5e9", data: focusList.map(function (f) { return millions(f.dataset.focusNgansach); }) },
+            { name: "Đã phân bổ", color: "#10b981", data: focusList.map(function (f) { return millions(f.dataset.focusPhanbo); }) }
+          ],
+          {
+            yName: "Triệu đồng",
+            money: true,
+            valueFormatter: function (value) { return vnNumber(value) + " triệu đồng"; }
+          }
+        );
+      }
+      return verticalBarOption(chartData.SuKien && chartData.SuKien.TheoLoai, {
+        chartKey: "su-kien-loai", yName: "Sự kiện", suffix: " sự kiện", showPercent: true
+      });
     },
 
     "su-kien-danhgia": function () {
-      return pieOption(chartData.SuKien && chartData.SuKien.TheoDanhGia, { unit: "lượt" });
+      return verticalBarOption(chartData.SuKien && chartData.SuKien.TheoDanhGia, {
+        chartKey: "su-kien-danhgia", yName: "Lượt", suffix: " lượt", showPercent: true
+      });
     }
   };
 
@@ -645,13 +907,50 @@
       if (key === "quarter-" + activeTab) builder = function () {
         var metrics = (chartData.SoSanhCacQuy || []).filter(function (item) { return item.Tab === activeTab; });
         var select = quarterSection.querySelector("[data-quarter-metric]");
-        var metric = metrics[Number(select.value)] || metrics[0];
+        var idx = select ? Number(select.value) : 0;
+        var metric = metrics[idx] || metrics[0];
+        if (!metric) return {};
+        var qColors = ["#0ea5e9", "#f59e0b", "#10b981", "#8b5cf6"];
+        var activeLabel = quarterSection.querySelector('[data-quarter-active-label="' + activeTab + '"]');
+        if (activeLabel) activeLabel.textContent = metric.Label + " (" + metric.Unit + ")";
+        quarterSection.querySelectorAll("[data-quarter-row]").forEach(function (row) {
+          row.classList.toggle("is-selected", Number(row.getAttribute("data-quarter-row")) === idx);
+        });
         return {
-          grid: baseGrid(), tooltip: { trigger: "axis", confine: true },
-          xAxis: { type: "category", data: ["Quý 1", "Quý 2", "Quý 3", "Quý 4"] },
-          yAxis: { type: "value", name: metric.Unit, splitLine: { lineStyle: { color: "#e2e8f0" } } },
-          series: [{ name: metric.Label, type: "bar", barMaxWidth: 42,
-            itemStyle: { color: COLORS.royal, borderRadius: [4, 4, 0, 0] }, data: metric.Values }]
+          grid: { left: 12, right: 16, top: 28, bottom: 24, containLabel: true },
+          tooltip: {
+            trigger: "axis",
+            axisPointer: { type: "shadow" },
+            confine: true
+          },
+          xAxis: {
+            type: "category",
+            data: ["Q1", "Q2", "Q3", "Q4"],
+            axisTick: { show: false },
+            axisLine: { lineStyle: { color: "#e2e8f0" } },
+            axisLabel: { color: "#64748b", fontWeight: 600 }
+          },
+          yAxis: {
+            type: "value",
+            name: metric.Unit,
+            nameTextStyle: { color: "#94a3b8", fontSize: 11 },
+            axisLabel: { color: "#64748b" },
+            splitLine: { lineStyle: { color: "#f1f5f9", type: "dashed" } }
+          },
+          series: [{
+            name: metric.Label,
+            type: "bar",
+            barMaxWidth: 36,
+            data: (metric.Values || []).map(function (v, i) {
+              return {
+                value: v,
+                itemStyle: {
+                  color: qColors[i % qColors.length],
+                  borderRadius: [8, 8, 0, 0]
+                }
+              };
+            })
+          }]
         };
       };
       if (!key || !builder) return;
@@ -660,6 +959,11 @@
       if (!instance || instance.isDisposed()) {
         instance = window.echarts.init(el, null, { renderer: "canvas" });
         chartInstances.set(key, instance);
+        instance.on("click", function (params) {
+          if (!params || !params.name) return;
+          if (key === "bien-dong-series" || key === "quy-luong-series" || key === "chuyen-can-series" || key === "quy-luong-biendong" || key.indexOf("quarter-") === 0) return;
+          toggleChartFocus(key, String(params.name), String(params.name));
+        });
       }
       instance.setOption(builder(), true);
       instance.resize();
@@ -668,6 +972,35 @@
 
   boardHost.addEventListener("change", function (event) {
     if (event.target.matches("[data-quarter-metric]")) renderCharts();
+  });
+
+  boardHost.addEventListener("click", function (event) {
+    var resetBtn = event.target.closest("[data-focus-reset]");
+    if (resetBtn) {
+      clearChartFocus(resetBtn.getAttribute("data-focus-reset"));
+      return;
+    }
+
+    var focusRow = event.target.closest("[data-focus-chart]");
+    if (focusRow) {
+      var chartKey = focusRow.getAttribute("data-focus-chart");
+      var focusKey = focusRow.getAttribute("data-focus-key");
+      var focusLabel = focusRow.getAttribute("data-focus-label") || focusKey;
+      toggleChartFocus(chartKey, focusKey, focusLabel, Object.assign({}, focusRow.dataset));
+      return;
+    }
+
+    var row = event.target.closest("[data-quarter-row]");
+    if (!row) return;
+    var section = row.closest("[data-quarter-comparison]");
+    if (!section) return;
+    var select = section.querySelector("[data-quarter-metric]");
+    if (!select) return;
+    var nextIndex = row.getAttribute("data-quarter-row");
+    if (select.value !== nextIndex) {
+      select.value = nextIndex;
+      renderCharts();
+    }
   });
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -781,6 +1114,7 @@
     // Huỷ biểu đồ cũ TRƯỚC khi gỡ DOM: ECharts vẫn giữ con trỏ tới canvas đã bị bỏ,
     // không huỷ sẽ rò rỉ và làm canvas mới không vẽ được.
     disposeCharts();
+    focusedItems = {};
 
     if (oldBoard) {
       oldBoard.replaceWith(adopted);
@@ -870,6 +1204,12 @@
     if (!kySelect) return;
     var kind = String(kySelect.value || "THANG").toUpperCase();
 
+    root.querySelectorAll("[data-baocao-ky-pill]").forEach(function (btn) {
+      var isActive = btn.getAttribute("data-baocao-ky-pill") === kind;
+      btn.classList.toggle("is-active", isActive);
+      btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+
     if (monthField) {
       var showMonth = kind === "THANG";
       monthField.hidden = !showMonth;
@@ -882,6 +1222,19 @@
       var quarterSelect = quarterField.querySelector("select");
       if (quarterSelect) quarterSelect.disabled = !showQuarter;
     }
+  }
+
+  var kyGroup = root.querySelector("[data-baocao-ky-group]");
+  if (kyGroup && kySelect && filterForm) {
+    kyGroup.addEventListener("click", function (event) {
+      var pill = event.target.closest("[data-baocao-ky-pill]");
+      if (!pill) return;
+      var nextVal = pill.getAttribute("data-baocao-ky-pill");
+      if (!nextVal || kySelect.value === nextVal) return;
+      kySelect.value = nextVal;
+      syncPeriodFields();
+      refresh(buildUrl(url("action", filterForm)));
+    });
   }
 
   if (tabsNav) {

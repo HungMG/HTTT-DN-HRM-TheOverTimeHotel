@@ -27,62 +27,72 @@
 
     <partial name="_CatalogAlerts" />
 
-    <!-- ═════════════ THANH NÚT XUẤT ═════════════
-         Breadcrumb và khung hero bo tròn đã bỏ theo yêu cầu: trang bắt đầu
-         thẳng bằng hàng nút xuất, nội dung dưới được đẩy sát lên trên. -->
-    @if (User.HasPermission(PermissionCodes.ReportView))
-    {
-    <div class="baocao-export-row">
-        <button type="button" class="btn btn-sm btn-hotel-primary rounded-3 px-3 fw-semibold"
-                data-baocao-export
-                title="Tải số liệu của tab đang mở ra tệp CSV mở bằng Excel">
-            <i class="bi bi-file-earmark-excel me-1"></i> Xuất CSV
-        </button>
-        <button type="button" class="btn btn-sm btn-outline-success rounded-3 px-3 fw-semibold"
-                data-baocao-export-excel
-                title="Tải số liệu của tab đang mở ra tệp Excel (.xls) có định dạng và màu sắc">
-            <i class="bi bi-file-earmark-spreadsheet me-1"></i> Xuất Excel
-        </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold"
-                data-baocao-print
-                title="In báo cáo đang xem theo khổ A4 hoặc lưu PDF">
-            <i class="bi bi-printer me-1"></i> In / PDF
-        </button>
-    </div>
-    }
-
-    <!-- ═════════════ BỘ LỌC KỲ & PHẠM VI ═════════════
+    <!-- ═════════════ BỘ LỌC KỲ, PHẠM VI & XUẤT BÁO CÁO ═════════════
          Mọi thao tác trên thanh này cập nhật TẠI CHỖ: JS chặn submit, gọi AJAX rồi chỉ
-         hoán đổi vùng [data-baocao-board-host]. Thanh tiêu đề, bộ lọc và thanh tab
+         hoán đổi vùng [data-baocao-board-host]. Thanh điều khiển và thanh tab
          không bao giờ bị nạp lại. -->
-    <section class="catalog-card shadow-sm baocao-filter-card">
+    <section class="catalog-card shadow-sm baocao-filter-card baocao-control-card">
+        <div class="baocao-control-top">
+            <div class="baocao-control-heading">
+                <h1 class="baocao-main-title">Báo Cáo &amp; Thống Kê Quản Trị</h1>
+                <p class="baocao-main-subtitle">Tổng hợp nhân sự, quỹ lương, chuyên cần &amp; sự kiện theo kỳ</p>
+            </div>
+
+            @if (User.HasPermission(PermissionCodes.ReportView))
+            {
+                <div class="baocao-export-row">
+                    <button type="button" class="btn btn-sm baocao-btn-excel fw-semibold"
+                            data-baocao-export-excel
+                            title="Tải số liệu của tab đang mở ra tệp Excel (.xls) có định dạng và màu sắc">
+                        <i class="bi bi-file-earmark-spreadsheet"></i> Xuất Excel
+                    </button>
+                    <button type="button" class="btn btn-sm baocao-btn-ghost fw-semibold"
+                            data-baocao-export
+                            title="Tải số liệu của tab đang mở ra tệp CSV mở bằng Excel">
+                        <i class="bi bi-filetype-csv"></i> CSV
+                    </button>
+                    <button type="button" class="btn btn-sm baocao-btn-ghost fw-semibold"
+                            data-baocao-print
+                            title="In báo cáo đang xem theo khổ A4 hoặc lưu PDF">
+                        <i class="bi bi-printer"></i> In / PDF
+                    </button>
+                </div>
+            }
+        </div>
+
         <form method="get" asp-action="Index" class="catalog-filter-form baocao-filter-form" data-baocao-filter>
             <input type="hidden" name="tab" value="@Model.Tab" data-baocao-tab-input />
 
-            <div class="baocao-field">
-                <label for="baocaoKy">Kiểu kỳ</label>
-                <select name="ky" id="baocaoKy" class="form-select form-select-sm" data-baocao-ky>
+            @* Nút gạt Tháng | Quý | Năm kiểu mẫu thống kê mới, đồng bộ 2 chiều với select[name="ky"] ẩn *@
+            <div class="baocao-segmented" role="group" aria-label="Chọn kiểu kỳ" data-baocao-ky-group>
+                <button type="button" class="baocao-seg-btn @(Model.KyBaoCao == "THANG" ? "is-active" : "")"
+                        data-baocao-ky-pill="THANG" aria-pressed="@(Model.KyBaoCao == "THANG" ? "true" : "false")">Tháng</button>
+                <button type="button" class="baocao-seg-btn @(Model.KyBaoCao == "QUY" ? "is-active" : "")"
+                        data-baocao-ky-pill="QUY" aria-pressed="@(Model.KyBaoCao == "QUY" ? "true" : "false")">Quý</button>
+                <button type="button" class="baocao-seg-btn @(Model.KyBaoCao == "NAM" ? "is-active" : "")"
+                        data-baocao-ky-pill="NAM" aria-pressed="@(Model.KyBaoCao == "NAM" ? "true" : "false")">Năm</button>
+                <select name="ky" id="baocaoKy" class="visually-hidden" data-baocao-ky tabindex="-1" aria-hidden="true">
                     <option value="THANG" selected="@(Model.KyBaoCao == "THANG")">Theo tháng</option>
                     <option value="QUY" selected="@(Model.KyBaoCao == "QUY")">Theo quý</option>
                     <option value="NAM" selected="@(Model.KyBaoCao == "NAM")">Cả năm</option>
                 </select>
             </div>
 
-            <div class="baocao-field">
+            <div class="baocao-inline-field">
                 <label for="baocaoNam">Năm</label>
-                <select name="nam" id="baocaoNam" class="form-select form-select-sm">
+                <select name="nam" id="baocaoNam" class="form-select form-select-sm baocao-pill-select">
                     @foreach (var year in Model.NamOptions)
                     {
-                        <option value="@year" selected="@(year == Model.Nam)">Năm @year</option>
+                        <option value="@year" selected="@(year == Model.Nam)">@year</option>
                     }
                 </select>
             </div>
 
             @* Ô tháng và ô quý cùng có mặt trong DOM nhưng chỉ một ô hiển thị, tùy kiểu kỳ.
                Ô đang ẩn phải disabled để không gửi lên tham số thừa. *@
-            <div class="baocao-field" data-baocao-month-field hidden="@(Model.KyBaoCao != "THANG")">
+            <div class="baocao-inline-field" data-baocao-month-field hidden="@(Model.KyBaoCao != "THANG")">
                 <label for="baocaoThang">Tháng</label>
-                <select name="thang" id="baocaoThang" class="form-select form-select-sm"
+                <select name="thang" id="baocaoThang" class="form-select form-select-sm baocao-pill-select"
                         disabled="@(Model.KyBaoCao != "THANG")">
                     @for (var m = 1; m <= 12; m++)
                     {
@@ -94,9 +104,9 @@
             @{
                 var defaultQuarter = ((DateTime.Today.Month - 1) / 3) + 1;
             }
-            <div class="baocao-field" data-baocao-quarter-field hidden="@(Model.KyBaoCao != "QUY")">
+            <div class="baocao-inline-field" data-baocao-quarter-field hidden="@(Model.KyBaoCao != "QUY")">
                 <label for="baocaoQuy">Quý</label>
-                <select name="quy" id="baocaoQuy" class="form-select form-select-sm"
+                <select name="quy" id="baocaoQuy" class="form-select form-select-sm baocao-pill-select"
                         disabled="@(Model.KyBaoCao != "QUY")">
                     <option value="0" selected="@(Model.KyBaoCao == "QUY" && Model.Quy == null)">Tất cả</option>
                     @for (var q = 1; q <= 4; q++)
@@ -110,11 +120,11 @@
             @* Quyền xem báo cáo cho phép chọn phạm vi toàn khách sạn hoặc phòng ban. *@
             @if (Model.IsWholeHotel)
             {
-                <div class="baocao-field baocao-field--wide">
+                <div class="baocao-inline-field baocao-inline-field--dept">
                     <label for="baocaoPhongBan">Phòng ban</label>
-                    <select name="phongBan" id="baocaoPhongBan" class="form-select form-select-sm"
+                    <select name="phongBan" id="baocaoPhongBan" class="form-select form-select-sm baocao-pill-select"
                             asp-items="Model.PhongBanOptions">
-                        <option value="">Toàn khách sạn</option>
+                        <option value="">Tất cả phòng ban</option>
                     </select>
                 </div>
             }
@@ -123,7 +133,7 @@
                 <button type="submit" class="btn btn-sm btn-hotel-primary rounded-3 px-3 fw-semibold">
                     <i class="bi bi-funnel me-1"></i> Áp dụng
                 </button>
-                <a asp-action="Index" class="btn btn-sm btn-outline-secondary rounded-3 px-2"
+                <a asp-action="Index" class="btn btn-sm baocao-btn-ghost px-2"
                    title="Đưa bộ lọc về kỳ hiện tại" data-baocao-reset>
                     <i class="bi bi-arrow-counterclockwise"></i>
                 </a>

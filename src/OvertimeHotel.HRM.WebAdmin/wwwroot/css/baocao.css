@@ -513,6 +513,421 @@
 .baocao-detail-no-match { text-align: center; color: #718096; padding: 1rem 0 0; font-size: .8rem; margin: 0; }
 .baocao-detail-footer { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem 1.75rem; background: #fff; border-top: 1px solid #e8edf4; }
 .baocao-detail-footer span { font-size: .75rem; color: #8693a4; }
+/* ── 11. Giao diện kết hợp 2 card đối xứng & KPI Pastel (Hybrid Statistics) ── */
+
+.baocao-control-card {
+  border-radius: 18px !important;
+  border: 1px solid #e9eef5 !important;
+  padding: 1.25rem 1.4rem 1.15rem !important;
+  background: #ffffff;
+}
+
+.baocao-control-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.baocao-main-title {
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+
+.baocao-main-subtitle {
+  font-size: 0.82rem;
+  color: #64748b;
+  margin: 0.15rem 0 0;
+}
+
+.baocao-btn-excel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid #15803d;
+  background: #16a34a;
+  color: #ffffff;
+  box-shadow: 0 6px 16px -8px rgba(22, 163, 74, 0.7);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.baocao-btn-excel:hover {
+  background: #15803d;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.baocao-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid #dce4ee;
+  background: #ffffff;
+  color: #334155;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.baocao-btn-ghost:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+/* Segmented control Tháng | Quý | Năm */
+.baocao-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+}
+
+.baocao-seg-btn {
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.38rem 0.9rem;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.baocao-seg-btn:hover {
+  color: #0f172a;
+}
+
+.baocao-seg-btn.is-active {
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.baocao-inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.baocao-inline-field[hidden] {
+  display: none;
+}
+
+.baocao-inline-field > label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+  margin: 0;
+}
+
+.baocao-inline-field--dept {
+  min-width: 220px;
+}
+
+.baocao-pill-select {
+  border-radius: 11px !important;
+  border: 1px solid #dce4ee !important;
+  padding: 0.38rem 2rem 0.38rem 0.75rem !important;
+  font-size: 0.83rem !important;
+  font-weight: 600;
+  color: #1e293b;
+  background-color: #ffffff;
+  min-height: 36px;
+}
+
+.baocao-pill-select:focus {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14) !important;
+}
+
+.baocao-control-card .baocao-filter-form {
+  align-items: center;
+  gap: 0.65rem 0.85rem;
+}
+
+/* 2-Card Split Grid */
+.baocao-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.15rem;
+  align-items: stretch;
+}
+
+@media (min-width: 1080px) {
+  .baocao-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.baocao-split-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.35rem 1.45rem;
+  border-radius: 18px;
+  border: 1px solid #e9eef5;
+  background: #ffffff;
+  box-shadow: 0 6px 24px -14px rgba(15, 23, 42, 0.14);
+}
+
+.baocao-split-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.baocao-split-head--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.baocao-split-title {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.baocao-split-sub {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin: 0;
+}
+
+.baocao-split-accent {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #b91c1c;
+  margin: 0;
+}
+
+.baocao-quarter-select {
+  max-width: 240px;
+}
+
+/* Pastel KPI Tiles (giống 2 ô pastel xanh/hồng trong mẫu thống kê) */
+.baocao-pastel-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 575.98px) {
+  .baocao-pastel-kpis {
+    grid-template-columns: 1fr;
+  }
+}
+
+.baocao-pastel-kpi {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.9rem 1.05rem;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.baocao-pastel-kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -12px rgba(15, 23, 42, 0.22);
+}
+
+.baocao-pastel-kpi--blue {
+  background: #f0f9ff;
+  border-color: #e0f2fe;
+}
+.baocao-pastel-kpi--blue .baocao-pastel-value { color: #0369a1; }
+
+.baocao-pastel-kpi--rose {
+  background: #fff1f2;
+  border-color: #ffe4e6;
+}
+.baocao-pastel-kpi--rose .baocao-pastel-value { color: #dc2626; }
+
+.baocao-pastel-kpi--emerald {
+  background: #ecfdf5;
+  border-color: #d1fae5;
+}
+.baocao-pastel-kpi--emerald .baocao-pastel-value { color: #047857; }
+
+.baocao-pastel-kpi--amber {
+  background: #fffbeb;
+  border-color: #fef3c7;
+}
+.baocao-pastel-kpi--amber .baocao-pastel-value { color: #b45309; }
+
+.baocao-pastel-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.baocao-pastel-label .bi {
+  font-size: 0.7rem;
+  opacity: 0.65;
+}
+
+.baocao-pastel-value {
+  font-size: 1.38rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.baocao-pastel-value small {
+  font-size: 0.78rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.baocao-pastel-meta {
+  font-size: 0.72rem;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+/* Modern clean table inside Left Card */
+.baocao-split-table-wrap {
+  max-height: 450px;
+  overflow: auto;
+  border-radius: 12px;
+}
+
+.baocao-modern-table > thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.71rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.75rem 0.8rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.baocao-modern-table > tbody > tr > td {
+  padding: 0.8rem 0.8rem;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 0.84rem;
+}
+
+.baocao-row-primary {
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
+}
+
+.baocao-row-sub {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-top: 0.15rem;
+}
+
+.baocao-total-cell {
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.baocao-quarter-row,
+.baocao-focus-row {
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.baocao-focus-row:hover > td {
+  background: #f8fafc !important;
+}
+
+.baocao-quarter-row.is-selected > td,
+.baocao-focus-row.is-selected > td {
+  background: #eff8ff !important;
+}
+
+.baocao-focus-row.is-selected > td:first-child {
+  box-shadow: inset 3px 0 0 #0284c7;
+}
+
+.baocao-focus-row.is-selected .baocao-row-primary {
+  color: #0369a1;
+}
+
+.baocao-focus-row.is-selected .baocao-row-chart-link {
+  color: #047857;
+  font-weight: 700;
+}
+
+.baocao-reset-focus {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid #bae6fd;
+  background: #f0f9ff;
+  color: #0369a1;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.baocao-reset-focus:hover {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+}
+
+.baocao-reset-focus[hidden] {
+  display: none;
+}
+
+.baocao-row-chart-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #0284c7;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.baocao-row-chart-link:hover {
+  text-decoration: underline;
+  color: #0369a1;
+}
+
+.baocao-quarter-wrap[hidden] {
+  display: none;
+}
+
 @media (max-width: 640px) {
   .baocao-detail-dialog { max-width: none; margin: .5rem; }
   .baocao-detail-header, .baocao-detail-body, .baocao-detail-footer { padding-left: 1rem; padding-right: 1rem; }
