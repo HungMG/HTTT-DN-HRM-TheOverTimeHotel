@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using OvertimeHotel.HRM.Core.Constants;
 
 namespace OvertimeHotel.HRM.WebAdmin.Models;
 
@@ -46,25 +47,27 @@ public static class CauHinhLuongLabels
         _ => new Dictionary<string, string>()
     };
 
-    public static string Unit(CauHinhLuongCategory category, string? type) => category switch
+    public static string Unit(CauHinhLuongCategory category, string? type, int id = 0) => category switch
     {
         CauHinhLuongCategory.TangCa => "hệ số",
         CauHinhLuongCategory.PhuCap when type == "THEO_NGAY_CONG" => "VNĐ/ngày công",
         CauHinhLuongCategory.PhuCap => "VNĐ/tháng",
         CauHinhLuongCategory.KhauTru when type == "BAO_HIEM" => "%",
+        CauHinhLuongCategory.KhauTru when type == "VI_PHAM" && id == SalaryConstants.ABSENCE_PENALTY_CONFIG_ID => "VNĐ/ca",
         CauHinhLuongCategory.KhauTru when type == "VI_PHAM" => "VNĐ/phút",
         CauHinhLuongCategory.Thuong when type == EventRateType => "hệ số",
         _ => "VNĐ"
     };
 
     /// <summary>Công thức áp dụng của từng dòng cấu hình, bám theo PRD 05.</summary>
-    public static string AppliedFormula(CauHinhLuongCategory category, string? type) => category switch
+    public static string AppliedFormula(CauHinhLuongCategory category, string? type, int id = 0) => category switch
     {
         CauHinhLuongCategory.TangCa => "Đơn giá giờ × Số giờ OT × Hệ số",
         CauHinhLuongCategory.PhuCap when type == "THEO_NGAY_CONG" => "Định mức × Ngày công thực tế",
         CauHinhLuongCategory.PhuCap => "Định mức × (Ngày công thực tế ÷ 26)",
         CauHinhLuongCategory.KhauTru when type == "BAO_HIEM" => "Lương cơ bản × Tỷ lệ %",
         CauHinhLuongCategory.KhauTru when type == "THUE" => "Biểu thuế lũy tiến từng phần",
+        CauHinhLuongCategory.KhauTru when type == "VI_PHAM" && id == SalaryConstants.ABSENCE_PENALTY_CONFIG_ID => "Số ca bỏ làm × Định mức",
         CauHinhLuongCategory.KhauTru when type == "VI_PHAM" => "Số phút vi phạm × Định mức",
         CauHinhLuongCategory.KhauTru => "Số tiền khấu trừ theo phát sinh",
         CauHinhLuongCategory.Thuong when type == EventRateType => "Lương tháng ÷ 26 ÷ 8 × Giờ sự kiện × Hệ số",
@@ -73,13 +76,14 @@ public static class CauHinhLuongLabels
     };
 
     /// <summary>Hiển thị giá trị kèm đơn vị đọc được, tránh nhập nhằng % và VNĐ.</summary>
-    public static string ValueText(CauHinhLuongCategory category, string? type, decimal value) => category switch
+    public static string ValueText(CauHinhLuongCategory category, string? type, decimal value, int id = 0) => category switch
     {
         CauHinhLuongCategory.TangCa => value.ToString("N2") + "×",
         CauHinhLuongCategory.PhuCap when type == "THEO_NGAY_CONG" => value.ToString("N0") + " đ/ngày",
         CauHinhLuongCategory.PhuCap => value.ToString("N0") + " đ/tháng",
         CauHinhLuongCategory.KhauTru when type == "BAO_HIEM" => value.ToString("N2") + "%",
         CauHinhLuongCategory.KhauTru when type == "THUE" => "Lũy tiến",
+        CauHinhLuongCategory.KhauTru when type == "VI_PHAM" && id == SalaryConstants.ABSENCE_PENALTY_CONFIG_ID => value.ToString("N0") + " đ/ca",
         CauHinhLuongCategory.KhauTru when type == "VI_PHAM" => value.ToString("N0") + " đ/phút",
         CauHinhLuongCategory.KhauTru => value.ToString("N0") + " đ",
         CauHinhLuongCategory.Thuong when type == EventRateType => value.ToString("N2") + "×",

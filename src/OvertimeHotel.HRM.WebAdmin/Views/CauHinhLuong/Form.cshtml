@@ -7,6 +7,8 @@
     var types = CauHinhLuongLabels.Types(Model.Category);
     var isEventRateParameter = Model.Category == CauHinhLuongCategory.Thuong
         && Model.Id == SalaryConstants.EVENT_HOURLY_RATE_CONFIG_ID;
+    var isAbsencePenaltyParameter = Model.Category == CauHinhLuongCategory.KhauTru
+        && Model.Id == SalaryConstants.ABSENCE_PENALTY_CONFIG_ID;
     ViewData["Title"] = (Model.Id == 0 ? "Thêm " : "Sửa ") + title.ToLower();
 }
 <link rel="stylesheet" href="~/css/payroll.css" asp-append-version="true" />
@@ -69,13 +71,14 @@
                 <div class="input-group payroll-value-input">
                     <input asp-for="Value" type="number" min="@(Model.Category == CauHinhLuongCategory.TangCa || isEventRateParameter ? "0.01" : "0")"
                            max="@(Model.Category == CauHinhLuongCategory.TangCa || isEventRateParameter ? "99.99" : "9999999999999.99")" step="0.01" class="form-control" required aria-describedby="value-help" />
-                    <span class="input-group-text" id="value-unit">@CauHinhLuongLabels.Unit(Model.Category, Model.Type)</span>
+                    <span class="input-group-text" id="value-unit">@CauHinhLuongLabels.Unit(Model.Category, Model.Type, Model.Id)</span>
                 </div>
                 <span asp-validation-for="Value" class="text-danger"></span>
                 <div id="value-help" class="form-text">
                     @if (Model.Category == CauHinhLuongCategory.TangCa) { <span>Ví dụ: 1.50 là hệ số 150%; 0.30 là phần cộng thêm 30% cho ca đêm.</span> }
                     else if (isEventRateParameter) { <span>Hệ số nhân vào đơn giá giờ sự kiện, ví dụ 2.00 = trả gấp đôi đơn giá giờ thường. Phạm vi 0,01 – 99,99.</span> }
-                    else if (Model.Category == CauHinhLuongCategory.KhauTru) { <span>Bảo hiểm nhập %, vi phạm nhập VNĐ/phút. Thuế TNCN được tính lũy tiến; định mức thuế tại đây là giá trị tham chiếu (không áp dụng tạm ứng lương).</span> }
+                    else if (isAbsencePenaltyParameter) { <span>Nhập định mức tiền phạt cố định cho mỗi ca bỏ làm không phép (VNĐ/ca).</span> }
+                    else if (Model.Category == CauHinhLuongCategory.KhauTru) { <span>Bảo hiểm nhập %, vi phạm nhập VNĐ/phút (hoặc VNĐ/ca với bỏ ca). Thuế TNCN được tính lũy tiến; định mức thuế tại đây là giá trị tham chiếu (không áp dụng tạm ứng lương).</span> }
                     else { <span>Nhập tối đa hai chữ số thập phân.</span> }
                 </div>
             </div>
@@ -180,6 +183,13 @@
                         valuePreview.textContent = value > 0
                             ? `Lương CB ${money(exampleBase)}: khấu trừ ≈ ${money(exampleBase * value / 100)}.`
                             : "Nhập tỷ lệ % để xem ví dụ tính tiền.";
+                    } else if (type === "VI_PHAM" && @(isAbsencePenaltyParameter ? "true" : "false")) {
+                        unit.textContent = "VNĐ/ca";
+                        valueInput.max = "9999999999999.99";
+                        formulaPreview.textContent = "Số tiền = Số ca bỏ làm × Định mức";
+                        valuePreview.textContent = value > 0
+                            ? `1 ca bỏ làm = ${money(value)}; 2 ca = ${money(value * 2)}.`
+                            : "Nhập định mức để xem ví dụ tính tiền.";
                     } else if (type === "VI_PHAM") {
                         unit.textContent = "VNĐ/phút";
                         valueInput.max = "9999999999999.99";

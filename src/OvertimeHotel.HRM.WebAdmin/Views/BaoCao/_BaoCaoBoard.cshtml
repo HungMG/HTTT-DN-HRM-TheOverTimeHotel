@@ -433,17 +433,25 @@
         }
     </section>
 
-    @* ══════════════════════ 10.4 — ĐỐI SOÁT QUỸ LƯƠNG ══════════════════════
-       Báo cáo chỉ xem thông tin đối soát quỹ lương và ngân sách. *@
+    @* ══════════════════════ 10.4 — THỐNG KÊ LƯƠNG ══════════════════════ *@
     @if (Model.CanViewPayrollFund)
     {
+        var pctKhauTru = Model.QuyLuong.ThucChiGross > 0m
+            ? Math.Round(Model.QuyLuong.CoCauThanhPhan.TongKhauTru / Model.QuyLuong.ThucChiGross * 100m, 1)
+            : 0m;
+        var tongKt = Model.QuyLuong.CoCauThanhPhan.TongKhauTru;
+        decimal KtPct(decimal val) => tongKt > 0m ? Math.Round(val / tongKt * 100m, 1) : 0m;
+
         <section class="baocao-panel" data-baocao-panel="quy-luong" hidden="@(tab != "quy-luong")">
             <div class="d-flex flex-wrap gap-2 align-items-center">
                 <span class="badge bg-success-subtle text-success border border-success-subtle py-1 px-2">
                     <i class="bi bi-check-circle me-1"></i>@Model.QuyLuong.SoPhieuDaDuyet phiếu đã duyệt (@Model.QuyLuong.ThucChiGrossDaDuyet.ToString(Money) đ)
                 </span>
-                <span class="badge bg-warning-subtle text-warning border border-warning-subtle py-1 px-2">
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle py-1 px-2">
                     <i class="bi bi-pencil-square me-1"></i>@Model.QuyLuong.SoPhieuNhap phiếu nháp/dự tính (@Model.QuyLuong.ThucChiGrossNhap.ToString(Money) đ)
+                </span>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1 px-2">
+                    <i class="bi bi-credit-card me-1"></i>@Model.QuyLuong.SoPhieuDanhDauDaThanhToan phiếu đã thanh toán (@Model.QuyLuong.LuongDanhDauDaThanhToan.ToString(Money) đ)
                 </span>
                 @if (!string.IsNullOrEmpty(Model.QuyLuong.KyTruocLabel))
                 {
@@ -454,19 +462,11 @@
                 }
             </div>
 
-            <p class="small text-muted mb-0">Phiếu đánh dấu đã thanh toán: @Model.QuyLuong.SoPhieuDanhDauDaThanhToan phiếu, thực nhận @Model.QuyLuong.LuongDanhDauDaThanhToan.ToString(Money) đ. Trạng thái này cần đối chiếu chứng từ chuyển tiền thực tế.</p>
-            @if (!string.IsNullOrEmpty(Model.QuyLuong.GhiChuPhuongPhap))
-            {
-                <div class="baocao-note @(Model.QuyLuong.SoNhanSuThieuCanCuLuong > 0 ? "alert alert-warning mb-0" : "")">
-                    <i class="bi bi-info-circle-fill"></i> @Model.QuyLuong.GhiChuPhuongPhap
-                </div>
-            }
-
             <div class="baocao-split">
-                @* CARD TRÁI: Đối soát quỹ lương theo phòng ban *@
+                @* CARD TRÁI: Thống kê lương theo phòng ban (bấm chọn để so sánh trên biểu đồ) *@
                 <section class="baocao-split-card">
                     <div class="baocao-split-head">
-                        <h2 class="baocao-split-title">Đối Soát Quỹ Lương Theo Phòng Ban</h2>
+                        <h2 class="baocao-split-title">Thống Kê Lương Theo Phòng Ban</h2>
                         <p class="baocao-split-sub">@Model.NhanKy &bull; @Model.PhamViLabel &bull; @Model.QuyLuong.SoPhieuLuong phiếu lương</p>
                     </div>
 
@@ -481,23 +481,23 @@
                                 <thead>
                                     <tr>
                                         <th>Phòng ban</th>
-                                        <th class="text-end">Định mức</th>
-                                        <th class="text-end">Chênh lệch</th>
-                                        <th class="text-end">Lương đã tính</th>
+                                        <th class="text-end">Tổng Gross</th>
+                                        <th class="text-end">Khấu trừ</th>
+                                        <th class="text-end">Thực nhận</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @{ var qlIdx = 1; }
                                     @foreach (var item in Model.QuyLuong.TheoPhongBan)
                                     {
-                                        <tr class="baocao-focus-row" data-focus-chart="quy-luong-series" data-focus-key="@item.PhongBan" data-focus-label="@item.PhongBan" data-focus-ngansach="@item.NganSach" data-focus-thucchi="@item.ThucChi">
+                                        <tr class="baocao-focus-row" data-focus-chart="quy-luong-series" data-focus-key="@item.PhongBan" data-focus-label="@item.PhongBan" data-focus-gross="@item.ThucChi" data-focus-khautru="@item.TongKhauTru" data-focus-thucnhan="@item.ThucNhan">
                                             <td>
                                                 <div class="baocao-row-primary">@(qlIdx++). @item.PhongBan</div>
-                                                <div class="baocao-row-sub">@(item.ChenhLech > 0 ? "Vượt định mức" : "Trong định mức") &bull; <span class="baocao-row-chart-link">Xem biểu đồ</span></div>
+                                                <div class="baocao-row-sub">@item.SoPhieu phiếu &bull; <span class="baocao-row-chart-link">Chọn xem biểu đồ</span></div>
                                             </td>
-                                            <td class="text-end">@item.NganSach.ToString(Money)đ</td>
-                                            <td class="text-end @(item.ChenhLech > 0 ? "baocao-danger" : "baocao-up")">@(item.ChenhLech > 0 ? "+" : "")@item.ChenhLech.ToString(Money)đ</td>
-                                            <td class="text-end baocao-total-cell">@item.ThucChi.ToString(Money)đ</td>
+                                            <td class="text-end">@item.ThucChi.ToString(Money)đ</td>
+                                            <td class="text-end text-danger">@item.TongKhauTru.ToString(Money)đ</td>
+                                            <td class="text-end baocao-total-cell">@item.ThucNhan.ToString(Money)đ</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -506,36 +506,36 @@
                     }
                 </section>
 
-                @* CARD PHẢI: Pastel KPI + Biểu đồ định mức & lương đã tính *@
+                @* CARD PHẢI: Pastel KPI + Biểu đồ diễn biến Gross & Thực nhận *@
                 <section class="baocao-split-card">
                     <div class="baocao-split-head baocao-split-head--row">
                         <div>
-                            <h2 class="baocao-split-title">@(Model.KyBaoCao == "QUY" && Model.Quy == null ? "Định Mức & Quỹ Lương Theo Quý" : "Định Mức & Quỹ Lương Theo Tháng")</h2>
-                            <p class="baocao-split-accent" data-focus-subtitle="quy-luong-series" data-default-subtitle="@(Model.QuyLuong.VuotNguong ? "Cảnh báo vượt định mức tham chiếu" : "Tổng hợp quỹ lương " + Model.NhanKy)">@(Model.QuyLuong.VuotNguong ? "Cảnh báo vượt định mức tham chiếu" : "Tổng hợp quỹ lương " + Model.NhanKy)</p>
+                            <h2 class="baocao-split-title">@(Model.KyBaoCao == "QUY" && Model.Quy == null ? "Diễn Biến Quỹ Lương Theo Quý" : "Diễn Biến Quỹ Lương Theo Tháng")</h2>
+                            <p class="baocao-split-accent" data-focus-subtitle="quy-luong-series" data-default-subtitle="Tổng hợp quỹ lương @Model.NhanKy">Tổng hợp quỹ lương @Model.NhanKy</p>
                         </div>
                         <button type="button" class="baocao-reset-focus" data-focus-reset="quy-luong-series" hidden><i class="bi bi-arrow-counterclockwise"></i> Xem tất cả</button>
                     </div>
 
                     <div class="baocao-pastel-kpis">
-                        <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--blue" data-baocao-drill="phieu-luong" aria-label="Xem chi tiết Tổng lương đã tính">
-                            <span class="baocao-pastel-label">Tổng lương đã tính <i class="bi bi-box-arrow-up-right"></i></span>
+                        <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--blue" data-baocao-drill="phieu-luong" aria-label="Xem chi tiết Tổng lương (Gross)">
+                            <span class="baocao-pastel-label">Tổng lương (Gross) <i class="bi bi-box-arrow-up-right"></i></span>
                             <strong class="baocao-pastel-value">@Model.QuyLuong.ThucChiGross.ToString(Money)<small>đ</small></strong>
                             <span class="baocao-pastel-meta">Lương công + tăng ca + phụ cấp + thưởng</span>
                         </button>
-                        <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--emerald" data-baocao-drill="thuc-nhan" aria-label="Xem chi tiết Thực nhận đã tính">
-                            <span class="baocao-pastel-label">Thực nhận đã tính <i class="bi bi-box-arrow-up-right"></i></span>
+                        <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--emerald" data-baocao-drill="thuc-nhan" aria-label="Xem chi tiết Tổng thực nhận (Net)">
+                            <span class="baocao-pastel-label">Tổng thực nhận (Net) <i class="bi bi-box-arrow-up-right"></i></span>
                             <strong class="baocao-pastel-value">@Model.QuyLuong.ThucChi.ToString(Money)<small>đ</small></strong>
                             <span class="baocao-pastel-meta">Sau khấu trừ &bull; @Model.QuyLuong.SoPhieuLuong phiếu</span>
                         </button>
-                        <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--amber" data-baocao-drill="dinh-muc" aria-label="Xem chi tiết định mức lương">
-                            <span class="baocao-pastel-label">@Model.QuyLuong.NhanDinhMucThamChieu <i class="bi bi-box-arrow-up-right"></i></span>
-                            <strong class="baocao-pastel-value">@Model.QuyLuong.NganSachThamChieu.ToString(Money)<small>đ</small></strong>
-                            <span class="baocao-pastel-meta">@Model.QuyLuong.SoHopDong hợp đồng / @Model.QuyLuong.SoThangTrongKy tháng</span>
+                        <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--rose" data-baocao-drill="khau-tru" aria-label="Xem chi tiết Tổng khấu trừ">
+                            <span class="baocao-pastel-label">Tổng khấu trừ <i class="bi bi-box-arrow-up-right"></i></span>
+                            <strong class="baocao-pastel-value">@Model.QuyLuong.CoCauThanhPhan.TongKhauTru.ToString(Money)<small>đ</small></strong>
+                            <span class="baocao-pastel-meta">Chiếm @pctKhauTru.ToString("0.0")% Gross (BH, thuế, phạt)</span>
                         </button>
-                        <button type="button" class="baocao-pastel-kpi @(Model.QuyLuong.VuotNguong ? "baocao-pastel-kpi--rose" : "baocao-pastel-kpi--emerald")" data-baocao-drill="dinh-muc" aria-label="Xem căn cứ định mức">
-                            <span class="baocao-pastel-label">Tỷ lệ so với định mức <i class="bi bi-box-arrow-up-right"></i></span>
-                            <strong class="baocao-pastel-value">@Model.QuyLuong.PhanTramGiaiNgan.ToString("0.#")<small>%</small></strong>
-                            <span class="baocao-pastel-meta">Chênh lệch @Model.QuyLuong.ChenhLech.ToString(Money)đ</span>
+                        <button type="button" class="baocao-pastel-kpi baocao-pastel-kpi--amber" data-baocao-drill="phieu-luong" aria-label="Xem chi tiết Lương bình quân / phiếu">
+                            <span class="baocao-pastel-label">Lương bình quân / phiếu <i class="bi bi-box-arrow-up-right"></i></span>
+                            <strong class="baocao-pastel-value">@Model.QuyLuong.LuongBinhQuanGross.ToString(Money)<small>đ</small></strong>
+                            <span class="baocao-pastel-meta">Net TB: @Model.QuyLuong.LuongBinhQuanNet.ToString(Money)đ &bull; @Model.QuyLuong.TongNgayCong.ToString("0.#") công</span>
                         </button>
                     </div>
 
@@ -543,17 +543,17 @@
                 </section>
             </div>
 
-            @* ══════════ TÍNH NĂNG 1: PHÂN RÃ CƠ CẤU QUỸ LƯƠNG THEO TỪNG THÀNH PHẦN ══════════ *@
+            @* ══════════ PHÂN RÃ CƠ CẤU THU NHẬP (GROSS) ══════════ *@
             <div class="baocao-split">
                 <section class="baocao-split-card">
                     <div class="baocao-split-head">
-                        <h2 class="baocao-card-title"><i class="bi bi-list-columns-reverse me-1"></i> Bóc tách chi phí lương (Gross)</h2>
+                        <h2 class="baocao-card-title"><i class="bi bi-list-columns-reverse me-1"></i> Bóc tách thu nhập (Gross)</h2>
                     </div>
                     <div class="table-responsive">
                         <table class="table baocao-table baocao-modern-table align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th>Khoản mục chi</th>
+                                    <th>Khoản mục thu nhập</th>
                                     <th class="text-end">Tỷ trọng</th>
                                     <th class="text-end">Số tiền</th>
                                 </tr>
@@ -567,7 +567,7 @@
                                                 <span class="d-inline-block rounded-circle me-1" style="width:10px;height:10px;background-color:@item.MauSac"></span>
                                                 @item.TenThanhPhan
                                             </div>
-                                            <div class="baocao-row-sub">@item.MoTa &bull; <span class="baocao-row-chart-link">Xem biểu đồ</span></div>
+                                            <div class="baocao-row-sub">@item.MoTa &bull; <span class="baocao-row-chart-link">Chọn xem biểu đồ</span></div>
                                         </td>
                                         <td class="text-end"><span class="badge bg-light text-dark border">@item.TyTrong.ToString("0.0")%</span></td>
                                         <td class="text-end baocao-total-cell">@item.SoTien.ToString(Money)đ</td>
@@ -576,7 +576,7 @@
                             </tbody>
                             <tfoot>
                                 <tr class="table-light fw-bold">
-                                    <td>Tổng chi phí gộp (Gross)</td>
+                                    <td>Tổng thu nhập (Gross)</td>
                                     <td class="text-end"><span class="badge bg-primary text-white">100.0%</span></td>
                                     <td class="text-end text-primary">@Model.QuyLuong.CoCauThanhPhan.TongGross.ToString(Money)đ</td>
                                 </tr>
@@ -588,7 +588,7 @@
                     <div class="baocao-split-head baocao-split-head--row">
                         <div>
                             <h2 class="baocao-card-title"><i class="bi bi-bar-chart me-1"></i> Cơ cấu thành phần quỹ lương</h2>
-                            <p class="baocao-split-accent" data-focus-subtitle="quy-luong-cocau" data-default-subtitle="Tất cả khoản mục chi">Tất cả khoản mục chi</p>
+                            <p class="baocao-split-accent" data-focus-subtitle="quy-luong-cocau" data-default-subtitle="Tất cả khoản mục thu nhập">Tất cả khoản mục thu nhập</p>
                         </div>
                         <button type="button" class="baocao-reset-focus" data-focus-reset="quy-luong-cocau" hidden><i class="bi bi-arrow-counterclockwise"></i> Xem tất cả</button>
                     </div>
@@ -596,151 +596,137 @@
                 </section>
             </div>
 
-            <section class="baocao-split-card">
-                <div class="baocao-split-head"><h2 class="baocao-card-title">Chi phí lương theo phòng ban</h2></div>
-                <div class="baocao-chart" data-chart="quy-luong-phongban" style="height:310px"></div>
-            </section>
-
-            @* ══════════ TÍNH NĂNG 2: TỰ ĐỘNG PHÂN TÍCH NGUYÊN NHÂN CHÊNH LỆCH ══════════ *@
-            <section class="catalog-card shadow-sm">
-                <div class="catalog-toolbar d-flex justify-content-between align-items-center">
-                    <h2 class="baocao-card-title mb-0">
-                        <i class="bi bi-cpu me-1 text-primary"></i> Tự động phân tích nguyên nhân chênh lệch (Root Cause Analysis)
-                    </h2>
-                    <span class="badge @(Model.QuyLuong.PhanTichChenhLech.CoVuotDinhMuc ? "bg-danger-subtle text-danger border border-danger-subtle" : "bg-success-subtle text-success border border-success-subtle") px-3 py-1">
-                        <i class="bi @(Model.QuyLuong.PhanTichChenhLech.CoVuotDinhMuc ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill") me-1"></i>
-                        @(Model.QuyLuong.PhanTichChenhLech.CoVuotDinhMuc ? "Vượt định mức" : "Trong tầm kiểm soát")
-                    </span>
-                </div>
-
-                <div class="p-3">
-                    @* Khối nhận định tự động & Biểu đồ đóng góp yếu tố *@
-                    <div class="row g-3 mb-4">
-                        <div class="col-lg-6">
-                            <div class="card border-0 bg-light-subtle shadow-sm h-100">
-                                <div class="card-body">
-                                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-lightbulb-fill text-warning me-1"></i> Nhận định & Nguyên nhân cốt lõi</h6>
-                                    <ul class="list-unstyled mb-0 d-flex flex-column gap-2">
-                                        @foreach (var kl in Model.QuyLuong.PhanTichChenhLech.KetLuanTuDong)
-                                        {
-                                            <li class="small d-flex align-items-start gap-2">
-                                                <span>@Html.Raw(kl)</span>
-                                            </li>
-                                        }
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-lg-6">
-                            <div class="card border-0 bg-light-subtle shadow-sm h-100">
-                                <div class="card-body">
-                                    <h6 class="fw-bold text-dark mb-2"><i class="bi bi-bar-chart-steps text-info me-1"></i> Đóng góp vào chênh lệch ngân sách (+/-)</h6>
-                                    <div class="baocao-chart" data-chart="quy-luong-biendong" style="height:210px"></div>
-                                </div>
-                            </div>
-                        </div>
+            <div class="baocao-split">
+                <section class="baocao-split-card">
+                    <div class="baocao-split-head">
+                        <h2 class="baocao-card-title"><i class="bi bi-shield-minus me-1 text-danger"></i> Thống kê các khoản khấu trừ</h2>
                     </div>
-
-                    @* Bảng chi tiết 4 yếu tố tác động *@
-                    <h6 class="fw-bold text-dark mb-2"><i class="bi bi-layers me-1"></i> Bóc tách 4 yếu tố tác động chênh lệch:</h6>
-                    <div class="table-responsive mb-4">
-                        <table class="table baocao-table align-middle mb-0">
+                    <div class="table-responsive">
+                        <table class="table baocao-table baocao-modern-table align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th>Yếu tố tác động</th>
-                                    <th class="text-end">Số tiền thực tế</th>
-                                    <th class="text-end">Mức chênh lệch</th>
-                                    <th class="text-end">Tỷ lệ đóng góp</th>
-                                    <th class="text-center">Chiều hướng</th>
-                                    <th class="text-center">Mức tác động</th>
-                                    <th>Phân tích chi tiết</th>
+                                    <th>Khoản mục khấu trừ</th>
+                                    <th class="text-end">Tỷ trọng</th>
+                                    <th class="text-end">Số tiền</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var item in Model.QuyLuong.PhanTichChenhLech.YeuToBienDong)
+                                <tr>
+                                    <td>
+                                        <div class="baocao-row-primary">Bảo hiểm bắt buộc (BHXH 8% · BHYT 1,5% · BHTN 1%)</div>
+                                        <div class="baocao-row-sub">Áp dụng hợp đồng chính thức có ≥ 14 ngày công</div>
+                                    </td>
+                                    <td class="text-end"><span class="badge bg-light text-dark border">@KtPct(Model.QuyLuong.TongBaoHiem).ToString("0.0")%</span></td>
+                                    <td class="text-end baocao-total-cell">@Model.QuyLuong.TongBaoHiem.ToString(Money)đ</td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="baocao-row-primary">Thuế thu nhập cá nhân (TNCN)</div>
+                                        <div class="baocao-row-sub">Lũy tiến 5 bậc sau giảm trừ gia cảnh (15,5tr / 6,2tr)</div>
+                                    </td>
+                                    <td class="text-end"><span class="badge bg-light text-dark border">@KtPct(Model.QuyLuong.TongThueTncn).ToString("0.0")%</span></td>
+                                    <td class="text-end baocao-total-cell">@Model.QuyLuong.TongThueTncn.ToString(Money)đ</td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="baocao-row-primary">Phạt vi phạm kỷ luật &amp; chấm công</div>
+                                        <div class="baocao-row-sub">Đi trễ (2.000đ/p), về sớm &gt;15p, bỏ ca không phép</div>
+                                    </td>
+                                    <td class="text-end"><span class="badge bg-light text-dark border">@KtPct(Model.QuyLuong.TongTienPhat).ToString("0.0")%</span></td>
+                                    <td class="text-end baocao-total-cell">@Model.QuyLuong.TongTienPhat.ToString(Money)đ</td>
+                                </tr>
+                                @if (Model.QuyLuong.TongKhauTruKhac > 0m)
                                 {
                                     <tr>
-                                        <td class="fw-semibold">@item.TenYeuTo</td>
-                                        <td class="text-end">@item.SoTien.ToString(Money) đ</td>
-                                        <td class="text-end fw-bold @(item.ChenhLech > 0 ? "baocao-danger" : item.ChenhLech < 0 ? "baocao-up" : "")">
-                                            @(item.ChenhLech > 0 ? "+" : "")@item.ChenhLech.ToString(Money) đ
+                                        <td>
+                                            <div class="baocao-row-primary">Khấu trừ khác</div>
+                                            <div class="baocao-row-sub">Các khoản điều chỉnh khấu trừ thủ công khác</div>
                                         </td>
-                                        <td class="text-end">@item.TyLeDongGop.ToString("0.0") %</td>
-                                        <td class="text-center">
-                                            @if (item.ChieuHuong == "TANG")
-                                            {
-                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-arrow-up-right me-1"></i>Tăng chi phí</span>
-                                            }
-                                            else if (item.ChieuHuong == "GIAM")
-                                            {
-                                                <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-arrow-down-right me-1"></i>Tiết kiệm</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Cân bằng</span>
-                                            }
-                                        </td>
-                                        <td class="text-center">
-                                            @if (item.MucDoTacDong == "CAO")
-                                            {
-                                                <span class="badge bg-danger text-white">Cao</span>
-                                            }
-                                            else if (item.MucDoTacDong == "TRUNG_BINH")
-                                            {
-                                                <span class="badge bg-warning text-dark">Trung bình</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-light text-muted border">Thấp</span>
-                                            }
-                                        </td>
-                                        <td class="small text-muted">@item.GiaiThich</td>
+                                        <td class="text-end"><span class="badge bg-light text-dark border">@KtPct(Model.QuyLuong.TongKhauTruKhac).ToString("0.0")%</span></td>
+                                        <td class="text-end baocao-total-cell">@Model.QuyLuong.TongKhauTruKhac.ToString(Money)đ</td>
                                     </tr>
                                 }
                             </tbody>
+                            <tfoot>
+                                <tr class="table-light fw-bold">
+                                    <td>Tổng khấu trừ toàn kỳ</td>
+                                    <td class="text-end"><span class="badge bg-danger text-white">@(tongKt > 0m ? "100.0%" : "0.0%")</span></td>
+                                    <td class="text-end text-danger">@tongKt.ToString(Money)đ</td>
+                                </tr>
+                            </tfoot>
                         </table>
                     </div>
+                </section>
+                <section class="baocao-split-card">
+                    <div class="baocao-split-head baocao-split-head--row">
+                        <div>
+                            <h2 class="baocao-card-title">Tổng lương (Gross) theo phòng ban</h2>
+                            <p class="baocao-split-accent" data-focus-subtitle="quy-luong-phongban" data-default-subtitle="Tất cả phòng ban">Tất cả phòng ban</p>
+                        </div>
+                        <button type="button" class="baocao-reset-focus" data-focus-reset="quy-luong-phongban" hidden><i class="bi bi-arrow-counterclockwise"></i> Xem tất cả</button>
+                    </div>
+                    <div class="baocao-chart" data-chart="quy-luong-phongban" style="height:310px"></div>
+                </section>
+            </div>
 
-                    @* Bảng phân tích biến động theo phòng ban *@
-                    <h6 class="fw-bold text-dark mb-2"><i class="bi bi-building me-1"></i> Xếp hạng tác nhân biến động theo từng bộ phận:</h6>
+            <section class="baocao-split-card">
+                <div class="baocao-split-head">
+                    <h2 class="baocao-card-title"><i class="bi bi-building me-1"></i> Bảng tổng hợp các khoản lương theo phòng ban</h2>
+                </div>
+                @if (Model.QuyLuong.TheoPhongBan.Count == 0)
+                {
+                    <div class="baocao-empty"><i class="bi bi-inbox"></i> Chưa có phiếu lương nào trong kỳ này.</div>
+                }
+                else
+                {
                     <div class="table-responsive">
-                        <table class="table baocao-table align-middle mb-0">
+                        <table class="table baocao-table baocao-modern-table align-middle mb-0">
                             <thead>
                                 <tr>
                                     <th>Phòng ban</th>
-                                    <th class="text-end">Định mức</th>
-                                    <th class="text-end">Thực chi</th>
-                                    <th class="text-end">Chênh lệch</th>
-                                    <th class="text-end">% Vượt/Hụt</th>
-                                    <th>Nguyên nhân cốt lõi tại bộ phận</th>
+                                    <th class="text-end">Số phiếu</th>
+                                    <th class="text-end">Lương công</th>
+                                    <th class="text-end">Tăng ca (OT)</th>
+                                    <th class="text-end">Phụ cấp</th>
+                                    <th class="text-end">Thưởng</th>
+                                    <th class="text-end">Tổng Gross</th>
+                                    <th class="text-end">Khấu trừ</th>
+                                    <th class="text-end">Thực nhận (Net)</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var pb in Model.QuyLuong.PhanTichChenhLech.PhongBanBienDong)
+                                @foreach (var item in Model.QuyLuong.TheoPhongBan)
                                 {
                                     <tr>
-                                        <td class="fw-semibold">@pb.TenPhongBan</td>
-                                        <td class="text-end">@pb.NganSach.ToString(Money) đ</td>
-                                        <td class="text-end">@pb.ThucChi.ToString(Money) đ</td>
-                                        <td class="text-end fw-bold @(pb.ChenhLech > 0 ? "baocao-danger" : pb.ChenhLech < 0 ? "baocao-up" : "")">
-                                            @(pb.ChenhLech > 0 ? "+" : "")@pb.ChenhLech.ToString(Money) đ
-                                        </td>
-                                        <td class="text-end">
-                                            <span class="badge @(pb.PhanTramVuot > 0 ? "bg-danger-subtle text-danger border border-danger-subtle" : pb.PhanTramVuot < 0 ? "bg-success-subtle text-success border border-success-subtle" : "bg-light text-muted border")">
-                                                @(pb.PhanTramVuot > 0 ? "+" : "")@pb.PhanTramVuot.ToString("0.0") %
-                                            </span>
-                                        </td>
-                                        <td class="small">
-                                            <i class="bi bi-info-circle text-primary me-1"></i>@pb.NguyenNhanChinh
-                                        </td>
+                                        <td class="fw-semibold">@item.PhongBan</td>
+                                        <td class="text-end">@item.SoPhieu</td>
+                                        <td class="text-end">@item.TienLuongCong.ToString(Money)</td>
+                                        <td class="text-end">@item.TienTangCa.ToString(Money)</td>
+                                        <td class="text-end">@item.TongPhuCap.ToString(Money)</td>
+                                        <td class="text-end">@item.TongThuong.ToString(Money)</td>
+                                        <td class="text-end fw-bold text-primary">@item.ThucChi.ToString(Money)</td>
+                                        <td class="text-end text-danger">@item.TongKhauTru.ToString(Money)</td>
+                                        <td class="text-end fw-bold text-success">@item.ThucNhan.ToString(Money)</td>
                                     </tr>
                                 }
                             </tbody>
+                            <tfoot>
+                                <tr class="table-light fw-bold">
+                                    <td>Tổng cộng</td>
+                                    <td class="text-end">@Model.QuyLuong.SoPhieuLuong</td>
+                                    <td class="text-end">@Model.QuyLuong.CoCauThanhPhan.TongLuongCong.ToString(Money)</td>
+                                    <td class="text-end">@Model.QuyLuong.CoCauThanhPhan.TongTangCa.ToString(Money)</td>
+                                    <td class="text-end">@Model.QuyLuong.CoCauThanhPhan.TongPhuCap.ToString(Money)</td>
+                                    <td class="text-end">@Model.QuyLuong.CoCauThanhPhan.TongThuong.ToString(Money)</td>
+                                    <td class="text-end text-primary">@Model.QuyLuong.ThucChiGross.ToString(Money)đ</td>
+                                    <td class="text-end text-danger">@Model.QuyLuong.CoCauThanhPhan.TongKhauTru.ToString(Money)đ</td>
+                                    <td class="text-end text-success">@Model.QuyLuong.ThucChi.ToString(Money)đ</td>
+                                </tr>
+                            </tfoot>
                         </table>
                     </div>
-                </div>
+                }
             </section>
-
         </section>
     }
 

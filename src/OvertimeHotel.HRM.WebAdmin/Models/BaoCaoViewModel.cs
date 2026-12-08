@@ -305,10 +305,10 @@ public class HocVanThamNienReport
 
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  10.4 — ĐỐI SOÁT QUỸ LƯƠNG VS NGÂN SÁCH
+//  10.4 — THỐNG KÊ LƯƠNG (GROSS, KHẤU TRỪ, THỰC NHẬN & PHÂN RÃ CHI TIẾT)
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// <summary>Báo cáo đối soát quỹ lương vs ngân sách theo PRD 10.4.</summary>
+/// <summary>Báo cáo thống kê lương tổng hợp theo kỳ, phòng ban và cơ cấu khoản mục.</summary>
 public class QuyLuongNganSachReport
 {
     public int SoNhanSuThieuCanCuLuong { get; set; }
@@ -319,6 +319,29 @@ public class QuyLuongNganSachReport
 
     /// <summary>Tổng thực chi theo nghĩa gross (lương công + tăng ca + phụ cấp + thưởng).</summary>
     public decimal ThucChiGross { get; set; }
+
+    /// <summary>Tổng số ngày công thực tế trên toàn bộ phiếu lương trong kỳ.</summary>
+    public decimal TongNgayCong { get; set; }
+
+    /// <summary>Mức lương Gross bình quân mỗi phiếu lương.</summary>
+    public decimal LuongBinhQuanGross => SoPhieuLuong > 0
+        ? Math.Round(ThucChiGross / SoPhieuLuong, 0, MidpointRounding.AwayFromZero) : 0m;
+
+    /// <summary>Mức lương thực nhận (Net) bình quân mỗi phiếu lương.</summary>
+    public decimal LuongBinhQuanNet => SoPhieuLuong > 0
+        ? Math.Round(ThucChi / SoPhieuLuong, 0, MidpointRounding.AwayFromZero) : 0m;
+
+    /// <summary>Tổng trích đóng bảo hiểm bắt buộc (BHXH, BHYT, BHTN) của NLĐ.</summary>
+    public decimal TongBaoHiem { get; set; }
+
+    /// <summary>Tổng thuế thu nhập cá nhân (TNCN) đã khấu trừ.</summary>
+    public decimal TongThueTncn { get; set; }
+
+    /// <summary>Tổng tiền phạt vi phạm kỷ luật & chấm công.</summary>
+    public decimal TongTienPhat { get; set; }
+
+    /// <summary>Tổng các khoản khấu trừ khác (nếu có).</summary>
+    public decimal TongKhauTruKhac { get; set; }
 
     /// <summary>Định mức tham chiếu đã quy đổi theo số tháng của kỳ.</summary>
     public decimal NganSachThamChieu { get; set; }
@@ -417,29 +440,56 @@ public sealed class ReportComparisonItem
     public decimal? Percent => OvertimeHotel.HRM.Core.Policies.ReportPolicy.CalculateChange(Current, Previous).Percent;
 }
 
-/// <summary>Một điểm dữ liệu theo tháng cho biểu đồ cột định mức vs thực tế.</summary>
+/// <summary>Một điểm dữ liệu theo tháng/quý cho biểu đồ thống kê lương.</summary>
 public class QuyLuongSeriesItem
 {
-    /// <summary>Nhãn tháng, ví dụ "T10".</summary>
+    /// <summary>Nhãn tháng/quý, ví dụ "T10" hoặc "Quý 1".</summary>
     public string Nhan { get; set; } = string.Empty;
 
     /// <summary>Định mức tham chiếu của tháng.</summary>
     public decimal NganSach { get; set; }
 
-    /// <summary>Thực chi của tháng.</summary>
+    /// <summary>Tổng lương (Gross) của tháng/quý.</summary>
     public decimal ThucChi { get; set; }
+
+    /// <summary>Tổng thực nhận (Net) của tháng/quý.</summary>
+    public decimal ThucNhan { get; set; }
+
+    /// <summary>Tổng khấu trừ của tháng/quý.</summary>
+    public decimal KhauTru { get; set; }
 }
 
-/// <summary>Chi phí lương của một phòng ban.</summary>
+/// <summary>Thống kê lương chi tiết của một phòng ban.</summary>
 public class QuyLuongPhongBanItem
 {
     /// <summary>Tên phòng ban.</summary>
     public string PhongBan { get; set; } = string.Empty;
 
+    /// <summary>Số phiếu lương trong phòng ban.</summary>
+    public int SoPhieu { get; set; }
+
+    /// <summary>Tổng lương ngày công chính.</summary>
+    public decimal TienLuongCong { get; set; }
+
+    /// <summary>Tổng tiền tăng ca (OT).</summary>
+    public decimal TienTangCa { get; set; }
+
+    /// <summary>Tổng phụ cấp.</summary>
+    public decimal TongPhuCap { get; set; }
+
+    /// <summary>Tổng thưởng & sự kiện.</summary>
+    public decimal TongThuong { get; set; }
+
+    /// <summary>Tổng khấu trừ.</summary>
+    public decimal TongKhauTru { get; set; }
+
+    /// <summary>Tổng thực nhận (Net).</summary>
+    public decimal ThucNhan { get; set; }
+
     /// <summary>Định mức tham chiếu của phòng ban.</summary>
     public decimal NganSach { get; set; }
 
-    /// <summary>Thực chi của phòng ban.</summary>
+    /// <summary>Tổng lương Gross của phòng ban.</summary>
     public decimal ThucChi { get; set; }
 
     /// <summary>Chênh lệch thực chi - định mức.</summary>

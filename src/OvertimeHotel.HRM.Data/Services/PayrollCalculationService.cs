@@ -260,6 +260,10 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
             config.BhtnRate = kt3.TyLeHoacDinhMuc >= 1m ? kt3.TyLeHoacDinhMuc / 100m : kt3.TyLeHoacDinhMuc;
         if (khauTrus.FirstOrDefault(x => x.MaKhoanTru == 5) is { TyLeHoacDinhMuc: > 0 } kt5)
             config.FinePerMinuteLate = kt5.TyLeHoacDinhMuc;
+        if ((khauTrus.FirstOrDefault(x => x.MaKhoanTru == SalaryConstants.ABSENCE_PENALTY_CONFIG_ID)
+                ?? khauTrus.FirstOrDefault(x => x.TenKhoanTru.Contains("bỏ ca", StringComparison.OrdinalIgnoreCase)))
+            is { TyLeHoacDinhMuc: > 0 } ktAbsence)
+            config.FineAbsencePenalty = ktAbsence.TyLeHoacDinhMuc;
 
         var khoanLuongs = await _context.CauHinhKhoanLuongs.AsNoTracking().ToListAsync(cancellationToken);
 

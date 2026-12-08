@@ -156,49 +156,53 @@
     }
     else if (Model.Tab == "quy-luong")
     {
-        <h5 class="fw-bold border-bottom pb-1">2. Đối soát Quỹ lương vs Định mức</h5>
-        <p>@Model.QuyLuong.TrangThaiNganSachDuyet</p>
-        @if (Model.QuyLuong.NganSachDuocDuyet.HasValue)
-        {
-            <p>Ngân sách được duyệt: @Model.QuyLuong.NganSachDuocDuyet.Value.ToString("N0") đ.
-                Chênh lệch với lương đã duyệt: @Model.QuyLuong.ChenhLechNganSachDuyet?.ToString("N0") đ.</p>
-        }
+        <h5 class="fw-bold border-bottom pb-1">2. Thống kê lương</h5>
         <div class="row g-2 mb-3">
-            <div class="col-4">
+            <div class="col-3">
                 <div class="border p-2 rounded text-center">
-                    <small class="text-muted d-block">Tổng lương đã tính (Gross)</small>
-                    <span class="fs-5 fw-bold">@Model.QuyLuong.ThucChiGross.ToString("N0") đ</span>
+                    <small class="text-muted d-block">Tổng lương (Gross)</small>
+                    <span class="fs-6 fw-bold">@Model.QuyLuong.ThucChiGross.ToString("N0") đ</span>
                 </div>
             </div>
-            <div class="col-4">
+            <div class="col-3">
                 <div class="border p-2 rounded text-center">
-                    <small class="text-muted d-block">@Model.QuyLuong.NhanDinhMucThamChieu</small>
-                    <span class="fs-5 fw-bold">@Model.QuyLuong.NganSachThamChieu.ToString("N0") đ</span>
+                    <small class="text-muted d-block">Tổng thực nhận (Net)</small>
+                    <span class="fs-6 fw-bold text-success">@Model.QuyLuong.ThucChi.ToString("N0") đ</span>
                 </div>
             </div>
-            <div class="col-4">
+            <div class="col-3">
                 <div class="border p-2 rounded text-center">
-                    <small class="text-muted d-block">Tỷ lệ so với định mức</small>
-                    <span class="fs-5 fw-bold @(Model.QuyLuong.VuotNguong ? "text-danger" : "text-success")">
-                        @Model.QuyLuong.PhanTramGiaiNgan.ToString("0.0") %
-                    </span>
+                    <small class="text-muted d-block">Tổng khấu trừ</small>
+                    <span class="fs-6 fw-bold text-danger">@Model.QuyLuong.CoCauThanhPhan.TongKhauTru.ToString("N0") đ</span>
+                </div>
+            </div>
+            <div class="col-3">
+                <div class="border p-2 rounded text-center">
+                    <small class="text-muted d-block">Bình quân / phiếu (@Model.QuyLuong.SoPhieuLuong phiếu)</small>
+                    <span class="fs-6 fw-bold">@Model.QuyLuong.LuongBinhQuanGross.ToString("N0") đ</span>
                 </div>
             </div>
         </div>
 
-        @if (!string.IsNullOrEmpty(Model.QuyLuong.GhiChuPhuongPhap))
-        {
-            <p>@Model.QuyLuong.GhiChuPhuongPhap</p>
-        }
-        <p>Số lương đã tính gồm cả phiếu nháp. Phiếu đánh dấu đã thanh toán: @Model.QuyLuong.SoPhieuDanhDauDaThanhToan phiếu, thực nhận @Model.QuyLuong.LuongDanhDauDaThanhToan.ToString("N0") đ; cần đối chiếu chuyển tiền thực tế.</p>
-        <h6 class="fw-bold mt-3">Phân bổ chi phí theo phòng ban:</h6>
+        <p class="small">
+            Đã duyệt: <strong>@Model.QuyLuong.SoPhieuDaDuyet</strong> phiếu (@Model.QuyLuong.ThucChiGrossDaDuyet.ToString("N0") đ) ·
+            Nháp/dự tính: <strong>@Model.QuyLuong.SoPhieuNhap</strong> phiếu (@Model.QuyLuong.ThucChiGrossNhap.ToString("N0") đ) ·
+            Đã thanh toán: <strong>@Model.QuyLuong.SoPhieuDanhDauDaThanhToan</strong> phiếu (thực nhận @Model.QuyLuong.LuongDanhDauDaThanhToan.ToString("N0") đ).
+        </p>
+
+        <h6 class="fw-bold mt-3">Thống kê lương theo phòng ban:</h6>
         <table class="table table-bordered table-sm">
             <thead class="table-light">
                 <tr>
                     <th>Phòng ban</th>
-                    <th class="text-end">Định mức</th>
-                    <th class="text-end">Lương đã tính (gộp)</th>
-                    <th class="text-end">Chênh lệch</th>
+                    <th class="text-end">Số phiếu</th>
+                    <th class="text-end">Lương công</th>
+                    <th class="text-end">OT</th>
+                    <th class="text-end">Phụ cấp</th>
+                    <th class="text-end">Thưởng</th>
+                    <th class="text-end">Tổng Gross</th>
+                    <th class="text-end">Khấu trừ</th>
+                    <th class="text-end">Thực nhận</th>
                 </tr>
             </thead>
             <tbody>
@@ -206,19 +210,24 @@
                 {
                     <tr>
                         <td>@row.PhongBan</td>
-                        <td class="text-end">@row.NganSach.ToString("N0") đ</td>
+                        <td class="text-end">@row.SoPhieu</td>
+                        <td class="text-end">@row.TienLuongCong.ToString("N0")</td>
+                        <td class="text-end">@row.TienTangCa.ToString("N0")</td>
+                        <td class="text-end">@row.TongPhuCap.ToString("N0")</td>
+                        <td class="text-end">@row.TongThuong.ToString("N0")</td>
                         <td class="text-end fw-semibold">@row.ThucChi.ToString("N0") đ</td>
-                        <td class="text-end @(row.ChenhLech > 0 ? "text-danger" : "text-success")">@row.ChenhLech.ToString("N0") đ</td>
+                        <td class="text-end text-danger">@row.TongKhauTru.ToString("N0") đ</td>
+                        <td class="text-end fw-semibold text-success">@row.ThucNhan.ToString("N0") đ</td>
                     </tr>
                 }
             </tbody>
         </table>
 
-        <h6 class="fw-bold mt-3">Cơ cấu thành phần chi phí lương (Gross):</h6>
+        <h6 class="fw-bold mt-3">Cơ cấu thành phần thu nhập (Gross):</h6>
         <table class="table table-bordered table-sm mb-3">
             <thead class="table-light">
                 <tr>
-                    <th>Khoản mục chi</th>
+                    <th>Khoản mục thu nhập</th>
                     <th class="text-end">Số tiền</th>
                     <th class="text-end">Tỷ trọng</th>
                     <th>Ghi chú</th>
@@ -237,36 +246,26 @@
             </tbody>
         </table>
 
-        <h6 class="fw-bold mt-3">Phân tích nguyên nhân chênh lệch (Root Cause Analysis):</h6>
-        <ul class="mb-3">
-            @foreach (var kl in Model.QuyLuong.PhanTichChenhLech.KetLuanTuDong)
-            {
-                <li>@Html.Raw(kl)</li>
-            }
-        </ul>
+        <h6 class="fw-bold mt-3">Thống kê các khoản khấu trừ:</h6>
         <table class="table table-bordered table-sm mb-3">
             <thead class="table-light">
                 <tr>
-                    <th>Yếu tố tác động</th>
-                    <th class="text-end">Số tiền thực tế</th>
-                    <th class="text-end">Chênh lệch</th>
-                    <th class="text-end">Đóng góp</th>
-                    <th>Phân tích</th>
+                    <th>Khoản mục khấu trừ</th>
+                    <th class="text-end">Số tiền</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var yt in Model.QuyLuong.PhanTichChenhLech.YeuToBienDong)
+                <tr><td>Bảo hiểm bắt buộc (BHXH, BHYT, BHTN)</td><td class="text-end fw-semibold">@Model.QuyLuong.TongBaoHiem.ToString("N0") đ</td></tr>
+                <tr><td>Thuế thu nhập cá nhân (TNCN)</td><td class="text-end fw-semibold">@Model.QuyLuong.TongThueTncn.ToString("N0") đ</td></tr>
+                <tr><td>Phạt vi phạm kỷ luật &amp; chấm công</td><td class="text-end fw-semibold">@Model.QuyLuong.TongTienPhat.ToString("N0") đ</td></tr>
+                @if (Model.QuyLuong.TongKhauTruKhac > 0m)
                 {
-                    <tr>
-                        <td>@yt.TenYeuTo</td>
-                        <td class="text-end">@yt.SoTien.ToString("N0") đ</td>
-                        <td class="text-end fw-semibold @(yt.ChenhLech > 0 ? "text-danger" : "text-success")">
-                            @(yt.ChenhLech > 0 ? "+" : "")@yt.ChenhLech.ToString("N0") đ
-                        </td>
-                        <td class="text-end">@yt.TyLeDongGop.ToString("0.0") %</td>
-                        <td class="small">@yt.GiaiThich</td>
-                    </tr>
+                    <tr><td>Khấu trừ khác</td><td class="text-end fw-semibold">@Model.QuyLuong.TongKhauTruKhac.ToString("N0") đ</td></tr>
                 }
+                <tr class="table-light fw-bold">
+                    <td>Tổng khấu trừ</td>
+                    <td class="text-end text-danger">@Model.QuyLuong.CoCauThanhPhan.TongKhauTru.ToString("N0") đ</td>
+                </tr>
             </tbody>
         </table>
     }

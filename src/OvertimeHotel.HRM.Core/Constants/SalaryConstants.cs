@@ -27,11 +27,10 @@ public static class SalaryConstants
     public const decimal PERSONAL_TAX_DEDUCTION = 15500000m; // 15.500.000 VNĐ/tháng
     public const decimal DEPENDENT_TAX_DEDUCTION = 6200000m; // 6.200.000 VNĐ/tháng/người
 
-    // Phạt vi phạm kỷ luật chấm công
-    public const decimal FINE_PER_MINUTE_LATE = 2000m;       // Phạt 2.000 VNĐ / phút đi trễ (theo cau_hinh_khau_tru ma 5)
-    public const decimal FINE_LATE_1_TO_15_MINS = 50000m;    // [Legacy] Đi trễ 1-15 phút: 50.000 VNĐ/lần
-    public const decimal FINE_LATE_16_TO_30_MINS = 100000m;  // [Legacy] Đi trễ 16-30 phút: 100.000 VNĐ/lần
-    public const decimal FINE_ABSENCE_PENALTY = 200000m;     // Phạt bổ sung bỏ ca: 200.000 VNĐ/lần
+    // Phạt vi phạm kỷ luật chấm công (đọc từ cau_hinh_khau_tru; hằng số bên dưới là mặc định dự phòng)
+    public const decimal FINE_PER_MINUTE_LATE = 2000m;       // Phạt 2.000 VNĐ / phút đi trễ (theo cau_hinh_khau_tru mã 5)
+    public const int ABSENCE_PENALTY_CONFIG_ID = 7;          // Dòng "Phạt vi phạm bỏ ca không phép" trong cau_hinh_khau_tru
+    public const decimal FINE_ABSENCE_PENALTY = 200000m;     // Phạt bổ sung bỏ ca mặc định: 200.000 VNĐ/ca
 
     // Hệ số thù lao sự kiện khách sạn
     // Tiền sự kiện = Lương tháng / 26 / 8 × Số giờ tham gia sự kiện × 2.0

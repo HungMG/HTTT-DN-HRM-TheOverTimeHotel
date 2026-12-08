@@ -614,8 +614,9 @@
         return groupedCompareBarOption(
           focusList.map(function (f) { return f.label; }),
           [
-            { name: "Định mức", color: "#f59e0b", data: focusList.map(function (f) { return millions(f.dataset.focusNgansach); }) },
-            { name: "Lương đã tính", color: "#0ea5e9", data: focusList.map(function (f) { return millions(f.dataset.focusThucchi); }) }
+            { name: "Tổng lương (Gross)", color: "#0ea5e9", data: focusList.map(function (f) { return millions(f.dataset.focusGross); }) },
+            { name: "Khấu trừ", color: "#f43f5e", data: focusList.map(function (f) { return millions(f.dataset.focusKhautru); }) },
+            { name: "Thực nhận (Net)", color: "#10b981", data: focusList.map(function (f) { return millions(f.dataset.focusThucnhan); }) }
           ],
           {
             yName: "Triệu đồng",
@@ -652,18 +653,18 @@
         },
         series: [
           {
-            name: "Định mức tham chiếu",
-            type: "bar",
-            barMaxWidth: 22,
-            itemStyle: { color: "#f59e0b", borderRadius: [8, 8, 0, 0] },
-            data: rows.map(function (row) { return millions(row.NganSach); })
-          },
-          {
-            name: "Lương đã tính (gộp)",
+            name: "Tổng lương (Gross)",
             type: "bar",
             barMaxWidth: 22,
             itemStyle: { color: "#0ea5e9", borderRadius: [8, 8, 0, 0] },
             data: rows.map(function (row) { return millions(row.ThucChi); })
+          },
+          {
+            name: "Thực nhận (Net)",
+            type: "bar",
+            barMaxWidth: 22,
+            itemStyle: { color: "#10b981", borderRadius: [8, 8, 0, 0] },
+            data: rows.map(function (row) { return millions(row.ThucNhan); })
           }
         ]
       };

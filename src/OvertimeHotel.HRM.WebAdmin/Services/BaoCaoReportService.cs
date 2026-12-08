@@ -616,6 +616,7 @@ public sealed class BaoCaoReportService
                 PhongBan = p.NhanVien != null && p.NhanVien.PhongBan != null
                     ? p.NhanVien.PhongBan.TenPhongBan
                     : "(Chưa xếp phòng ban)",
+                NgayCongThucTe = p.NgayCongThucTe,
                 TienLuongCong = p.TienLuongCong,
                 TienTangCa = p.TienTangCa,
                 TongPhuCap = p.TongPhuCap,
@@ -719,7 +720,9 @@ public sealed class BaoCaoReportService
                 {
                     Nhan = $"Quý {q}",
                     NganSach = qBudget,
-                    ThucChi = phieuLuong.Where(p => p.Thang >= startM && p.Thang <= endM).Sum(Gross)
+                    ThucChi = phieuLuong.Where(p => p.Thang >= startM && p.Thang <= endM).Sum(Gross),
+                    ThucNhan = phieuLuong.Where(p => p.Thang >= startM && p.Thang <= endM).Sum(p => p.ThucNhan),
+                    KhauTru = phieuLuong.Where(p => p.Thang >= startM && p.Thang <= endM).Sum(p => p.TongKhauTru)
                 });
             }
         }
@@ -731,12 +734,14 @@ public sealed class BaoCaoReportService
                 {
                     Nhan = $"T{m:00}",
                     NganSach = BudgetBetween(new DateOnly(year, m, 1), new DateOnly(year, m, DateTime.DaysInMonth(year, m))),
-                    ThucChi = phieuLuong.Where(p => p.Thang == m).Sum(Gross)
+                    ThucChi = phieuLuong.Where(p => p.Thang == m).Sum(Gross),
+                    ThucNhan = phieuLuong.Where(p => p.Thang == m).Sum(p => p.ThucNhan),
+                    KhauTru = phieuLuong.Where(p => p.Thang == m).Sum(p => p.TongKhauTru)
                 });
             }
         }
 
-        // Phân rã theo phòng ban: kết hợp cả phòng có phiếu lương và phòng có hợp đồng định mức
+        // Thống kê chi tiết theo phòng ban từ phiếu lương thực tế trong kỳ
         var allDeptNames = trongKy.Select(p => p.PhongBan)
             .Union(referenceSegments.Select(x => x.Department))
             .Distinct()
@@ -751,15 +756,40 @@ public sealed class BaoCaoReportService
                 return new QuyLuongPhongBanItem
                 {
                     PhongBan = dept,
+                    SoPhieu = slips.Length,
+                    TienLuongCong = slips.Sum(p => p.TienLuongCong),
+                    TienTangCa = slips.Sum(p => p.TienTangCa),
+                    TongPhuCap = slips.Sum(p => p.TongPhuCap),
+                    TongThuong = slips.Sum(p => p.TongThuong),
+                    TongKhauTru = slips.Sum(p => p.TongKhauTru),
+                    ThucNhan = slips.Sum(p => p.ThucNhan),
                     ThucChi = thucChi,
                     NganSach = nganSach,
                     ChenhLech = thucChi - nganSach
                 };
             })
-            .Where(row => row.ThucChi > 0m || row.NganSach > 0m)
+            .Where(row => row.SoPhieu > 0 || row.ThucChi > 0m)
             .OrderByDescending(row => row.ThucChi)
             .ThenBy(row => row.PhongBan, StringComparer.CurrentCulture)
             .ToList();
+
+        var deductionGroups = await _context.ChiTietPhieuLuongs
+            .AsNoTracking()
+            .Where(c => c.LoaiKhoan == "KHAU_TRU"
+                        && c.PhieuLuong != null
+                        && c.PhieuLuong.KyLuong != null
+                        && c.PhieuLuong.KyLuong.Nam == year
+                        && c.PhieuLuong.KyLuong.Thang >= from.Month
+                        && c.PhieuLuong.KyLuong.Thang <= to.Month
+                        && (departmentId == null || (c.PhieuLuong.NhanVien != null && c.PhieuLuong.NhanVien.MaPhongBan == departmentId)))
+            .GroupBy(c => c.MaKhoanTru)
+            .Select(g => new { MaKhoanTru = g.Key, Tong = g.Sum(x => x.SoTien) })
+            .ToListAsync();
+
+        var tongBaoHiem = deductionGroups.Where(x => x.MaKhoanTru is 1 or 2 or 3).Sum(x => x.Tong);
+        var tongThueTncn = deductionGroups.Where(x => x.MaKhoanTru == 4).Sum(x => x.Tong);
+        var tongTienPhat = deductionGroups.Where(x => x.MaKhoanTru is 5 or 7).Sum(x => x.Tong);
+        var tongKhauTruKhac = deductionGroups.Where(x => x.MaKhoanTru is not (1 or 2 or 3 or 4 or 5 or 7)).Sum(x => x.Tong);
 
         // Phân loại trạng thái phiếu lương
         var soDaDuyet = trongKy.Count(p => p.TrangThai is "DA_DUYET" or "KHOA" or "DA_THANH_TOAN");
@@ -795,6 +825,11 @@ public sealed class BaoCaoReportService
         {
             ThucChi = net,
             ThucChiGross = gross,
+            TongNgayCong = trongKy.Sum(p => p.NgayCongThucTe),
+            TongBaoHiem = tongBaoHiem,
+            TongThueTncn = tongThueTncn,
+            TongTienPhat = tongTienPhat,
+            TongKhauTruKhac = tongKhauTruKhac,
             NganSachThamChieu = budget,
             ChenhLech = variance.Variance,
             PhanTramGiaiNgan = variance.Rate,
@@ -870,7 +905,7 @@ public sealed class BaoCaoReportService
                 MaThanhPhan = "PHU_CAP",
                 SoTien = tongPhuCap,
                 TyTrong = CalcRatio(tongPhuCap),
-                MoTa = "Các khoản phụ cấp chức vụ, trách nhiệm, ăn trưa, điện thoại, độc hại",
+                MoTa = "Các khoản phụ cấp ăn ca, trách nhiệm quản lý, độc hại buồng phòng và làm ngày lễ",
                 MauSac = "#d4af37"
             },
             new()
@@ -1669,14 +1704,18 @@ public sealed class BaoCaoReportService
 
             case "phieu-luong":
             case "thuc-nhan":
+            case "khau-tru":
                 if (!(canViewPayroll && scope.IsWholeHotel))
                 {
-                    result.TieuDe = "Không có quyền truy cập chi tiết quỹ lương";
+                    result.TieuDe = "Không có quyền truy cập chi tiết thống kê lương";
                     result.DanhSach = [];
                     break;
                 }
                 var showNet = type == "thuc-nhan";
-                result.TieuDe = showNet ? "Thực nhận theo phiếu lương trong kỳ" : "Lương gộp theo phiếu lương trong kỳ";
+                var showDeduction = type == "khau-tru";
+                result.TieuDe = showDeduction
+                    ? "Khấu trừ theo phiếu lương trong kỳ"
+                    : (showNet ? "Thực nhận theo phiếu lương trong kỳ" : "Lương gộp theo phiếu lương trong kỳ");
                 var slips = await _context.PhieuLuongs
                     .AsNoTracking()
                     .Where(p => p.KyLuong != null && p.KyLuong.Nam == year
@@ -1690,9 +1729,11 @@ public sealed class BaoCaoReportService
                         TenDoiTuong = p.NhanVien != null ? p.NhanVien.Ho + " " + p.NhanVien.Ten : "Không tên",
                         BoPhan = p.NhanVien != null && p.NhanVien.PhongBan != null ? p.NhanVien.PhongBan.TenPhongBan : "Chưa xếp",
                         ChucVuHoacLoai = $"Tháng {p.KyLuong!.Thang:00}/{p.KyLuong.Nam}",
-                        SoTien = showNet ? p.ThucNhan : p.TienLuongCong + p.TienTangCa + p.TongPhuCap + p.TongThuong,
+                        SoTien = showDeduction ? p.TongKhauTru : (showNet ? p.ThucNhan : p.TienLuongCong + p.TienTangCa + p.TongPhuCap + p.TongThuong),
                         TrangThai = p.TrangThai,
-                        GhiChu = $"Thực nhận: {p.ThucNhan:N0} đ"
+                        GhiChu = showDeduction
+                            ? $"Gross: {p.TienLuongCong + p.TienTangCa + p.TongPhuCap + p.TongThuong:N0} đ · Thực nhận: {p.ThucNhan:N0} đ"
+                            : $"Thực nhận: {p.ThucNhan:N0} đ"
                     })
                     .ToArrayAsync();
                 result.DanhSach = slips;
@@ -1931,6 +1972,7 @@ internal sealed class PhieuLuongRow
     public int Thang { get; set; }
     public string TrangThai { get; set; } = string.Empty;
     public string PhongBan { get; set; } = string.Empty;
+    public decimal NgayCongThucTe { get; set; }
     public decimal TienLuongCong { get; set; }
     public decimal TienTangCa { get; set; }
     public decimal TongPhuCap { get; set; }

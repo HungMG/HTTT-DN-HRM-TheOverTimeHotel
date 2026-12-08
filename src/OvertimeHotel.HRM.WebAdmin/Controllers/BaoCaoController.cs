@@ -340,51 +340,53 @@ public class BaoCaoController : Controller
 
     private static void AppendQuyLuong(StringBuilder sb, QuyLuongNganSachReport report)
     {
-        sb.AppendLine("ĐỐI SOÁT QUỸ LƯƠNG VS ĐỊNH MỨC THAM CHIẾU");
-        sb.AppendLine($"Lương thực nhận đã tính (gồm phiếu nháp),{Num(report.ThucChi)}");
-        sb.AppendLine($"Thực nhận phiếu đánh dấu đã thanh toán (cần đối chiếu),{Num(report.LuongDanhDauDaThanhToan)}");
-        sb.AppendLine($"Tổng lương đã tính (Gross),{Num(report.ThucChiGross)}");
+        sb.AppendLine("THỐNG KÊ LƯƠNG");
+        sb.AppendLine($"Tổng lương (Gross),{Num(report.ThucChiGross)}");
+        sb.AppendLine($"Tổng thực nhận (Net),{Num(report.ThucChi)}");
+        sb.AppendLine($"Tổng khấu trừ,{Num(report.CoCauThanhPhan.TongKhauTru)}");
+        sb.AppendLine($"Số phiếu lương,{report.SoPhieuLuong}");
+        sb.AppendLine($"Lương bình quân / phiếu (Gross),{Num(report.LuongBinhQuanGross)}");
+        sb.AppendLine($"Thực nhận bình quân / phiếu (Net),{Num(report.LuongBinhQuanNet)}");
+        sb.AppendLine($"Tổng ngày công thực tế,{report.TongNgayCong.ToString("0.#", CultureInfo.InvariantCulture)}");
         sb.AppendLine($"Lương đã duyệt (gộp),{Num(report.ThucChiGrossDaDuyet)}");
-        sb.AppendLine($"Lương nháp/chờ duyệt (gộp),{Num(report.ThucChiGrossNhap)}");
-        sb.AppendLine($"{Esc(report.NhanDinhMucThamChieu)},{Num(report.NganSachThamChieu)}");
-        sb.AppendLine($"Chênh lệch,{Num(report.ChenhLech)}");
-        sb.AppendLine($"Tỷ lệ so với định mức (%),{Num(report.PhanTramGiaiNgan)}");
-        sb.AppendLine($"Vượt định mức,{(report.VuotNguong ? "Có" : "Không")}");
-        sb.AppendLine($"Ngân sách được duyệt,{(report.NganSachDuocDuyet.HasValue ? Num(report.NganSachDuocDuyet.Value) : "Chưa đủ dữ liệu")}");
-        sb.AppendLine($"Trạng thái ngân sách,{Esc(report.TrangThaiNganSachDuyet)}");
-        sb.AppendLine($"Ghi chú,{Esc(report.GhiChuPhuongPhap)}");
+        sb.AppendLine($"Lương nháp/dự tính (gộp),{Num(report.ThucChiGrossNhap)}");
+        sb.AppendLine($"Thực nhận phiếu đã thanh toán,{Num(report.LuongDanhDauDaThanhToan)}");
         sb.AppendLine();
 
-        sb.AppendLine("DIỄN BIẾN THEO THÁNG");
-        sb.AppendLine("Tháng,Định mức tham chiếu,Lương đã tính (gộp),Chênh lệch");
+        sb.AppendLine("DIỄN BIẾN QUỸ LƯƠNG THEO THÁNG / QUÝ");
+        sb.AppendLine("Kỳ,Tổng lương (Gross),Tổng khấu trừ,Thực nhận (Net)");
         foreach (var item in report.Series)
         {
-            sb.AppendLine($"{item.Nhan},{Num(item.NganSach)},{Num(item.ThucChi)},{Num(item.ThucChi - item.NganSach)}");
+            sb.AppendLine($"{Esc(item.Nhan)},{Num(item.ThucChi)},{Num(item.KhauTru)},{Num(item.ThucNhan)}");
         }
 
         sb.AppendLine();
-        sb.AppendLine("THEO PHÒNG BAN");
-        sb.AppendLine("Phòng ban,Định mức tham chiếu,Lương đã tính (gộp),Chênh lệch");
+        sb.AppendLine("THỐNG KÊ LƯƠNG THEO PHÒNG BAN");
+        sb.AppendLine("Phòng ban,Số phiếu,Lương công,Tăng ca (OT),Phụ cấp,Thưởng,Tổng Gross,Khấu trừ,Thực nhận (Net)");
         foreach (var item in report.TheoPhongBan)
         {
-            sb.AppendLine($"{Esc(item.PhongBan)},{Num(item.NganSach)},{Num(item.ThucChi)},{Num(item.ChenhLech)}");
+            sb.AppendLine($"{Esc(item.PhongBan)},{item.SoPhieu},{Num(item.TienLuongCong)},{Num(item.TienTangCa)},{Num(item.TongPhuCap)},{Num(item.TongThuong)},{Num(item.ThucChi)},{Num(item.TongKhauTru)},{Num(item.ThucNhan)}");
         }
 
         sb.AppendLine();
-        sb.AppendLine("CƠ CẤU THÀNH PHẦN QUỸ LƯƠNG");
-        sb.AppendLine("Khoản mục chi,Số tiền,Tỷ trọng (%),Ghi chú");
+        sb.AppendLine("CƠ CẤU THÀNH PHẦN THU NHẬP (GROSS)");
+        sb.AppendLine("Khoản mục thu nhập,Số tiền,Tỷ trọng (%),Ghi chú");
         foreach (var item in report.CoCauThanhPhan.DanhSach)
         {
             sb.AppendLine($"{Esc(item.TenThanhPhan)},{Num(item.SoTien)},{Num(item.TyTrong)},{Esc(item.MoTa)}");
         }
 
         sb.AppendLine();
-        sb.AppendLine("PHÂN TÍCH NGUYÊN NHÂN CHÊNH LỆCH");
-        sb.AppendLine("Yếu tố tác động,Số tiền thực tế,Mức chênh lệch,Tỷ lệ đóng góp (%),Chiều hướng,Mức tác động,Phân tích chi tiết");
-        foreach (var item in report.PhanTichChenhLech.YeuToBienDong)
+        sb.AppendLine("THỐNG KÊ CÁC KHOẢN KHẤU TRỪ");
+        sb.AppendLine("Khoản mục khấu trừ,Số tiền");
+        sb.AppendLine($"Bảo hiểm bắt buộc (BHXH + BHYT + BHTN),{Num(report.TongBaoHiem)}");
+        sb.AppendLine($"Thuế thu nhập cá nhân (TNCN),{Num(report.TongThueTncn)}");
+        sb.AppendLine($"Phạt vi phạm kỷ luật & chấm công,{Num(report.TongTienPhat)}");
+        if (report.TongKhauTruKhac > 0m)
         {
-            sb.AppendLine($"{Esc(item.TenYeuTo)},{Num(item.SoTien)},{Num(item.ChenhLech)},{Num(item.TyLeDongGop)},{Esc(item.ChieuHuong)},{Esc(item.MucDoTacDong)},{Esc(item.GiaiThich)}");
+            sb.AppendLine($"Khấu trừ khác,{Num(report.TongKhauTruKhac)}");
         }
+        sb.AppendLine($"Tổng khấu trừ,{Num(report.CoCauThanhPhan.TongKhauTru)}");
     }
 
     private static void AppendChuyenCan(StringBuilder sb, ChuyenCanViPhamReport report)
@@ -666,38 +668,41 @@ public class BaoCaoController : Controller
 
     private static void AppendExcelQuyLuong(StringBuilder sb, QuyLuongNganSachReport report)
     {
-        sb.AppendLine("   <Row><Cell ss:StyleID=\"BoldTitle\"><Data ss:Type=\"String\">ĐỐI SOÁT QUỸ LƯƠNG VS ĐỊNH MỨC THAM CHIẾU</Data></Cell></Row>");
-        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Lương thực nhận đã tính (gồm phiếu nháp)</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.ThucChi)}</Data></Cell></Row>");
-        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Thực nhận phiếu đánh dấu đã thanh toán (cần đối chiếu)</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.LuongDanhDauDaThanhToan)}</Data></Cell></Row>");
+        sb.AppendLine("   <Row><Cell ss:StyleID=\"BoldTitle\"><Data ss:Type=\"String\">THỐNG KÊ LƯƠNG</Data></Cell></Row>");
+        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Tổng lương (Gross)</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.ThucChiGross)}</Data></Cell></Row>");
+        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Tổng thực nhận (Net)</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.ThucChi)}</Data></Cell></Row>");
+        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Tổng khấu trừ</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.CoCauThanhPhan.TongKhauTru)}</Data></Cell></Row>");
+        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Số phiếu lương</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{report.SoPhieuLuong}</Data></Cell></Row>");
+        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Lương bình quân / phiếu (Gross)</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.LuongBinhQuanGross)}</Data></Cell></Row>");
+        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Thực nhận bình quân / phiếu (Net)</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.LuongBinhQuanNet)}</Data></Cell></Row>");
         sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Lương đã duyệt (gộp)</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.ThucChiGrossDaDuyet)}</Data></Cell></Row>");
-        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Lương nháp/chờ duyệt (gộp)</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.ThucChiGrossNhap)}</Data></Cell></Row>");
-        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Tổng lương đã tính (Gross)</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.ThucChiGross)}</Data></Cell></Row>");
-        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">{XmlEsc(report.NhanDinhMucThamChieu)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.NganSachThamChieu)}</Data></Cell></Row>");
-        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Chênh lệch</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.ChenhLech)}</Data></Cell></Row>");
-        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Tỷ lệ so với định mức (%)</Data></Cell><Cell ss:StyleID=\"Decimal\"><Data ss:Type=\"Number\">{report.PhanTramGiaiNgan.ToString("0.0", CultureInfo.InvariantCulture)}</Data></Cell></Row>");
+        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Lương nháp/dự tính (gộp)</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.ThucChiGrossNhap)}</Data></Cell></Row>");
+        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Thực nhận phiếu đã thanh toán</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.LuongDanhDauDaThanhToan)}</Data></Cell></Row>");
         sb.AppendLine("   <Row></Row>");
-        sb.AppendLine($"<Row><Cell><Data ss:Type=\"String\">Ngân sách được duyệt</Data></Cell><Cell><Data ss:Type=\"String\">{(report.NganSachDuocDuyet.HasValue ? Num(report.NganSachDuocDuyet.Value) : "Chưa đủ dữ liệu")}</Data></Cell></Row>");
-        sb.AppendLine($"<Row><Cell><Data ss:Type=\"String\">{XmlEsc(report.TrangThaiNganSachDuyet)}</Data></Cell></Row>");
-        sb.AppendLine($"<Row><Cell><Data ss:Type=\"String\">{XmlEsc(report.GhiChuPhuongPhap)}</Data></Cell></Row>");
-        sb.AppendLine("   <Row><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Phòng ban</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Định mức</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Lương đã tính (gộp)</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Chênh lệch</Data></Cell></Row>");
+        sb.AppendLine("   <Row><Cell ss:StyleID=\"BoldTitle\"><Data ss:Type=\"String\">THỐNG KÊ LƯƠNG THEO PHÒNG BAN</Data></Cell></Row>");
+        sb.AppendLine("   <Row><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Phòng ban</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Số phiếu</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Lương công</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Tăng ca (OT)</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Phụ cấp</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Thưởng</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Tổng Gross</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Khấu trừ</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Thực nhận (Net)</Data></Cell></Row>");
         foreach (var item in report.TheoPhongBan)
         {
-            sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">{XmlEsc(item.PhongBan)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.NganSach)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.ThucChi)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.ChenhLech)}</Data></Cell></Row>");
+            sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">{XmlEsc(item.PhongBan)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{item.SoPhieu}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.TienLuongCong)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.TienTangCa)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.TongPhuCap)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.TongThuong)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.ThucChi)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.TongKhauTru)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.ThucNhan)}</Data></Cell></Row>");
         }
         sb.AppendLine("   <Row></Row>");
-        sb.AppendLine("   <Row><Cell ss:StyleID=\"BoldTitle\"><Data ss:Type=\"String\">CƠ CẤU THÀNH PHẦN QUỸ LƯƠNG</Data></Cell></Row>");
-        sb.AppendLine("   <Row><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Khoản mục chi</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Số tiền</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Tỷ trọng (%)</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Ghi chú</Data></Cell></Row>");
+        sb.AppendLine("   <Row><Cell ss:StyleID=\"BoldTitle\"><Data ss:Type=\"String\">CƠ CẤU THÀNH PHẦN THU NHẬP (GROSS)</Data></Cell></Row>");
+        sb.AppendLine("   <Row><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Khoản mục thu nhập</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Số tiền</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Tỷ trọng (%)</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Ghi chú</Data></Cell></Row>");
         foreach (var item in report.CoCauThanhPhan.DanhSach)
         {
             sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">{XmlEsc(item.TenThanhPhan)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.SoTien)}</Data></Cell><Cell ss:StyleID=\"Decimal\"><Data ss:Type=\"Number\">{item.TyTrong.ToString("0.0", CultureInfo.InvariantCulture)}</Data></Cell><Cell><Data ss:Type=\"String\">{XmlEsc(item.MoTa)}</Data></Cell></Row>");
         }
         sb.AppendLine("   <Row></Row>");
-        sb.AppendLine("   <Row><Cell ss:StyleID=\"BoldTitle\"><Data ss:Type=\"String\">PHÂN TÍCH NGUYÊN NHÂN CHÊNH LỆCH</Data></Cell></Row>");
-        sb.AppendLine("   <Row><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Yếu tố tác động</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Số tiền thực tế</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Chênh lệch</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Đóng góp (%)</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Phân tích chi tiết</Data></Cell></Row>");
-        foreach (var item in report.PhanTichChenhLech.YeuToBienDong)
+        sb.AppendLine("   <Row><Cell ss:StyleID=\"BoldTitle\"><Data ss:Type=\"String\">THỐNG KÊ CÁC KHOẢN KHẤU TRỪ</Data></Cell></Row>");
+        sb.AppendLine("   <Row><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Khoản mục khấu trừ</Data></Cell><Cell ss:StyleID=\"ColHeader\"><Data ss:Type=\"String\">Số tiền</Data></Cell></Row>");
+        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Bảo hiểm bắt buộc (BHXH, BHYT, BHTN)</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.TongBaoHiem)}</Data></Cell></Row>");
+        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Thuế thu nhập cá nhân (TNCN)</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.TongThueTncn)}</Data></Cell></Row>");
+        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Phạt vi phạm kỷ luật &amp; chấm công</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.TongTienPhat)}</Data></Cell></Row>");
+        if (report.TongKhauTruKhac > 0m)
         {
-            sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">{XmlEsc(item.TenYeuTo)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.SoTien)}</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(item.ChenhLech)}</Data></Cell><Cell ss:StyleID=\"Decimal\"><Data ss:Type=\"Number\">{item.TyLeDongGop.ToString("0.0", CultureInfo.InvariantCulture)}</Data></Cell><Cell><Data ss:Type=\"String\">{XmlEsc(item.GiaiThich)}</Data></Cell></Row>");
+            sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Khấu trừ khác</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.TongKhauTruKhac)}</Data></Cell></Row>");
         }
+        sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Tổng khấu trừ</Data></Cell><Cell ss:StyleID=\"Number\"><Data ss:Type=\"Number\">{Num(report.CoCauThanhPhan.TongKhauTru)}</Data></Cell></Row>");
     }
 
     private static void AppendExcelChuyenCan(StringBuilder sb, ChuyenCanViPhamReport report)

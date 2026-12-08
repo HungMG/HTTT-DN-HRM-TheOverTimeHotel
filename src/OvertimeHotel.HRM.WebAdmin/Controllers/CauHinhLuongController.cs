@@ -39,6 +39,7 @@ public class CauHinhLuongController(AppDbContext context, IMemoryCache cache,
         CauHinhLuongCategory.KhauTru => _context.CauHinhKhauTrus.AsNoTracking()
             .Select(x => new CauHinhLuongRow { Id = x.MaKhoanTru, Name = x.TenKhoanTru, Type = x.LoaiKhoanTru, Value = x.TyLeHoacDinhMuc,
                 Taxable = false, Description = x.MoTa,
+                IsParameter = x.MaKhoanTru == SalaryConstants.ABSENCE_PENALTY_CONFIG_ID,
                 Used = x.ChiTietPhieuLuongs.Any(), UsageCount = x.ChiTietPhieuLuongs.Count() }),
         CauHinhLuongCategory.Thuong => _context.CauHinhKhoanLuongs.AsNoTracking().Where(x => x.LoaiKhoan == "THUONG")
             .Select(x => new CauHinhLuongRow
@@ -173,7 +174,14 @@ public class CauHinhLuongController(AppDbContext context, IMemoryCache cache,
                         Label = "Phạt vi phạm",
                         Value = Amount(5, SalaryConstants.FINE_PER_MINUTE_LATE).ToString("N0") + " đ",
                         Unit = "/phút",
-                        Hint = "Đi trễ, về sớm lấy từ dữ liệu chấm công"
+                        Hint = "Đi trễ (từ phút 1), về sớm (>15p) lấy từ chấm công"
+                    },
+                    new()
+                    {
+                        Label = "Phạt bỏ ca không phép",
+                        Value = Amount(SalaryConstants.ABSENCE_PENALTY_CONFIG_ID, SalaryConstants.FINE_ABSENCE_PENALTY).ToString("N0") + " đ",
+                        Unit = "/ca",
+                        Hint = "Phạt cố định mỗi ca bỏ làm không phép (không tính công)"
                     },
                     new()
                     {
@@ -426,7 +434,7 @@ public class CauHinhLuongController(AppDbContext context, IMemoryCache cache,
             if (row == null) return NotFound();
             if (row.IsParameter)
             {
-                TempData["Error"] = "Đây là tham số hệ số thưởng sự kiện — chỉ được sửa giá trị, không thể xóa.";
+                TempData["Error"] = "Đây là tham số cấu hình tính lương — chỉ được sửa giá trị, không thể xóa.";
                 return RedirectToAction(nameof(Index), new { category });
             }
             if (row.Used)

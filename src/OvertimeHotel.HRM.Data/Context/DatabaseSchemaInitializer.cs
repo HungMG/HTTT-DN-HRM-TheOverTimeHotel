@@ -110,6 +110,23 @@ public static class DatabaseSchemaInitializer
             ALTER TABLE chi_tiet_phieu_luong
                 ALTER COLUMN ghi_chu TYPE VARCHAR(1000);
 
+            INSERT INTO public.cau_hinh_khau_tru (ma_khoan_tru, ten_khoan_tru, loai_khoan_tru, ty_le_hoac_dinh_muc, mo_ta)
+            SELECT 7,
+                   'Phạt vi phạm bỏ ca không phép',
+                   'VI_PHAM',
+                   200000.00,
+                   'Định mức phạt cố định 200.000 đ cho mỗi ca bỏ làm không phép (không tính ngày công)'
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM public.cau_hinh_khau_tru
+                WHERE ma_khoan_tru = 7
+                   OR ten_khoan_tru ILIKE '%bỏ ca%'
+            );
+
+            SELECT setval(
+                pg_get_serial_sequence('public.cau_hinh_khau_tru', 'ma_khoan_tru'),
+                GREATEST(COALESCE((SELECT MAX(ma_khoan_tru) FROM public.cau_hinh_khau_tru), 1), 7)
+            );
             """;
 
         return context.Database.ExecuteSqlRawAsync(sql, cancellationToken);

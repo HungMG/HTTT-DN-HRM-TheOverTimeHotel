@@ -3,7 +3,7 @@
 @{
     var title = CauHinhLuongLabels.Title(Model.Category);
     var types = CauHinhLuongLabels.Types(Model.Category);
-    var columnCount = Model.Category == CauHinhLuongCategory.PhuCap ? 8 : 7;
+    var columnCount = Model.Category == CauHinhLuongCategory.PhuCap ? 7 : 6;
     ViewData["Title"] = "Cấu hình " + title.ToLower();
 }
 <link rel="stylesheet" href="~/css/payroll.css" asp-append-version="true" />
@@ -168,7 +168,6 @@
                                 <th scope="col">Cách tính</th>
                                 <th scope="col">Giá trị hiệu lực</th>
                                 @if (Model.Category == CauHinhLuongCategory.PhuCap) { <th scope="col">Chịu thuế TNCN</th> }
-                                <th scope="col">Sử dụng</th>
                                 <th scope="col" class="text-end">Thao tác</th>
                             </tr>
                         </thead>
@@ -189,23 +188,13 @@
                                         <span class="payroll-type-badge">@CauHinhLuongLabels.TypeLabel(Model.Category, item.Type)</span>
                                     </td>
                                     <td class="payroll-formula-cell">
-                                        <span class="payroll-formula-text">@CauHinhLuongLabels.AppliedFormula(Model.Category, item.Type)</span>
-                                        <small class="text-muted d-block">Đơn vị: @CauHinhLuongLabels.Unit(Model.Category, item.Type)</small>
+                                        <span class="payroll-formula-text">@CauHinhLuongLabels.AppliedFormula(Model.Category, item.Type, item.Id)</span>
+                                        <small class="text-muted d-block">Đơn vị: @CauHinhLuongLabels.Unit(Model.Category, item.Type, item.Id)</small>
                                     </td>
                                     <td class="text-nowrap payroll-amount">
-                                        <strong>@CauHinhLuongLabels.ValueText(Model.Category, item.Type, item.Value)</strong>
+                                        <strong>@CauHinhLuongLabels.ValueText(Model.Category, item.Type, item.Value, item.Id)</strong>
                                     </td>
                                     @if (Model.Category == CauHinhLuongCategory.PhuCap) { <td>@(item.Taxable ? "Có" : "Không")</td> }
-                                    <td class="payroll-usage-cell">
-                                        @if (item.Used)
-                                        {
-                                            <span class="payroll-usage is-used"><i class="bi bi-check2-circle" aria-hidden="true"></i> Đang dùng · @item.UsageCount phiếu</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="payroll-usage"><i class="bi bi-dash-circle" aria-hidden="true"></i> Chưa dùng</span>
-                                        }
-                                    </td>
                                     <td class="text-end text-nowrap">
                                         <a asp-action="Edit" asp-route-category="@Model.Category" asp-route-id="@item.Id"
                                            class="btn btn-sm btn-outline-primary rounded-3 me-1 payroll-action-button" title="Chỉnh sửa thông tin" aria-label="Sửa @item.Name">
@@ -214,7 +203,7 @@
                                         @if (item.Used || item.IsParameter)
                                         {
                                             var lockReason = item.IsParameter
-                                                ? "Tham số hệ số thưởng sự kiện: chỉ được sửa giá trị, không thể xóa"
+                                                ? "Tham số cấu hình tính lương: chỉ được sửa giá trị, không thể xóa"
                                                 : "Đang được sử dụng trong phiếu lương, không thể xóa";
                                             <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 opacity-50 payroll-action-button"
                                                     disabled title="@lockReason" aria-label="Không thể xóa @item.Name: @lockReason">
