@@ -43,6 +43,7 @@ public class BangLuongIndexViewModel
     public bool ShowPayrollData { get; set; }
 
     public string? SuccessMessage { get; set; }
+    public IReadOnlyList<OvertimeHotel.HRM.WebAdmin.Services.UnacceptedEventReminderItem> UnacceptedEvents { get; set; } = [];
     public string? ErrorMessage { get; set; }
 }
 

@@ -20,11 +20,13 @@ namespace OvertimeHotel.HRM.WebAdmin.Controllers;
 public class BangLuongController(
     IPayrollCalculationService payrollService,
     IHolidayCalendarService holidayService,
+    MonthEndEventAcceptanceReminderService eventReminderService,
     AppDbContext context,
     ILogger<BangLuongController> logger) : Controller
 {
     private readonly IPayrollCalculationService _payrollService = payrollService;
     private readonly IHolidayCalendarService _holidayService = holidayService;
+    private readonly MonthEndEventAcceptanceReminderService _eventReminderService = eventReminderService;
     private readonly AppDbContext _context = context;
     private readonly ILogger<BangLuongController> _logger = logger;
 
@@ -139,6 +141,10 @@ public class BangLuongController(
             TrangThai = p.TrangThai
         }).OrderBy(r => r.PhongBan).ThenBy(r => r.HoTen).ToList() : [];
 
+        var unacceptedEvents = IsHR
+            ? await _eventReminderService.GetUnacceptedForMonthAsync(targetNam, targetThang)
+            : [];
+
         var model = new BangLuongIndexViewModel
         {
             SelectedThang = targetThang,
@@ -163,7 +169,8 @@ public class BangLuongController(
             IsAdminOrBoss = IsBoss,
             ShowPayrollData = showPayrollData,
             SuccessMessage = TempData["Success"]?.ToString(),
-            ErrorMessage = TempData["Error"]?.ToString()
+            ErrorMessage = TempData["Error"]?.ToString(),
+            UnacceptedEvents = unacceptedEvents
         };
 
         return View(model);
@@ -181,7 +188,10 @@ public class BangLuongController(
         try
         {
             await _payrollService.CalculatePayrollAsync(thang, nam, CurrentUserName, CurrentUserId);
-            TempData["Success"] = $"Đã chạy tính toán tự động bảng lương tháng {thang:D2}/{nam} thành công!";
+            var unaccepted = await _eventReminderService.GetUnacceptedForMonthAsync(nam, thang);
+            TempData["Success"] = unaccepted.Count > 0
+                ? $"Đã chạy tính toán bảng lương tháng {thang:D2}/{nam}. Lưu ý: vẫn còn {unaccepted.Count} sự kiện chưa nghiệm thu trong tháng — vui lòng nghiệm thu và tính lại trước khi chốt lương."
+                : $"Đã chạy tính toán tự động bảng lương tháng {thang:D2}/{nam} thành công!";
         }
         catch (Exception ex)
         {

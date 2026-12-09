@@ -73,6 +73,39 @@
         </form>
     </div>
 
+    @if (Model.IsHR && Model.UnacceptedEvents.Count > 0)
+    {
+        <div class="alert alert-warning border-warning-subtle shadow-sm mb-3" role="alert">
+            <div class="d-flex align-items-start gap-2">
+                <i class="bi bi-exclamation-triangle-fill text-warning fs-5 mt-1 flex-shrink-0" aria-hidden="true"></i>
+                <div class="flex-grow-1">
+                    <div class="fw-bold text-dark">
+                        Còn @Model.UnacceptedEvents.Count sự kiện trong @periodLabel chưa nghiệm thu
+                    </div>
+                    <div class="small text-muted mb-2">
+                        Cần nghiệm thu đầy đủ các sự kiện trước khi tổng kết bảng lương để tiền sự kiện được ghi nhận chính xác vào phiếu lương nhân viên.
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var ev in Model.UnacceptedEvents)
+                        {
+                            <a class="badge rounded-pill text-bg-light border border-warning-subtle text-dark text-decoration-none px-3 py-2 fw-semibold"
+                               asp-controller="SuKien"
+                               asp-action="Index"
+                               asp-route-year="@ev.TargetYear"
+                               asp-route-month="@ev.TargetMonth"
+                               asp-route-date="@ev.TargetDate.ToString("yyyy-MM-dd")"
+                               asp-route-eventId="@ev.Id"
+                               asp-route-tab="acceptance">
+                                <i class="bi bi-calendar-event text-warning me-1" aria-hidden="true"></i>
+                                @ev.Code · @ev.Name (@ev.StartLocal.ToString("dd/MM")) — @ev.StatusLabel
+                            </a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
     <!-- 2. STEPPER TIẾN TRÌNH KỲ LƯƠNG + THANH TRẠNG THÁI -->
     @{
         var isLocked = status == "KHOA_SO";

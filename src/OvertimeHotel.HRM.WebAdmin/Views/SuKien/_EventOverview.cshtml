@@ -86,8 +86,8 @@
                     </div>
                     @if (Model.CanEdit && item.TrangThai == "LEN_KE_HOACH")
                     {
-                        <button type="button" class="btn btn-sm btn-outline-primary" data-new-need aria-controls="addCustomNeedForm" aria-expanded="@(Model.Need.NeedId > 0 || !ViewData.ModelState.IsValid ? "true" : "false")">
-                            <i class="bi bi-plus-circle me-1"></i> Điều chỉnh / Thêm yêu cầu
+                        <button type="button" class="event-secondary-button event-secondary-button--sm" data-new-need aria-controls="addCustomNeedForm" aria-expanded="@(Model.Need.NeedId > 0 || !ViewData.ModelState.IsValid ? "true" : "false")">
+                            <i class="bi bi-plus-circle" aria-hidden="true"></i> Điều chỉnh / Thêm yêu cầu
                         </button>
                     }
                 </div>
@@ -96,8 +96,8 @@
                 @if (Model.CanEdit && item.TrangThai == "LEN_KE_HOACH")
                 {
                     <div class="collapse mb-4 @(Model.Need.NeedId > 0 || !ViewData.ModelState.IsValid ? "show" : "")" id="addCustomNeedForm" data-need-editor>
-                        <div class="card card-body bg-light">
-                            <h5 class="card-title h6 mb-3">Biểu mẫu điều chỉnh yêu cầu nhân sự</h5>
+                        <div class="event-need-editor-card">
+                            <h5 class="event-need-editor-title">Biểu mẫu điều chỉnh yêu cầu nhân sự</h5>
                             <form asp-action="SaveNeed" asp-route-id="@item.MaDuAn" method="post" data-need-form>
                                 <partial name="_EventContext" model="Model" />
                                 <input type="hidden" name="Need.Version" value="@item.Version" />
@@ -133,8 +133,15 @@
                                         <label asp-for="Need.Reason" class="form-label">Lý do điều chỉnh <span class="text-danger">*</span></label>
                                         <input asp-for="Need.Reason" class="form-control form-control-sm" placeholder="Nhập lý do điều chỉnh hoặc bổ sung vai trò..." required maxlength="500" />
                                     </div>
-                                    <div class="col-12 text-end">
-                                        <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-check-lg me-1"></i> Lưu yêu cầu</button>
+                                    <div class="col-12">
+                                        <div class="event-need-form-actions">
+                                            <button type="button" class="event-secondary-button event-secondary-button--sm" data-cancel-need>
+                                                <i class="bi bi-x-lg" aria-hidden="true"></i> Hủy
+                                            </button>
+                                            <button type="submit" class="event-primary-button event-primary-button--sm">
+                                                <i class="bi bi-check2" aria-hidden="true"></i> Lưu yêu cầu
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             </form>
@@ -186,20 +193,24 @@
                                         @if (Model.CanEdit && item.TrangThai == "LEN_KE_HOACH")
                                         {
                                             <td class="text-end">
-                                                <button type="button" class="btn btn-xs btn-outline-secondary me-1" data-edit-need="@need.MaNhuCau"
-                                                        data-need-department="@need.MaPhongBan" data-need-role="@need.VaiTro" data-need-count="@need.SoNguoi">
-                                                    Sửa
-                                                </button>
-                                                @if (!need.LaMau)
-                                                {
-                                                    <form asp-action="DeleteNeed" asp-route-id="@item.MaDuAn" method="post" class="d-inline" onsubmit="return confirm('Bạn có chắc muốn xóa yêu cầu này?');">
-                                                        <partial name="_EventContext" model="Model" />
-                                                        <input type="hidden" name="needId" value="@need.MaNhuCau" />
-                                                        <input type="hidden" name="version" value="@item.Version" />
-                                                        <input type="hidden" name="reason" value="Xóa yêu cầu điều chỉnh riêng" />
-                                                        <button type="submit" class="btn btn-xs btn-outline-danger">Xóa</button>
-                                                    </form>
-                                                }
+                                                <div class="d-inline-flex align-items-center justify-content-end gap-1">
+                                                    <button type="button" class="event-action-btn event-action-btn--secondary" data-edit-need="@need.MaNhuCau"
+                                                            data-need-department="@need.MaPhongBan" data-need-role="@need.VaiTro" data-need-count="@need.SoNguoi">
+                                                        <i class="bi bi-pencil" aria-hidden="true"></i> Sửa
+                                                    </button>
+                                                    @if (!need.LaMau)
+                                                    {
+                                                        <form asp-action="DeleteNeed" asp-route-id="@item.MaDuAn" method="post" class="d-inline" onsubmit="return confirm('Bạn có chắc muốn xóa yêu cầu này?');">
+                                                            <partial name="_EventContext" model="Model" />
+                                                            <input type="hidden" name="needId" value="@need.MaNhuCau" />
+                                                            <input type="hidden" name="version" value="@item.Version" />
+                                                            <input type="hidden" name="reason" value="Xóa yêu cầu điều chỉnh riêng" />
+                                                            <button type="submit" class="event-action-btn event-action-btn--danger">
+                                                                <i class="bi bi-trash3" aria-hidden="true"></i> Xóa
+                                                            </button>
+                                                        </form>
+                                                    }
+                                                </div>
                                             </td>
                                         }
                                     </tr>

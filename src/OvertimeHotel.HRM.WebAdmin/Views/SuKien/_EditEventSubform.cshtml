@@ -1,0 +1,18 @@
+@model EventFormViewModel
+<div class="events-page event-details-content p-0" data-event-edit-subform data-event-id="@Model.Input.Id">
+    <div class="event-page-heading">
+        <div>
+            <span class="event-eyebrow">SK-@Model.Input.Id.ToString("D4") · CHỈNH SỬA SỰ KIỆN</span>
+            <h2>@Model.Input.Name</h2>
+            <p>Cập nhật thông tin tổ chức và điều phối sự kiện ngay trong khung chi tiết.</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="event-secondary-button" data-event-edit-cancel>
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Quay lại chi tiết
+            </button>
+        </div>
+    </div>
+    <form asp-action="Edit" asp-route-id="@Model.Input.Id" method="post" data-event-time-form data-event-edit-form>
+        <partial name="_EventForm" model="Model" />
+    </form>
+</div>

@@ -19,6 +19,7 @@ public class SuKienController(
     AppDbContext db,
     IHotelEventService events,
     IHolidayCalendarService holidayService,
+    OvertimeHotel.HRM.WebAdmin.Services.MonthEndEventAcceptanceReminderService reminderService,
     ILogger<SuKienController> logger) : Controller
 {
     private static DateOnly Today => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
@@ -37,7 +38,7 @@ public class SuKienController(
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(int? year, int? month, DateOnly? date)
+    public async Task<IActionResult> Index(int? year, int? month, DateOnly? date, int? eventId = null, string? tab = null)
     {
         var actor = await ActorAsync();
         if (actor == null) return Forbid();
@@ -53,13 +54,19 @@ public class SuKienController(
             Month = m,
             SelectedDate = selected,
             CanCreate = actor.CanManageEvents,
-            CanManageHolidays = User.IsInRole("Admin") || User.IsInRole("HR")
+            CanManageHolidays = User.IsInRole("Admin") || User.IsInRole("HR"),
+            OpenEventId = eventId is > 0 ? eventId : null,
+            OpenEventTab = tab is "overview" or "staff" or "acceptance" ? tab : null
         };
         try
         {
             model.Events = await events.ListAsync(actor, HotelEventRules.ToUtc(gridStart.ToDateTime(TimeOnly.MinValue)),
                 HotelEventRules.ToUtc(gridStart.AddDays(42).ToDateTime(TimeOnly.MinValue)));
             model.Holidays = await holidayService.GetHolidaysInRangeAsync(gridStart, gridStart.AddDays(41));
+            if (actor.CanManageEvents)
+            {
+                model.MonthEndAcceptanceReminder = await reminderService.GetGlobalReminderAsync(Today);
+            }
         }
         catch (NpgsqlException ex)
         {
@@ -100,7 +107,7 @@ public class SuKienController(
     }
 
     [HttpGet]
-    public async Task<IActionResult> Edit(int id, int? returnYear, int? returnMonth, DateOnly? returnDate)
+    public async Task<IActionResult> Edit(int id, int? returnYear, int? returnMonth, DateOnly? returnDate, bool popup = false)
     {
         var actor = await ActorAsync();
         if (actor?.CanManageEvents != true) return Forbid();
@@ -109,6 +116,7 @@ public class SuKienController(
         if (item.TrangThai != "LEN_KE_HOACH") return Forbid();
         var model = new EventFormViewModel
         {
+            IsPopup = popup,
             Input = new EventInput
             {
                 Id = id, Version = item.Version, Name = item.TenDuAn, Type = item.LoaiDuAn, Venue = item.DiaDiem,
@@ -119,7 +127,8 @@ public class SuKienController(
             }
         };
         SetContext(model, returnYear, returnMonth, returnDate ?? DateOnly.FromDateTime(model.Input.Start));
-        return View(await FormAsync(model, actor));
+        await FormAsync(model, actor);
+        return popup ? PartialView("_EditEventSubform", model) : View(model);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -136,6 +145,16 @@ public class SuKienController(
             try
             {
                 await events.SaveAsync(actor, model.Input);
+                if (model.IsPopup && view == "Edit")
+                {
+                    var details = await DetailsAsync(actor, model.Input.Id, null, model.ReturnYear, model.ReturnMonth, model.ReturnDate, "overview");
+                    if (details != null)
+                    {
+                        details.IsPopup = true;
+                        ViewData["EventSuccess"] = "Đã lưu sự kiện.";
+                        return PartialView("_EventDetailsContent", details);
+                    }
+                }
                 TempData["Success"] = "Đã lưu sự kiện.";
                 var selectedStart = model.ReturnDate.ToDateTime(TimeOnly.MinValue);
                 var day = DateOnly.FromDateTime(model.Input.Start);
@@ -162,7 +181,9 @@ public class SuKienController(
             }
         }
         await FormAsync(model, actor);
-        return model.IsPopup ? PartialView("_CreateEventPopup", model) : View(view, model);
+        return model.IsPopup
+            ? PartialView(view == "Edit" ? "_EditEventSubform" : "_CreateEventPopup", model)
+            : View(view, model);
     }
 
     [HttpGet]
@@ -178,7 +199,7 @@ public class SuKienController(
         if (!popup)
         {
             var start = HotelEventRules.Local(model.Event.NgayBatDau);
-            return RedirectToAction(nameof(Index), new { year = start.Year, month = start.Month, date = start.ToString("yyyy-MM-dd") });
+            return RedirectToAction(nameof(Index), new { year = start.Year, month = start.Month, date = start.ToString("yyyy-MM-dd"), eventId = id, tab });
         }
         model.IsPopup = popup;
         model.PaymentPeriodId = paymentPeriodId;

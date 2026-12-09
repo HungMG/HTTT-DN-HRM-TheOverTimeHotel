@@ -15,6 +15,9 @@ public class EventCalendarViewModel
     public bool CanCreate { get; set; }
     public bool CanManageHolidays { get; set; }
     public bool DatabaseReady { get; set; } = true;
+    public int? OpenEventId { get; set; }
+    public string? OpenEventTab { get; set; }
+    public OvertimeHotel.HRM.WebAdmin.Services.MonthEndEventReminderSummary? MonthEndAcceptanceReminder { get; set; }
 }
 
 public class EventFormViewModel

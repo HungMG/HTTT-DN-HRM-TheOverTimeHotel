@@ -117,7 +117,7 @@
                     <span data-calendar-count>@Model.Events.Count sự kiện trong tháng · giờ Việt Nam</span>
                     <span class="text-muted small" data-subbar-hint>Nhấp vào một ngày hoặc sự kiện để xem chi tiết bên cạnh</span>
                 </div>
-                <div class="event-calendar" role="grid" aria-label="Lịch tháng" aria-multiselectable="true" data-event-calendar data-year="@Model.Year" data-month="@Model.Month" data-selected="@Model.SelectedDate.ToString("yyyy-MM-dd")" data-index-url="@Url.Action("Index")" data-create-url="@Url.Action("Create")" data-today="@today.ToString("yyyy-MM-dd")" data-earliest-event-date="@earliestEventDate.ToString("yyyy-MM-dd")">
+                <div class="event-calendar" role="grid" aria-label="Lịch tháng" aria-multiselectable="true" data-event-calendar data-year="@Model.Year" data-month="@Model.Month" data-selected="@Model.SelectedDate.ToString("yyyy-MM-dd")" data-index-url="@Url.Action("Index")" data-create-url="@Url.Action("Create")" data-today="@today.ToString("yyyy-MM-dd")" data-earliest-event-date="@earliestEventDate.ToString("yyyy-MM-dd")" data-open-event-id="@Model.OpenEventId" data-open-event-url="@(Model.OpenEventId.HasValue ? Url.Action("Details", new { id = Model.OpenEventId.Value, returnYear = Model.Year, returnMonth = Model.Month, returnDate = Model.SelectedDate.ToString("yyyy-MM-dd"), tab = Model.OpenEventTab ?? "overview" }) : null)">
                     <div class="event-weekdays visually-hidden" role="row">@foreach (var label in new[] { "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật" }) { <span role="columnheader">@label</span> }</div>
                     @for (var week = 0; week < 6; week++)
                     {
@@ -144,8 +144,11 @@
                                 }
                                 @foreach (var item in events)
                                 {
-                                    <a data-event-link data-event-id="@item.MaDuAn" data-event-type="@item.LoaiDuAn" hidden="@(events.IndexOf(item) >= 2)" class="event-calendar-chip event-chip-@item.TrangThai" asp-action="Details" asp-route-id="@item.MaDuAn" asp-route-returnYear="@Model.Year" asp-route-returnMonth="@Model.Month" asp-route-returnDate="@Model.SelectedDate.ToString("yyyy-MM-dd")" title="@item.TenDuAn · @HotelEventRules.StatusLabels.GetValueOrDefault(item.TrangThai, item.TrangThai)">
-                                        <span class="event-chip-time">@HotelEventRules.Local(item.NgayBatDau).ToString("HH:mm")</span><strong>@item.TenDuAn</strong><span class="event-chip-meta">@HotelEventRules.StatusLabels.GetValueOrDefault(item.TrangThai, item.TrangThai) · @HotelEventRules.CountEffectiveStaff(item.PhanCongs) người</span>
+                                    var itemStatusLabel = HotelEventRules.StatusLabels.GetValueOrDefault(item.TrangThai, item.TrangThai);
+                                    <a data-event-link data-event-id="@item.MaDuAn" data-event-type="@item.LoaiDuAn" hidden="@(events.IndexOf(item) >= 2)" class="event-calendar-chip event-chip-@item.TrangThai" asp-action="Details" asp-route-id="@item.MaDuAn" asp-route-returnYear="@Model.Year" asp-route-returnMonth="@Model.Month" asp-route-returnDate="@Model.SelectedDate.ToString("yyyy-MM-dd")" title="@item.TenDuAn · @itemStatusLabel">
+                                        <span class="event-chip-time">@HotelEventRules.Local(item.NgayBatDau).ToString("HH:mm")</span>
+                                        <strong>@item.TenDuAn</strong>
+                                        <span class="event-chip-status">@itemStatusLabel</span>
                                     </a>
                                 }
                                 <span class="event-day-more" data-event-day-more hidden="@(events.Count <= 2)">+@(Math.Max(0, events.Count - 2)) sự kiện</span>
@@ -155,11 +158,6 @@
                     }
                 </div>
                 <div class="event-calendar-foot">
-                    <span class="event-legend-item"><span class="event-legend-swatch event-chip-LEN_KE_HOACH" aria-hidden="true"></span> Lên kế hoạch</span>
-                    <span class="event-legend-item"><span class="event-legend-swatch event-chip-DANG_DIEN_RA" aria-hidden="true"></span> Đang diễn ra</span>
-                    <span class="event-legend-item"><span class="event-legend-swatch event-chip-CHO_NGHIEM_THU" aria-hidden="true"></span> Chờ nghiệm thu</span>
-                    <span class="event-legend-item"><span class="event-legend-swatch event-chip-HOAN_THANH" aria-hidden="true"></span> Hoàn thành</span>
-                    <span class="event-legend-item"><span class="event-legend-swatch event-chip-HUY" aria-hidden="true"></span> Đã hủy</span>
                     <span class="event-legend-item"><span class="cal-holiday-pill cal-holiday-pill-official m-0">🏮 Lễ toàn KS</span></span>
                     <span class="event-legend-item"><span class="cal-holiday-pill cal-holiday-pill-comp m-0">🗓 Nghỉ bù (HC)</span></span>
                     <small>Tạo sự kiện trước 17:00 Thứ Bảy của tuần liền trước tuần diễn ra</small>
@@ -211,6 +209,63 @@
             <div class="modal-content">
                 <div class="modal-header"><h2 class="modal-title h5" id="eventCreateTitle">Tạo sự kiện</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
                 <div class="modal-body"><div class="events-page p-0" data-event-create-body aria-live="polite"></div></div>
+            </div>
+        </div>
+    </div>
+}
+@if (Model.MonthEndAcceptanceReminder is { HasAlerts: true } reminder && !Model.OpenEventId.HasValue)
+{
+    <div class="modal fade" tabindex="-1" aria-labelledby="monthEndReminderTitle" data-month-end-reminder-dialog>
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-bottom" style="background: #fffbeb;">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-exclamation-triangle-fill text-warning fs-4" aria-hidden="true"></i>
+                        <div>
+                            <h2 class="modal-title h5 mb-0 fw-bold text-dark" id="monthEndReminderTitle">
+                                Nhắc nghiệm thu sự kiện cuối tháng @reminder.Today.Month/@reminder.Today.Year
+                            </h2>
+                            <div class="small text-muted">Còn @reminder.Count sự kiện trong tháng chưa nghiệm thu</div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-3">
+                        Đã đến 2 ngày cuối tháng. Vui lòng hoàn tất nghiệm thu các sự kiện dưới đây trước khi tổng kết bảng lương tháng để tiền sự kiện được tính đầy đủ cho nhân viên.
+                    </p>
+                    <div class="list-group list-group-flush border rounded-3">
+                        @foreach (var ev in reminder.Items)
+                        {
+                            <div class="list-group-item d-flex align-items-center justify-content-between flex-wrap gap-2 py-2">
+                                <div>
+                                    <div class="fw-semibold text-dark">@ev.Code · @ev.Name</div>
+                                    <div class="small text-muted">
+                                        <i class="bi bi-clock me-1" aria-hidden="true"></i>@ev.StartLocal.ToString("dd/MM/yyyy HH:mm") – @ev.EndLocal.ToString("dd/MM/yyyy HH:mm")
+                                        <span class="badge bg-light text-dark border ms-1">@ev.StatusLabel</span>
+                                    </div>
+                                </div>
+                                <a class="event-primary-button event-primary-button--sm"
+                                   data-event-link
+                                   data-event-id="@ev.Id"
+                                   asp-action="Details"
+                                   asp-route-id="@ev.Id"
+                                   asp-route-tab="acceptance"
+                                   asp-route-returnYear="@ev.TargetYear"
+                                   asp-route-returnMonth="@ev.TargetMonth"
+                                   asp-route-returnDate="@ev.TargetDate.ToString("yyyy-MM-dd")">
+                                    <i class="bi bi-patch-check" aria-hidden="true"></i> Nghiệm thu ngay
+                                </a>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <a class="event-secondary-button event-secondary-button--sm" asp-controller="BangLuong" asp-action="Index">
+                        <i class="bi bi-cash-stack" aria-hidden="true"></i> Xem Bảng lương
+                    </a>
+                    <button type="button" class="event-secondary-button event-secondary-button--sm" data-bs-dismiss="modal">Để sau</button>
+                </div>
             </div>
         </div>
     </div>

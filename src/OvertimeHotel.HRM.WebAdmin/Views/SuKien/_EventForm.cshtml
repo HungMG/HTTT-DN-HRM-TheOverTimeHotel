@@ -44,7 +44,8 @@
     </section>
 </div>
 <div class="event-form-actions">
-    @if (Model.IsPopup) { <button class="event-secondary-button" type="button" data-bs-dismiss="modal">Hủy</button> }
+    @if (Model.IsPopup && Model.Input.Id != 0) { <button class="event-secondary-button" type="button" data-event-edit-cancel>Hủy</button> }
+    else if (Model.IsPopup) { <button class="event-secondary-button" type="button" data-bs-dismiss="modal">Hủy</button> }
     else { <a class="event-secondary-button" asp-action="Index" asp-route-year="@Model.ReturnYear" asp-route-month="@Model.ReturnMonth" asp-route-date="@Model.ReturnDate.ToString("yyyy-MM-dd")">Hủy</a> }
     <button class="event-primary-button" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> Lưu sự kiện</button>
 </div>

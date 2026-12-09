@@ -16,11 +16,16 @@ public class HomeController : Controller
 {
     private readonly AppDbContext _context;
     private readonly ILogger<HomeController> _logger;
+    private readonly OvertimeHotel.HRM.WebAdmin.Services.MonthEndEventAcceptanceReminderService _eventReminderService;
 
-    public HomeController(AppDbContext context, ILogger<HomeController> logger)
+    public HomeController(
+        AppDbContext context,
+        ILogger<HomeController> logger,
+        OvertimeHotel.HRM.WebAdmin.Services.MonthEndEventAcceptanceReminderService eventReminderService)
     {
         _context = context;
         _logger = logger;
+        _eventReminderService = eventReminderService;
     }
 
     public async Task<IActionResult> Index()
@@ -268,10 +273,32 @@ public class HomeController : Controller
             });
         }
 
+        // Toàn bộ sự kiện chưa nghiệm thu trong tháng hiện tại để HR theo dõi và nghiệm thu trước khi tổng kết lương.
+        if (string.Equals(role, "HR", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
+        {
+            var unacceptedEvents = await _eventReminderService.GetUnacceptedForMonthAsync(today.Year, today.Month);
+            var isMonthEnd = OvertimeHotel.HRM.WebAdmin.Services.MonthEndEventAcceptanceReminderService.IsMonthEndWindow(today);
+            foreach (var ev in unacceptedEvents)
+            {
+                items.Add(new PendingActionItem
+                {
+                    Key = $"sk-accept-{ev.Id}",
+                    Category = "SỰ_KIỆN",
+                    CategoryLabel = isMonthEnd ? "Nghiệm thu cuối tháng" : "Chưa nghiệm thu",
+                    Title = $"{ev.Code} · {ev.Name}",
+                    Subtitle = $"{ev.StartLocal:dd/MM/yyyy} · {ev.StatusLabel} · Cần nghiệm thu trước khi tính lương",
+                    WaitingDays = Math.Max(0, today.DayNumber - ev.TargetDate.DayNumber),
+                    Severity = isMonthEnd ? "danger" : "warning",
+                    ActionUrl = Url.Action("Index", "SuKien", new { year = ev.TargetYear, month = ev.TargetMonth, date = ev.TargetDate.ToString("yyyy-MM-dd"), eventId = ev.Id, tab = "acceptance" })
+                });
+            }
+        }
+
         return items
             .OrderByDescending(i => i.Severity == "danger")
             .ThenByDescending(i => i.WaitingDays)
-            .Take(12)
+            .Take(20)
             .ToList();
     }
 

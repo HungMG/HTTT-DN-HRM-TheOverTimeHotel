@@ -490,11 +490,23 @@
             const item = cards.find(card => card.id === Number(update.id));
             if (!item) return;
             Object.assign(item, { status: update.status, statusLabel: update.statusLabel });
+            if (update.name) item.name = update.name;
+            if (update.time) item.time = update.time;
+            if (update.type) item.type = update.type;
+            if (update.typeCode) item.typeCode = update.typeCode;
             if (update.count !== '' && update.count != null) item.count = Number(update.count);
             calendar.querySelectorAll('[data-event-link]').forEach(link => {
                 if (Number(link.dataset.eventId) !== item.id) return;
-                link.className = 'event-calendar-chip event-chip-' + item.status;
+                const wasActive = link.classList.contains('is-subform-active');
+                link.className = 'event-calendar-chip event-chip-' + item.status + (wasActive ? ' is-subform-active' : '');
+                link.dataset.eventType = item.typeCode;
                 link.title = item.name + ' · ' + item.statusLabel;
+                const timeEl = link.querySelector('.event-chip-time');
+                if (timeEl) timeEl.textContent = item.time;
+                const nameEl = link.querySelector('strong');
+                if (nameEl) nameEl.textContent = item.name;
+                const statusEl = link.querySelector('.event-chip-status');
+                if (statusEl) statusEl.textContent = item.statusLabel;
                 const meta = link.querySelector('.event-chip-meta');
                 if (meta) meta.textContent = item.statusLabel + ' · ' + item.count + ' người';
             });

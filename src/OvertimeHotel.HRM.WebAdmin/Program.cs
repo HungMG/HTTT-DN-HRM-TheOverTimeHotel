@@ -54,6 +54,7 @@ builder.Services.AddSingleton<SearchCacheSaveInterceptor>();
 builder.Services.AddSingleton<SearchCacheCommandInterceptor>();
 builder.Services.AddSingleton<SearchCacheTransactionInterceptor>();
 builder.Services.AddScoped<OvertimeHotel.HRM.WebAdmin.Services.IAttendanceLocationService, OvertimeHotel.HRM.WebAdmin.Services.AttendanceLocationService>();
+builder.Services.AddScoped<OvertimeHotel.HRM.WebAdmin.Services.MonthEndEventAcceptanceReminderService>();
 
 // Nén phản hồi HTTP (Brotli ưu tiên, rơi về Gzip). Không có lớp này, mỗi trang phải
 // truyền nguyên văn ~670 KB CSS/JS và HTML lớn nhất gần 1.8 MB — đo thực tế cho thấy

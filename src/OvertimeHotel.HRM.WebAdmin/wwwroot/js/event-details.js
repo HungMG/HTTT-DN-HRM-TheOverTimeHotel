@@ -88,7 +88,12 @@
             if (!root) return;
             selectSection(root, root.dataset.activeSection);
             if (notify) document.dispatchEvent(new CustomEvent('hotel-event-updated', { detail: {
-                id: root.dataset.eventId, count: root.dataset.eventCount,
+                id: root.dataset.eventId,
+                name: root.dataset.eventName,
+                time: root.dataset.eventTime,
+                type: root.dataset.eventType,
+                typeCode: root.dataset.eventTypeCode,
+                count: root.dataset.eventCount,
                 status: root.dataset.eventStatus, statusLabel: root.dataset.eventStatusLabel
             } }));
         }
@@ -113,7 +118,7 @@
             const html = await response.text();
             const template = document.createElement('template');
             template.innerHTML = html;
-            if (!template.content.querySelector('[data-event-details], [data-assignment-popup-form]')) throw new Error('Không thể tải thông tin sự kiện. Vui lòng mở lại popup.');
+            if (!template.content.querySelector('[data-event-details], [data-assignment-popup-form], [data-event-edit-subform]')) throw new Error('Không thể tải thông tin sự kiện. Vui lòng mở lại popup.');
             return template;
         }
         function replace(body, template, notify = false) {
@@ -126,6 +131,8 @@
         }
         async function openDetails(link, forceModal = false) {
             if (saving) return;
+            const reminderModalEl = document.querySelector('[data-month-end-reminder-dialog]');
+            if (reminderModalEl) bootstrap.Modal.getInstance(reminderModalEl)?.hide();
             detailsRequest?.abort();
             const request = detailsRequest = new AbortController();
             const useSubform = Boolean(subformHost && subformBody) && !forceModal;
@@ -152,6 +159,50 @@
             try {
                 const template = await readHtml(await fetch(url, { credentials: 'same-origin', signal: request.signal }));
                 if (!request.signal.aborted) replace(targetBody, template);
+            } catch (error) {
+                if (error.name !== 'AbortError') message(targetBody, error.message);
+            } finally {
+                if (!request.signal.aborted) targetBody.setAttribute('aria-busy', 'false');
+            }
+        }
+        async function openEditSubform(link) {
+            if (saving) return;
+            detailsRequest?.abort();
+            const request = detailsRequest = new AbortController();
+            const targetBody = link.closest('[data-event-subform-body], [data-event-details-body]') || originBody;
+            originBody = targetBody;
+            targetBody.textContent = 'Đang tải biểu mẫu chỉnh sửa…';
+            targetBody.setAttribute('aria-busy', 'true');
+            const url = new URL(link.href, window.location.origin);
+            url.searchParams.set('popup', 'true');
+            try {
+                const template = await readHtml(await fetch(url, { credentials: 'same-origin', signal: request.signal }));
+                if (!request.signal.aborted) {
+                    replace(targetBody, template);
+                    targetBody.scrollTop = 0;
+                    targetBody.querySelector('input[name="Input.Name"]')?.focus();
+                }
+            } catch (error) {
+                if (error.name !== 'AbortError') message(targetBody, error.message);
+            } finally {
+                if (!request.signal.aborted) targetBody.setAttribute('aria-busy', 'false');
+            }
+        }
+        async function reloadDetailsInOrigin() {
+            if (saving || !lastLoadedHref) return;
+            detailsRequest?.abort();
+            const request = detailsRequest = new AbortController();
+            const targetBody = originBody;
+            targetBody.textContent = 'Đang tải thông tin sự kiện…';
+            targetBody.setAttribute('aria-busy', 'true');
+            const url = new URL(lastLoadedHref, window.location.origin);
+            url.searchParams.set('popup', 'true');
+            try {
+                const template = await readHtml(await fetch(url, { credentials: 'same-origin', signal: request.signal }));
+                if (!request.signal.aborted) {
+                    replace(targetBody, template);
+                    targetBody.scrollTop = 0;
+                }
             } catch (error) {
                 if (error.name !== 'AbortError') message(targetBody, error.message);
             } finally {
@@ -215,6 +266,17 @@
                 void openDetails(syntheticLink, true);
                 return;
             }
+            const editLink = event.target.closest('[data-event-edit-link]');
+            if (editLink && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
+                event.preventDefault();
+                void openEditSubform(editLink);
+                return;
+            }
+            if (event.target.closest('[data-event-edit-cancel]')) {
+                event.preventDefault();
+                void reloadDetailsInOrigin();
+                return;
+            }
             const link = event.target.closest('[data-event-link]');
             if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
                 event.preventDefault();
@@ -257,6 +319,13 @@
                     acceptanceForm.dataset.acceptanceConfirmed = 'true';
                     acceptanceForm.requestSubmit();
                 }
+                return;
+            }
+            const cancelNeed = event.target.closest('[data-cancel-need]');
+            if (cancelNeed) {
+                const editor = root.querySelector('[data-need-editor]');
+                if (editor) bootstrap.Collapse.getOrCreateInstance(editor, { toggle: false }).hide();
+                root.querySelector('[data-new-need]')?.setAttribute('aria-expanded', 'false');
                 return;
             }
             const editNeed = event.target.closest('[data-edit-need], [data-new-need]');
@@ -316,7 +385,8 @@
         document.addEventListener('submit', async event => {
             const form = event.target;
             const isAssignment = form.matches('[data-assignment-popup-form]');
-            if (!isAssignment && !form.closest('[data-event-details]')) return;
+            const isEditSubform = form.matches('[data-event-edit-form]');
+            if (!isAssignment && !isEditSubform && !form.closest('[data-event-details]')) return;
             event.preventDefault();
             if (saving) return;
             form.querySelectorAll('details').forEach(detail => detail.open = true);
@@ -383,5 +453,17 @@
         });
         const standalone = document.querySelector('[data-event-standalone]');
         if (standalone) bindContent(standalone);
+        const calendar = document.querySelector('[data-event-calendar]');
+        if (calendar?.dataset.openEventId && calendar?.dataset.openEventUrl) {
+            void openDetails({
+                href: calendar.dataset.openEventUrl,
+                dataset: { eventId: calendar.dataset.openEventId }
+            });
+        } else {
+            const reminderModalEl = document.querySelector('[data-month-end-reminder-dialog]');
+            if (reminderModalEl) {
+                modal(reminderModalEl).show();
+            }
+        }
     });
 })();
