@@ -508,6 +508,17 @@ public class PhanCaController : Controller
                 .GroupBy(p => (p.MaCa, MaChucVu: p.NhanVien!.MaChucVu!.Value, p.NhanVien.MaPhongBan))
                 .ToDictionary(g => g.Key, g => g.Count());
 
+            var allChucVus = await this.SearchDataAsync("phanca:positions", () =>
+                _context.ChucVus.AsNoTracking().Include(c => c.PhongBan).OrderBy(c => c.TenChucVu).ToListAsync());
+            var allChucVuById = allChucVus.ToDictionary(c => c.MaChucVu);
+
+            // Chỉ định biên cho 3 ca trực xoay 24/7 (Sáng, Chiều, Đêm), loại bỏ ca hành chính
+            var danhSachCaDinhBien = model.DanhSachCa
+                .Where(c => c.LoaiCa != ShiftWorkModes.HANH_CHINH)
+                .OrderBy(c => c.GioBatDau)
+                .ToList();
+            var caXoayIds = danhSachCaDinhBien.Select(c => c.MaCa).ToHashSet();
+
             foreach (var shiftGroup in model.SelectedAgenda.Shifts)
             {
                 // Bỏ qua ca hành chính — định biên 24/7 chỉ áp dụng cho 3 ca trực xoay (Sáng, Chiều, Đêm)
@@ -516,22 +527,42 @@ public class PhanCaController : Controller
                     continue;
                 }
 
-                var mucNenCuaCa = dinhBienTheoCa.Where(d => d.MaCa == shiftGroup.MaCa).ToList();
-                var mucNgayCuaCa = dinhBienNgayTheoCa.Where(d => d.MaCa == shiftGroup.MaCa).ToList();
-
-                // Gộp hai nguồn theo bộ ba (chức vụ, bộ phận): số của ngày đè lên số
-                // nền. Khoá gộp phải ba chiều — gộp theo chức vụ không thôi thì dòng
-                // đè của bộ phận Bếp sẽ nuốt luôn mức nền của bộ phận Ẩm thực.
-                var oCoDinhBienNgay = mucNgayCuaCa
-                    .Select(d => (d.MaChucVu, d.MaPhongBan))
-                    .ToHashSet();
-                var mucHieuLuc = mucNgayCuaCa
-                    .Select(d => (d.MaChucVu, d.MaPhongBan, d.SoNguoiToiThieu, d.ChucVu, d.PhongBan))
-                    .Concat(mucNenCuaCa
-                        .Where(nen => !oCoDinhBienNgay.Contains((nen.MaChucVu, nen.MaPhongBan)))
-                        .Select(nen => (nen.MaChucVu, nen.MaPhongBan, nen.SoNguoiToiThieu, nen.ChucVu, nen.PhongBan)))
-                    .Where(d => d.SoNguoiToiThieu > 0)
+                var mucNenCuaCa = dinhBienTheoCa
+                    .Where(d => d.MaCa == shiftGroup.MaCa
+                        && (!allChucVuById.TryGetValue(d.MaChucVu, out var cvNen)
+                            || StaffingNormPolicy.ValidatePositionWorkMode(cvNen.CheDoLamViec, cvNen.TenChucVu).IsValid))
                     .ToList();
+                var mucNgayCuaCa = dinhBienNgayTheoCa
+                    .Where(d => d.MaCa == shiftGroup.MaCa
+                        && (!allChucVuById.TryGetValue(d.MaChucVu, out var cvNgay)
+                            || StaffingNormPolicy.ValidatePositionWorkMode(cvNgay.CheDoLamViec, cvNgay.TenChucVu).IsValid))
+                    .ToList();
+
+                // Chuẩn hóa bộ phận cho chức vụ gắn cứng bộ phận (legacy ma_phong_ban = NULL → cv.MaPhongBan)
+                // và ưu tiên dòng khớp chính xác bộ phận trước khi fallback về NULL.
+                var normalizedKeys = mucNgayCuaCa
+                    .Select(d => (d.MaChucVu, MaPhongBan: allChucVuById.TryGetValue(d.MaChucVu, out var cv) && cv.MaPhongBan.HasValue ? cv.MaPhongBan : d.MaPhongBan))
+                    .Concat(mucNenCuaCa.Select(d => (d.MaChucVu, MaPhongBan: allChucVuById.TryGetValue(d.MaChucVu, out var cv) && cv.MaPhongBan.HasValue ? cv.MaPhongBan : d.MaPhongBan)))
+                    .Distinct()
+                    .ToList();
+
+                var mucHieuLuc = new List<(int MaChucVu, int? MaPhongBan, int SoNguoiToiThieu, ChucVu? ChucVu, PhongBan? PhongBan, bool LaMucRiengNgay)>();
+                foreach (var (maChucVu, normDept) in normalizedKeys)
+                {
+                    allChucVuById.TryGetValue(maChucVu, out var cvInfo);
+                    var isDeptOwned = cvInfo?.MaPhongBan.HasValue == true && normDept == cvInfo.MaPhongBan;
+
+                    var dayRow = mucNgayCuaCa.FirstOrDefault(d => d.MaChucVu == maChucVu && d.MaPhongBan == normDept)
+                        ?? (isDeptOwned ? mucNgayCuaCa.FirstOrDefault(d => d.MaChucVu == maChucVu && d.MaPhongBan == null) : null);
+                    var baseRow = mucNenCuaCa.FirstOrDefault(d => d.MaChucVu == maChucVu && d.MaPhongBan == normDept)
+                        ?? (isDeptOwned ? mucNenCuaCa.FirstOrDefault(d => d.MaChucVu == maChucVu && d.MaPhongBan == null) : null);
+
+                    var required = dayRow?.SoNguoiToiThieu ?? baseRow?.SoNguoiToiThieu ?? 0;
+                    if (required <= 0) continue;
+
+                    var pb = dayRow?.PhongBan ?? baseRow?.PhongBan ?? cvInfo?.PhongBan;
+                    mucHieuLuc.Add((maChucVu, normDept, required, cvInfo ?? dayRow?.ChucVu ?? baseRow?.ChucVu, pb, dayRow != null));
+                }
 
                 // PHẠM VI BỘ PHẬN: Quản lý chỉ nhận cảnh báo định biên của các chức vụ
                 // thuộc bộ phận mình. Nếu không lọc, Quản lý Bếp sẽ thấy cảnh báo thiếu
@@ -576,7 +607,7 @@ public class PhanCaController : Controller
                         TenPhongBan = dinhBien.PhongBan?.TenPhongBan ?? string.Empty,
                         SoNguoiToiThieu = dinhBien.SoNguoiToiThieu,
                         SoNguoiHienCo = soNguoiHienCo,
-                        LaMucRiengNgay = oCoDinhBienNgay.Contains((dinhBien.MaChucVu, dinhBien.MaPhongBan))
+                        LaMucRiengNgay = dinhBien.LaMucRiengNgay
                     });
                 }
             }
@@ -586,27 +617,18 @@ public class PhanCaController : Controller
                 .Count(s => s.ThieuDinhBien);
 
             // 8c. Dữ liệu cho popup cấu hình định biên (PRD 3.5).
-            // Dựng theo danh mục chức vụ × bộ phận: chức danh gắn cứng một bộ phận
-            // sinh đúng một dòng; chức danh có ma_phong_ban = NULL (Trưởng Bộ Phận,
-            // Giám Sát Ca) trải trên nhiều bộ phận nên sinh một dòng cho mỗi bộ phận
-            // thực sự có người giữ chức danh đó, cộng một dòng "dùng chung" nếu đã
-            // cấu hình mức chung hoặc nếu chưa xác định được bộ phận nào.
-            // Chức danh gắn cứng vào bộ phận khác thì Quản lý không cần thấy: họ không
-            // đặt được định biên cho bộ phận đó (SaveDinhBien chặn), nên hiển thị chỉ
-            // tạo cảm giác sửa được. Chức danh dùng chung (ma_phong_ban NULL) vẫn giữ
-            // để còn dòng theo bộ phận của chính họ bên dưới.
-            var allChucVus = await this.SearchDataAsync("phanca:positions", () =>
-                _context.ChucVus.AsNoTracking().Include(c => c.PhongBan).OrderBy(c => c.TenChucVu).ToListAsync());
+            // Chỉ đưa vào các chức danh làm việc theo chế độ Ca xoay 24/7 (loại bỏ hoàn toàn
+            // các chức danh Giờ hành chính như BOD, HR & ACC, IT Support để đồng bộ với 3 ca xoay).
+            var chucVus = allChucVus
+                .Where(c => StaffingNormPolicy.ValidatePositionWorkMode(c.CheDoLamViec, c.TenChucVu).IsValid)
+                .Where(c => !phamViPhongBanId.HasValue || c.MaPhongBan == null || c.MaPhongBan == phamViPhongBanId.Value)
+                .ToList();
 
-            var chucVus = phamViPhongBanId.HasValue
-                ? allChucVus.Where(c => c.MaPhongBan == null || c.MaPhongBan == phamViPhongBanId.Value).ToList()
-                : allChucVus;
-
-            // Bộ phận thực tế của từng chức danh dùng chung, suy từ nhân sự đang giữ
+            // Bộ phận thực tế của từng chức danh dùng chung, suy từ nhân sự đang làm việc giữ
             // chức danh đó. Tái sử dụng qua bộ đệm SearchListCache.
-            var allSharedPositionDepts = await this.SearchDataAsync("phanca:shared-position-depts", () =>
+            var allSharedPositionDepts = await this.SearchDataAsync("phanca:shared-position-depts:active", () =>
                 _context.NhanViens.AsNoTracking()
-                    .Where(n => n.MaChucVu.HasValue && n.MaPhongBan.HasValue)
+                    .Where(n => n.TrangThai == "DANG_LAM" && n.MaChucVu.HasValue && n.MaPhongBan.HasValue)
                     .Select(n => new SharedPositionDept(n.MaChucVu!.Value, n.MaPhongBan!.Value, n.PhongBan!.TenPhongBan))
                     .Distinct()
                     .ToListAsync());
@@ -688,7 +710,6 @@ public class PhanCaController : Controller
                     .ToDictionary(g => g.Key, g => g.Select(x => x.MaNhanVien).Distinct().Count());
 
                 var caNameById = model.DanhSachCa.ToDictionary(c => c.MaCa, c => c.TenCa);
-                var cvById = allChucVus.ToDictionary(c => c.MaChucVu);
                 var scopedChucVuIds = phamViPhongBanId.HasValue
                     ? model.DanhSachNhanVien.Where(n => n.MaChucVu.HasValue).Select(n => n.MaChucVu!.Value).ToHashSet()
                     : new HashSet<int>();
@@ -696,15 +717,28 @@ public class PhanCaController : Controller
                 for (int i = 0; i < 7; i++)
                 {
                     var d = weekStart.AddDays(i);
-                    var dayOverrides = allDinhBienNgayRowsInWeek.Where(x => x.Ngay == d).ToList();
-                    var keys = dinhBienTheoCa.Select(b => (b.MaCa, b.MaChucVu, b.MaPhongBan))
-                        .Concat(dayOverrides.Select(o => (o.MaCa, o.MaChucVu, o.MaPhongBan)))
+                    var dayOverrides = allDinhBienNgayRowsInWeek
+                        .Where(x => x.Ngay == d && caXoayIds.Contains(x.MaCa))
+                        .ToList();
+                    var keys = dinhBienTheoCa
+                        .Where(b => caXoayIds.Contains(b.MaCa))
+                        .Select(b => (b.MaCa, b.MaChucVu, MaPhongBan: allChucVuById.TryGetValue(b.MaChucVu, out var cv) && cv.MaPhongBan.HasValue ? cv.MaPhongBan : b.MaPhongBan))
+                        .Concat(dayOverrides.Select(o => (o.MaCa, o.MaChucVu, MaPhongBan: allChucVuById.TryGetValue(o.MaChucVu, out var cv) && cv.MaPhongBan.HasValue ? cv.MaPhongBan : o.MaPhongBan)))
                         .Distinct();
 
                     foreach (var (maCa, maChucVu, maPhongBan) in keys)
                     {
-                        var dayOv = dayOverrides.FirstOrDefault(o => o.MaCa == maCa && o.MaChucVu == maChucVu && o.MaPhongBan == maPhongBan);
-                        var baseN = dinhBienTheoCa.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan);
+                        var cvInfo = allChucVuById.GetValueOrDefault(maChucVu);
+                        if (cvInfo != null && !StaffingNormPolicy.ValidatePositionWorkMode(cvInfo.CheDoLamViec, cvInfo.TenChucVu).IsValid)
+                        {
+                            continue;
+                        }
+
+                        var isDeptOwned = cvInfo?.MaPhongBan.HasValue == true && maPhongBan == cvInfo.MaPhongBan;
+                        var dayOv = dayOverrides.FirstOrDefault(o => o.MaCa == maCa && o.MaChucVu == maChucVu && o.MaPhongBan == maPhongBan)
+                            ?? (isDeptOwned ? dayOverrides.FirstOrDefault(o => o.MaCa == maCa && o.MaChucVu == maChucVu && o.MaPhongBan == null) : null);
+                        var baseN = dinhBienTheoCa.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan)
+                            ?? (isDeptOwned ? dinhBienTheoCa.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == null) : null);
                         var required = dayOv?.SoNguoiToiThieu ?? baseN?.SoNguoiToiThieu ?? 0;
                         if (required <= 0) continue;
 
@@ -715,7 +749,6 @@ public class PhanCaController : Controller
                         if (actual < required)
                         {
                             var tenCa = caNameById.GetValueOrDefault(maCa, $"Ca #{maCa}");
-                            var cvInfo = cvById.GetValueOrDefault(maChucVu);
                             var tenCv = cvInfo?.TenChucVu ?? $"CV #{maChucVu}";
                             var label = $"{d:dd/MM} · {tenCa} · {tenCv}: {actual}/{required} người";
                             weekShortages.Add(label);
@@ -800,10 +833,14 @@ public class PhanCaController : Controller
             // CHỈ HR VÀ ADMIN MỚI CÓ QUYỀN SỬA ĐỊNH BIÊN CA. QUẢN LÝ BỘ PHẬN CHỈ ĐƯỢC XEM.
             var isHrOrAdmin = !User.IsInRole("Manager") && (User.IsInRole("Admin") || User.IsInRole("HR"));
 
-            // Chỉ định biên cho 3 ca trực xoay 24/7 (Sáng, Chiều, Đêm), loại bỏ ca hành chính
-            var danhSachCaDinhBien = model.DanhSachCa
-                .Where(c => c.LoaiCa != ShiftWorkModes.HANH_CHINH)
-                .OrderBy(c => c.GioBatDau)
+            var baseNormTuples = dinhBienTheoCa
+                .Select(d => (d.MaCa, d.MaChucVu, d.MaPhongBan, d.SoNguoiToiThieu))
+                .ToList();
+            var dayNormTuples = dinhBienNgayTheoCa
+                .Select(d => (d.MaCa, d.MaChucVu, d.MaPhongBan, d.SoNguoiToiThieu))
+                .ToList();
+            var eligibleEmpsOnSelectedDate = model.DanhSachNhanVien
+                .Where(n => n.MaChucVu.HasValue && ContractAttendancePolicy.HasValidContractOn(n, model.SelectedDate))
                 .ToList();
 
             model.DinhBien = new DinhBienModalViewModel
@@ -817,24 +854,30 @@ public class PhanCaController : Controller
                 DanhSachPhongBan = danhSachPhongBan,
                 ReturnWeek = weekStart.ToString("yyyy-MM-dd"),
                 CoQuyenSua = isHrOrAdmin,
-                Rows = rowDefs.Select(r => new DinhBienMatrixRow
+                Rows = rowDefs.Select(r =>
                 {
-                    MaChucVu = r.MaChucVu,
-                    MaPhongBan = r.MaPhongBan,
-                    TenChucVu = r.TenChucVu,
-                    TenPhongBan = r.TenPhongBan,
-                    MucNenTheoCa = dinhBienTheoCa
-                        .Where(d => d.MaChucVu == r.MaChucVu && d.MaPhongBan == r.MaPhongBan)
-                        .ToDictionary(d => d.MaCa, d => d.SoNguoiToiThieu),
-                    MucNgayTheoCa = dinhBienNgayTheoCa
-                        .Where(d => d.MaChucVu == r.MaChucVu && d.MaPhongBan == r.MaPhongBan)
-                        .ToDictionary(d => d.MaCa, d => d.SoNguoiToiThieu),
-                    HienCoTheoCa = selectedDayShifts
-                        .Where(p => p.TrangThai != "VANG_MAT" && p.TrangThai != "DA_HUY"
-                            && p.NhanVien?.MaChucVu == r.MaChucVu
-                            && (!r.MaPhongBan.HasValue || (p.NhanVien.MaPhongBan ?? p.NhanVien.ChucVu?.MaPhongBan) == r.MaPhongBan.Value))
-                        .GroupBy(p => p.MaCa)
-                        .ToDictionary(g => g.Key, g => g.Count())
+                    var isDeptOwned = allChucVuById.TryGetValue(r.MaChucVu, out var cvRow)
+                        && cvRow.MaPhongBan.HasValue
+                        && r.MaPhongBan == cvRow.MaPhongBan;
+                    return new DinhBienMatrixRow
+                    {
+                        MaChucVu = r.MaChucVu,
+                        MaPhongBan = r.MaPhongBan,
+                        TenChucVu = r.TenChucVu,
+                        TenPhongBan = r.TenPhongBan,
+                        MucNenTheoCa = BuildNormMapForRow(baseNormTuples, r.MaChucVu, r.MaPhongBan, isDeptOwned, caXoayIds),
+                        MucNgayTheoCa = BuildNormMapForRow(dayNormTuples, r.MaChucVu, r.MaPhongBan, isDeptOwned, caXoayIds),
+                        HienCoTheoCa = selectedDayShifts
+                            .Where(p => caXoayIds.Contains(p.MaCa)
+                                && p.TrangThai != "VANG_MAT" && p.TrangThai != "DA_HUY"
+                                && p.NhanVien?.MaChucVu == r.MaChucVu
+                                && (!r.MaPhongBan.HasValue || (p.NhanVien.MaPhongBan ?? p.NhanVien.ChucVu?.MaPhongBan) == r.MaPhongBan.Value))
+                            .GroupBy(p => p.MaCa)
+                            .ToDictionary(g => g.Key, g => g.Count()),
+                        QuanSoKhaDung = eligibleEmpsOnSelectedDate.Count(e =>
+                            e.MaChucVu == r.MaChucVu
+                            && (!r.MaPhongBan.HasValue || (e.MaPhongBan ?? e.ChucVu?.MaPhongBan) == r.MaPhongBan.Value))
+                    };
                 }).ToList()
             };
 
@@ -2006,6 +2049,9 @@ public class PhanCaController : Controller
 
         foreach (var (maChucVu, maPhongBan) in affectedPositions)
         {
+            var isDeptOwned = chucVuMap.TryGetValue(maChucVu, out var cvRow)
+                && cvRow.MaPhongBan.HasValue
+                && maPhongBan == cvRow.MaPhongBan;
             var availableHeadcount = eligibleEmployees.Count(e =>
                 e.MaChucVu == maChucVu &&
                 (!maPhongBan.HasValue || (e.MaPhongBan ?? e.ChucVu?.MaPhongBan) == maPhongBan.Value));
@@ -2014,27 +2060,26 @@ public class PhanCaController : Controller
             foreach (var maCa in hopLeCa)
             {
                 var incoming = cells.FirstOrDefault(c => c.MaCa == maCa && c.MaChucVu == maChucVu && c.MaPhongBan == maPhongBan);
+                var baseVal = existingBaseline.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan)?.SoNguoiToiThieu
+                    ?? (isDeptOwned ? existingBaseline.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == null)?.SoNguoiToiThieu : null)
+                    ?? 0;
+                var dayVal = ngayApDung.HasValue
+                    ? (existingDaily.FirstOrDefault(d => d.MaCa == maCa && d.MaChucVu == maChucVu && d.MaPhongBan == maPhongBan)?.SoNguoiToiThieu
+                        ?? (isDeptOwned ? existingDaily.FirstOrDefault(d => d.MaCa == maCa && d.MaChucVu == maChucVu && d.MaPhongBan == null)?.SoNguoiToiThieu : null))
+                    : null;
+
                 int quota;
                 if (incoming != null)
                 {
-                    if (ngayApDung.HasValue && incoming.SoNguoi == 0)
-                    {
-                        quota = existingBaseline.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan)?.SoNguoiToiThieu ?? 0;
-                    }
-                    else
-                    {
-                        quota = incoming.SoNguoi;
-                    }
+                    quota = (ngayApDung.HasValue && incoming.SoNguoi == 0) ? baseVal : incoming.SoNguoi;
                 }
                 else if (ngayApDung.HasValue)
                 {
-                    quota = existingDaily.FirstOrDefault(d => d.MaCa == maCa && d.MaChucVu == maChucVu && d.MaPhongBan == maPhongBan)?.SoNguoiToiThieu
-                        ?? existingBaseline.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan)?.SoNguoiToiThieu
-                        ?? 0;
+                    quota = dayVal ?? baseVal;
                 }
                 else
                 {
-                    quota = existingBaseline.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan)?.SoNguoiToiThieu ?? 0;
+                    quota = baseVal;
                 }
 
                 if (quota > 0) effectivePerShift[maCa] = quota;
@@ -2061,11 +2106,11 @@ public class PhanCaController : Controller
 
                 if (ngayApDung is null)
                 {
-                    await UpsertDinhBienMucNenAsync(cells);
+                    await UpsertDinhBienMucNenAsync(cells, chucVuMap);
                 }
                 else
                 {
-                    await UpsertDinhBienNgayAsync(ngayApDung.Value, cells);
+                    await UpsertDinhBienNgayAsync(ngayApDung.Value, cells, chucVuMap);
                 }
 
                 // Ghi nhật ký quản trị (Audit Log) cho mọi thay đổi định biên
@@ -2155,39 +2200,63 @@ public class PhanCaController : Controller
         var dinhBienNgay = await DocDinhBienNgayAsync(parsedDate);
         var phamViId = GetManagerDepartmentScope();
 
-        // Chỉ xét các ca trực xoay 24/7, loại bỏ ca hành chính
+        // Chỉ xét các ca trực xoay 24/7 và chức vụ xoay ca, loại bỏ ca/chức vụ hành chính
         var caXoayIds = (await _context.CaLamViecs.AsNoTracking()
             .Where(c => c.LoaiCa != ShiftWorkModes.HANH_CHINH)
             .Select(c => c.MaCa).ToListAsync()).ToHashSet();
+        var chucVuMap = await _context.ChucVus.AsNoTracking()
+            .ToDictionaryAsync(c => c.MaChucVu);
 
         var shiftsQuery = _context.PhanCas.AsNoTracking()
             .Include(p => p.NhanVien)
+                .ThenInclude(n => n!.ChucVu)
             .Where(p => p.NgayLamViec == parsedDate && p.TrangThai != "VANG_MAT" && p.TrangThai != "DA_HUY" && caXoayIds.Contains(p.MaCa));
 
         if (phamViId.HasValue)
         {
-            shiftsQuery = shiftsQuery.Where(p => p.NhanVien != null && p.NhanVien.MaPhongBan == phamViId.Value);
+            shiftsQuery = shiftsQuery.Where(p => p.NhanVien != null && (p.NhanVien.MaPhongBan ?? p.NhanVien.ChucVu!.MaPhongBan) == phamViId.Value);
         }
 
         var shiftsInDay = await shiftsQuery.ToListAsync();
 
-        var items = dinhBienNgay
-            .Where(d => caXoayIds.Contains(d.MaCa) && (!phamViId.HasValue || d.MaPhongBan == phamViId.Value))
-            .Select(d => new
+        // Chuẩn hóa bộ phận cho chức vụ gắn cứng bộ phận (legacy ma_phong_ban = NULL → cv.MaPhongBan)
+        var resolvedDayOverrides = new Dictionary<(int MaCa, int MaChucVu, int? MaPhongBan), int>();
+        foreach (var d in dinhBienNgay.Where(d => caXoayIds.Contains(d.MaCa) && d.SoNguoiToiThieu > 0))
+        {
+            if (chucVuMap.TryGetValue(d.MaChucVu, out var cv)
+                && !StaffingNormPolicy.ValidatePositionWorkMode(cv.CheDoLamViec, cv.TenChucVu).IsValid)
             {
-                maCa = d.MaCa,
-                maChucVu = d.MaChucVu,
-                maPhongBan = d.MaPhongBan,
-                mucNgay = d.SoNguoiToiThieu
-            }).ToList();
+                continue;
+            }
 
-        var hienCo = shiftsInDay
+            var targetDept = chucVuMap.TryGetValue(d.MaChucVu, out var cvInfo) && cvInfo.MaPhongBan.HasValue
+                ? cvInfo.MaPhongBan
+                : d.MaPhongBan;
+            if (phamViId.HasValue && targetDept != phamViId.Value) continue;
+
+            var key = (d.MaCa, d.MaChucVu, targetDept);
+            // Ưu tiên dòng khớp chính xác bộ phận ghi đè lên dòng legacy NULL
+            if (!resolvedDayOverrides.ContainsKey(key) || d.MaPhongBan == targetDept)
+            {
+                resolvedDayOverrides[key] = d.SoNguoiToiThieu;
+            }
+        }
+
+        var items = resolvedDayOverrides.Select(kv => new
+        {
+            maCa = kv.Key.MaCa,
+            maChucVu = kv.Key.MaChucVu,
+            maPhongBan = kv.Key.MaPhongBan,
+            mucNgay = kv.Value
+        }).ToList();
+
+        var hienCoDept = shiftsInDay
             .Where(p => p.NhanVien?.MaChucVu != null)
             .GroupBy(p => new
             {
                 p.MaCa,
                 MaChucVu = p.NhanVien!.MaChucVu!.Value,
-                MaPhongBan = p.NhanVien.MaPhongBan ?? p.NhanVien.ChucVu?.MaPhongBan
+                MaPhongBan = (int?)(p.NhanVien.MaPhongBan ?? p.NhanVien.ChucVu?.MaPhongBan)
             })
             .Select(g => new
             {
@@ -2198,6 +2267,51 @@ public class PhanCaController : Controller
             })
             .ToList();
 
+        // Bổ sung tổng toàn khách sạn (maPhongBan = null) cho các dòng chức danh dùng chung
+        var hienCoGlobal = !phamViId.HasValue
+            ? shiftsInDay
+                .Where(p => p.NhanVien?.MaChucVu != null
+                    && chucVuMap.TryGetValue(p.NhanVien.MaChucVu.Value, out var cv)
+                    && !cv.MaPhongBan.HasValue)
+                .GroupBy(p => new { p.MaCa, MaChucVu = p.NhanVien!.MaChucVu!.Value })
+                .Select(g => new
+                {
+                    maCa = g.Key.MaCa,
+                    maChucVu = g.Key.MaChucVu,
+                    maPhongBan = (int?)null,
+                    soLuong = g.Count()
+                })
+                .ToList()
+            : [];
+
+        var hienCo = hienCoDept.Concat(hienCoGlobal).ToList();
+
+        // Tính lại quân số khả dụng tại ngày đang chọn để khớp với ràng buộc khả thi khi lưu
+        var eligibleEmpsQuery = _context.NhanViens.AsNoTracking()
+            .Include(n => n.HopDongs)
+            .Include(n => n.ChucVu)
+            .Where(n => n.TrangThai == "DANG_LAM" && n.MaChucVu.HasValue);
+        if (phamViId.HasValue)
+        {
+            eligibleEmpsQuery = eligibleEmpsQuery.Where(n => (n.MaPhongBan ?? n.ChucVu!.MaPhongBan) == phamViId.Value);
+        }
+        var eligibleEmps = (await eligibleEmpsQuery.ToListAsync())
+            .Where(n => ContractAttendancePolicy.HasValidContractOn(n, parsedDate))
+            .ToList();
+
+        var quanSoDept = eligibleEmps
+            .GroupBy(e => new { MaChucVu = e.MaChucVu!.Value, MaPhongBan = (int?)(e.MaPhongBan ?? e.ChucVu?.MaPhongBan) })
+            .Select(g => new { maChucVu = g.Key.MaChucVu, maPhongBan = g.Key.MaPhongBan, soLuong = g.Count() })
+            .ToList();
+        var quanSoGlobal = !phamViId.HasValue
+            ? eligibleEmps
+                .Where(e => chucVuMap.TryGetValue(e.MaChucVu!.Value, out var cv) && !cv.MaPhongBan.HasValue)
+                .GroupBy(e => e.MaChucVu!.Value)
+                .Select(g => new { maChucVu = g.Key, maPhongBan = (int?)null, soLuong = g.Count() })
+                .ToList()
+            : [];
+        var quanSoKhaDung = quanSoDept.Concat(quanSoGlobal).ToList();
+
         var suKiens = await LoadEventsForDateAsync(parsedDate);
 
         return Json(new
@@ -2207,6 +2321,7 @@ public class PhanCaController : Controller
             ngayHienThi = parsedDate.ToString("dd/MM/yyyy"),
             dinhBienNgay = items,
             hienCo = hienCo,
+            quanSoKhaDung = quanSoKhaDung,
             suKiens = suKiens.Select(e => new
             {
                 maDuAn = e.MaDuAn,
@@ -2840,12 +2955,41 @@ public class PhanCaController : Controller
     }
 
     /// <summary>
-    /// Ghi mức nền vào <c>dinh_bien_ca</c>: số &gt;= 1 là upsert, 0 là xoá dòng.
+    /// Gom mức định biên theo mã ca cho một dòng chức vụ × bộ phận.
+    /// Chức danh gắn cứng bộ phận sẽ lấy thêm fallback từ các dòng cũ lưu <c>ma_phong_ban = NULL</c>
+    /// và luôn ưu tiên dòng khớp chính xác bộ phận nếu cả hai cùng tồn tại.
     /// </summary>
-    private async Task UpsertDinhBienMucNenAsync(List<DinhBienCellInput> cells)
+    private static Dictionary<int, int> BuildNormMapForRow(
+        IEnumerable<(int MaCa, int MaChucVu, int? MaPhongBan, int SoNguoiToiThieu)> norms,
+        int maChucVu,
+        int? rowPhongBan,
+        bool isDeptOwnedPosition,
+        HashSet<int> validShiftIds)
     {
-        // Nạp đúng các cặp cần đụng tới, không nạp cả bảng — bảng có thể nhiều dòng
-        // (số ca × số chức vụ) trong khi mỗi lần lưu chỉ vài ô.
+        var result = new Dictionary<int, int>();
+        if (isDeptOwnedPosition)
+        {
+            foreach (var n in norms.Where(d => validShiftIds.Contains(d.MaCa) && d.MaChucVu == maChucVu && d.MaPhongBan == null && d.SoNguoiToiThieu > 0))
+            {
+                result[n.MaCa] = n.SoNguoiToiThieu;
+            }
+        }
+        foreach (var n in norms.Where(d => validShiftIds.Contains(d.MaCa) && d.MaChucVu == maChucVu && d.MaPhongBan == rowPhongBan && d.SoNguoiToiThieu > 0))
+        {
+            result[n.MaCa] = n.SoNguoiToiThieu;
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Ghi mức nền vào <c>dinh_bien_ca</c>: số &gt;= 1 là upsert, 0 là xoá dòng.
+    /// Với chức danh gắn cứng bộ phận, đồng thời dọn/chuẩn hóa dòng cũ <c>ma_phong_ban = NULL</c>
+    /// để tránh nhân đôi định biên.
+    /// </summary>
+    private async Task UpsertDinhBienMucNenAsync(
+        List<DinhBienCellInput> cells,
+        IReadOnlyDictionary<int, ChucVu> chucVuMap)
+    {
         var maCaCanXuLy = cells.Select(c => c.MaCa).Distinct().ToList();
         var hienCo = await _context.DinhBienCas
             .Where(d => maCaCanXuLy.Contains(d.MaCa))
@@ -2853,20 +2997,35 @@ public class PhanCaController : Controller
 
         foreach (var cell in cells)
         {
+            var isDeptOwned = chucVuMap.TryGetValue(cell.MaChucVu, out var cv)
+                && cv.MaPhongBan.HasValue
+                && cell.MaPhongBan == cv.MaPhongBan;
+
             var dong = hienCo.FirstOrDefault(d => d.MaCa == cell.MaCa
                 && d.MaChucVu == cell.MaChucVu
                 && d.MaPhongBan == cell.MaPhongBan);
+            var legacyDong = isDeptOwned
+                ? hienCo.FirstOrDefault(d => d.MaCa == cell.MaCa && d.MaChucVu == cell.MaChucVu && d.MaPhongBan == null)
+                : null;
 
             if (cell.SoNguoi <= 0)
             {
-                if (dong is not null)
-                {
-                    _context.DinhBienCas.Remove(dong);
-                }
+                if (dong is not null) _context.DinhBienCas.Remove(dong);
+                if (legacyDong is not null) _context.DinhBienCas.Remove(legacyDong);
                 continue;
             }
 
-            if (dong is null)
+            if (dong is not null)
+            {
+                dong.SoNguoiToiThieu = cell.SoNguoi;
+                if (legacyDong is not null) _context.DinhBienCas.Remove(legacyDong);
+            }
+            else if (legacyDong is not null)
+            {
+                legacyDong.MaPhongBan = cell.MaPhongBan;
+                legacyDong.SoNguoiToiThieu = cell.SoNguoi;
+            }
+            else
             {
                 _context.DinhBienCas.Add(new DinhBienCa
                 {
@@ -2875,10 +3034,6 @@ public class PhanCaController : Controller
                     MaPhongBan = cell.MaPhongBan,
                     SoNguoiToiThieu = cell.SoNguoi
                 });
-            }
-            else
-            {
-                dong.SoNguoiToiThieu = cell.SoNguoi;
             }
         }
 
@@ -2889,7 +3044,10 @@ public class PhanCaController : Controller
     /// Ghi mức riêng của một ngày vào <c>dinh_bien_ngay</c>: số &gt;= 1 là upsert,
     /// 0 hoặc trùng đúng mức nền <c>dinh_bien_ca</c> thì xoá dòng đè thừa để quay về mức nền.
     /// </summary>
-    private async Task UpsertDinhBienNgayAsync(DateOnly ngay, List<DinhBienCellInput> cells)
+    private async Task UpsertDinhBienNgayAsync(
+        DateOnly ngay,
+        List<DinhBienCellInput> cells,
+        IReadOnlyDictionary<int, ChucVu> chucVuMap)
     {
         var hienCo = await _context.DinhBienNgays
             .Where(d => d.Ngay == ngay)
@@ -2901,23 +3059,43 @@ public class PhanCaController : Controller
 
         foreach (var cell in cells)
         {
+            var isDeptOwned = chucVuMap.TryGetValue(cell.MaChucVu, out var cv)
+                && cv.MaPhongBan.HasValue
+                && cell.MaPhongBan == cv.MaPhongBan;
+
             var dong = hienCo.FirstOrDefault(d => d.MaCa == cell.MaCa
                 && d.MaChucVu == cell.MaChucVu
                 && d.MaPhongBan == cell.MaPhongBan);
+            var legacyDong = isDeptOwned
+                ? hienCo.FirstOrDefault(d => d.MaCa == cell.MaCa && d.MaChucVu == cell.MaChucVu && d.MaPhongBan == null)
+                : null;
+
             var nen = mucNen.FirstOrDefault(b => b.MaCa == cell.MaCa
                 && b.MaChucVu == cell.MaChucVu
-                && b.MaPhongBan == cell.MaPhongBan)?.SoNguoiToiThieu ?? 0;
+                && b.MaPhongBan == cell.MaPhongBan)?.SoNguoiToiThieu
+                ?? (isDeptOwned
+                    ? mucNen.FirstOrDefault(b => b.MaCa == cell.MaCa && b.MaChucVu == cell.MaChucVu && b.MaPhongBan == null)?.SoNguoiToiThieu
+                    : null)
+                ?? 0;
 
             if (cell.SoNguoi <= 0 || (nen > 0 && cell.SoNguoi == nen))
             {
-                if (dong is not null)
-                {
-                    _context.DinhBienNgays.Remove(dong);
-                }
+                if (dong is not null) _context.DinhBienNgays.Remove(dong);
+                if (legacyDong is not null) _context.DinhBienNgays.Remove(legacyDong);
                 continue;
             }
 
-            if (dong is null)
+            if (dong is not null)
+            {
+                dong.SoNguoiToiThieu = cell.SoNguoi;
+                if (legacyDong is not null) _context.DinhBienNgays.Remove(legacyDong);
+            }
+            else if (legacyDong is not null)
+            {
+                legacyDong.MaPhongBan = cell.MaPhongBan;
+                legacyDong.SoNguoiToiThieu = cell.SoNguoi;
+            }
+            else
             {
                 _context.DinhBienNgays.Add(new DinhBienNgay
                 {
@@ -2927,10 +3105,6 @@ public class PhanCaController : Controller
                     MaPhongBan = cell.MaPhongBan,
                     SoNguoiToiThieu = cell.SoNguoi
                 });
-            }
-            else
-            {
-                dong.SoNguoiToiThieu = cell.SoNguoi;
             }
         }
 
@@ -3435,8 +3609,9 @@ public class PhanCaController : Controller
             .GroupBy(s => (s.NgayLamViec, s.MaCa, MaChucVu: s.NhanVien!.MaChucVu!.Value, MaPhongBan: s.NhanVien.MaPhongBan))
             .ToDictionary(g => g.Key, g => g.Select(x => x.MaNhanVien).Distinct().Count());
 
-        var caNameById = await _context.CaLamViecs.AsNoTracking()
-            .ToDictionaryAsync(c => c.MaCa, c => c.TenCa);
+        var allCas = await _context.CaLamViecs.AsNoTracking().ToListAsync();
+        var caNameById = allCas.ToDictionary(c => c.MaCa, c => c.TenCa);
+        var caXoayIds = allCas.Where(c => c.LoaiCa != ShiftWorkModes.HANH_CHINH).Select(c => c.MaCa).ToHashSet();
         var cvById = await _context.ChucVus.AsNoTracking()
             .ToDictionaryAsync(c => c.MaChucVu);
         var scopedChucVuIds = scopeDeptId.HasValue
@@ -3457,15 +3632,28 @@ public class PhanCaController : Controller
             for (int i = 0; i < 7; i++)
             {
                 var d = weekStart.AddDays(i);
-                var dayOverrides = dinhBienNgayRows.Where(x => x.Ngay == d).ToList();
-                var keys = dinhBienCa.Select(b => (b.MaCa, b.MaChucVu, b.MaPhongBan))
-                    .Concat(dayOverrides.Select(o => (o.MaCa, o.MaChucVu, o.MaPhongBan)))
+                var dayOverrides = dinhBienNgayRows
+                    .Where(x => x.Ngay == d && caXoayIds.Contains(x.MaCa))
+                    .ToList();
+                var keys = dinhBienCa
+                    .Where(b => caXoayIds.Contains(b.MaCa))
+                    .Select(b => (b.MaCa, b.MaChucVu, MaPhongBan: cvById.TryGetValue(b.MaChucVu, out var cv) && cv.MaPhongBan.HasValue ? cv.MaPhongBan : b.MaPhongBan))
+                    .Concat(dayOverrides.Select(o => (o.MaCa, o.MaChucVu, MaPhongBan: cvById.TryGetValue(o.MaChucVu, out var cv) && cv.MaPhongBan.HasValue ? cv.MaPhongBan : o.MaPhongBan)))
                     .Distinct();
 
                 foreach (var (maCa, maChucVu, maPhongBan) in keys)
                 {
-                    var dayOv = dayOverrides.FirstOrDefault(o => o.MaCa == maCa && o.MaChucVu == maChucVu && o.MaPhongBan == maPhongBan);
-                    var baseN = dinhBienCa.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan);
+                    var cvInfo = cvById.GetValueOrDefault(maChucVu);
+                    if (cvInfo != null && !StaffingNormPolicy.ValidatePositionWorkMode(cvInfo.CheDoLamViec, cvInfo.TenChucVu).IsValid)
+                    {
+                        continue;
+                    }
+
+                    var isDeptOwned = cvInfo?.MaPhongBan.HasValue == true && maPhongBan == cvInfo.MaPhongBan;
+                    var dayOv = dayOverrides.FirstOrDefault(o => o.MaCa == maCa && o.MaChucVu == maChucVu && o.MaPhongBan == maPhongBan)
+                        ?? (isDeptOwned ? dayOverrides.FirstOrDefault(o => o.MaCa == maCa && o.MaChucVu == maChucVu && o.MaPhongBan == null) : null);
+                    var baseN = dinhBienCa.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == maPhongBan)
+                        ?? (isDeptOwned ? dinhBienCa.FirstOrDefault(b => b.MaCa == maCa && b.MaChucVu == maChucVu && b.MaPhongBan == null) : null);
                     var required = dayOv?.SoNguoiToiThieu ?? baseN?.SoNguoiToiThieu ?? 0;
                     if (required <= 0) continue;
 
@@ -3476,7 +3664,6 @@ public class PhanCaController : Controller
                     if (actual < required)
                     {
                         var tenCa = caNameById.GetValueOrDefault(maCa, $"Ca #{maCa}");
-                        var cvInfo = cvById.GetValueOrDefault(maChucVu);
                         var tenCv = cvInfo?.TenChucVu ?? $"CV #{maChucVu}";
                         var label = $"{d:dd/MM} · {tenCa} · {tenCv}: {actual}/{required} người";
                         allWeekShortages.Add(label);

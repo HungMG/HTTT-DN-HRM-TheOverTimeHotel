@@ -11,6 +11,7 @@
         const agendaView = document.querySelector('[data-event-agenda-view]');
         const subformHost = document.querySelector('[data-event-subform]');
         const subformBody = subformHost?.querySelector('[data-event-subform-body]');
+        const subformBackdrop = document.querySelector('[data-subform-backdrop]');
         const modal = element => bootstrap.Modal.getOrCreateInstance(element);
         const ui = window.HotelEventUI;
         let originBody = subformBody || detailsBody;
@@ -28,6 +29,7 @@
             if (!subformHost || saving) return;
             detailsRequest?.abort();
             subformHost.hidden = true;
+            if (subformBackdrop) subformBackdrop.hidden = true;
             if (sidePane) sidePane.hidden = false;
             if (agendaView) agendaView.hidden = false;
             workspace?.classList.remove('is-subform-open');
@@ -40,6 +42,7 @@
             if (!subformHost || saving) return;
             detailsRequest?.abort();
             subformHost.hidden = true;
+            if (subformBackdrop) subformBackdrop.hidden = true;
             if (agendaView) agendaView.hidden = false;
             if (sidePane) sidePane.hidden = true;
             workspace?.classList.remove('is-subform-open', 'is-panel-open');
@@ -145,6 +148,7 @@
             targetBody.setAttribute('aria-busy', 'true');
             if (useSubform) {
                 if (sidePane) sidePane.hidden = false;
+                if (subformBackdrop) subformBackdrop.hidden = false;
                 if (agendaView) agendaView.hidden = true;
                 subformHost.hidden = false;
                 workspace?.classList.remove('is-panel-open');
@@ -256,7 +260,7 @@
                 showAgendaInPane();
                 return;
             }
-            if (event.target.closest('[data-subform-close]')) {
+            if (event.target.closest('[data-subform-close], [data-subform-backdrop]')) {
                 closeSubform();
                 return;
             }
@@ -361,6 +365,9 @@
         });
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape' && event.target.closest('[data-acceptance-dialog][open], [data-risk-dialog][open]')) event.stopPropagation();
+            else if (event.key === 'Escape' && subformHost && !subformHost.hidden && !saving && !document.querySelector('.modal.show, dialog[open]')) {
+                closeSubform();
+            }
         }, true);
         document.addEventListener('cancel', event => {
             if (event.target.matches('[data-risk-dialog]') && saving) event.preventDefault();

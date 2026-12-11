@@ -402,6 +402,9 @@ public class DinhBienMatrixRow
 
     /// <summary>Số người hiện có theo ca, để quản lý thấy ngay đang thiếu ở đâu.</summary>
     public Dictionary<int, int> HienCoTheoCa { get; set; } = new();
+
+    /// <summary>Quân số khả dụng đang làm việc và còn hợp đồng hiệu lực tại ngày đang xem.</summary>
+    public int QuanSoKhaDung { get; set; }
 }
 
 /// <summary>

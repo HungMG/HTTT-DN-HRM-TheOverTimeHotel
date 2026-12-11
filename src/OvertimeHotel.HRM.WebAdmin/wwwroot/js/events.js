@@ -45,10 +45,10 @@
         const cell = event.target.closest('[data-calendar-day]');
         if (!cell || event.target.closest('a, button, input, select, textarea')) return;
         if (event.type === 'dblclick') create(cell.dataset.date);
-        else if (event.type === 'click' && !(event.detail > 1)) select(cell.dataset.date);
+        else if (event.type === 'click' && !(event.detail > 1)) select(cell.dataset.date, false, true, { multi: event.ctrlKey || event.metaKey, range: event.shiftKey });
         else if (event.type === 'keydown' && (event.key === 'Enter' || event.key === ' ')) {
             event.preventDefault();
-            select(cell.dataset.date);
+            select(cell.dataset.date, false, true, { multi: event.ctrlKey || event.metaKey, range: event.shiftKey });
         }
         else if (event.type === 'keydown' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
             event.preventDefault();
@@ -206,6 +206,8 @@
         const subbarHint = document.querySelector('[data-subbar-hint]');
         const year = Number(calendar.dataset.year), month = Number(calendar.dataset.month);
         const createButtons = document.querySelectorAll('[data-create-event]');
+        const agendaCreateButton = document.querySelector('[data-agenda-create-event]');
+        const agendaClearButton = document.querySelector('[data-agenda-clear]');
         const selectedTitle = document.querySelector('[data-selected-title]');
         const selectedHoliday = document.querySelector('[data-selected-holiday]');
         const selectedCount = document.querySelector('[data-selected-count]');
@@ -299,20 +301,31 @@
                 link.append(time, name, meta, status);
                 selectedList.append(link);
             });
-            const range = selectionRange(selectedDates, calendar.dataset.today);
             const earliest = calendar.dataset.earliestEventDate;
-            const canCreate = canCreateSelection(selectedDates, earliest);
+            const hasValidSelection = canCreateSelection(selectedDates, earliest);
+            const range = hasValidSelection
+                ? selectionRange(selectedDates, earliest)
+                : { start: earliest, end: earliest };
             createButtons.forEach(button => {
-                button.setAttribute('aria-disabled', String(!canCreate));
+                button.setAttribute('aria-disabled', 'false');
                 button.tabIndex = 0;
-                if (canCreate) button.href = createUrl(calendar.dataset.createUrl, year, month, range.start, range.end);
-                else button.removeAttribute('href');
+                button.href = createUrl(calendar.dataset.createUrl, year, month, range.start, range.end);
             });
+            if (agendaCreateButton) {
+                agendaCreateButton.hidden = !hasValidSelection;
+                if (hasValidSelection) {
+                    agendaCreateButton.href = createUrl(calendar.dataset.createUrl, year, month, range.start, range.end);
+                    agendaCreateButton.innerHTML = selectedDates.length > 1
+                        ? '<i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo sự kiện (' + formatDay(range.start) + ' → ' + formatDay(range.end) + ')'
+                        : '<i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo sự kiện ngày ' + formatDay(range.start);
+                }
+            }
+            if (agendaClearButton) {
+                agendaClearButton.hidden = selectedDates.length === 0;
+            }
             if (createNote) {
-                createNote.hidden = canCreate;
-                createNote.textContent = selectedDates.length
-                    ? 'Chọn ngày từ ' + formatDay(calendar.dataset.earliestEventDate) + ' để tạo sự kiện. Lịch tuần được chốt lúc 17:00 Thứ Bảy.'
-                    : 'Chọn ngày từ ' + formatDay(calendar.dataset.earliestEventDate) + ' để tạo sự kiện.';
+                createNote.hidden = hasValidSelection || selectedDates.length === 0;
+                createNote.textContent = 'Ngày đã chọn trước mốc ' + formatDay(earliest) + ' nên chỉ xem sự kiện. Bấm "Tạo sự kiện" trên thanh công cụ để tạo từ ' + formatDay(earliest) + '.';
             }
             calendar.querySelectorAll('[data-event-link]').forEach(link => {
                 const url = new URL(link.href, window.location.origin);
@@ -329,14 +342,21 @@
             workspace?.classList.remove('is-subform-open');
             workspace?.classList.add('is-panel-open');
         }
-        function closeSidePane() {
+        function closeSidePane(clearSelection = false) {
             if (!sidePane) return;
             sidePane.hidden = true;
             workspace?.classList.remove('is-panel-open', 'is-subform-open');
+            if (clearSelection && selectedDates.length > 0) {
+                selectedDates = [];
+                renderSelection(calendar.dataset.selected);
+                if (subbarHint) {
+                    subbarHint.textContent = 'Nhấp chọn ngày · giữ Ctrl hoặc Shift để chọn nhiều ngày · nhấp đúp ngày hợp lệ để tạo nhanh';
+                }
+            }
         }
         document.addEventListener('click', event => {
-            if (event.target.closest('[data-agenda-close]')) {
-                closeSidePane();
+            if (event.target.closest('[data-agenda-close], [data-agenda-clear]')) {
+                closeSidePane(true);
             }
         });
         function applyFilters() {
@@ -345,12 +365,12 @@
                 let count = 0;
                 cell.querySelectorAll('[data-event-link]').forEach(link => {
                     const matches = matchesFilter(cardsById.get(link.dataset.eventId));
-                    link.hidden = !matches || count >= 2;
+                    link.hidden = !matches || count >= 3;
                     if (matches) count++;
                 });
                 const more = cell.querySelector('[data-event-day-more]');
-                more.hidden = count <= 2;
-                more.textContent = '+' + (count - 2) + ' sự kiện';
+                more.hidden = count <= 3;
+                more.textContent = '+' + (count - 3) + ' sự kiện';
                 cell.setAttribute('aria-label', cell.getAttribute('aria-label').replace(/\d+ sự kiện/, count + ' sự kiện'));
             });
             const selected = new URLSearchParams(window.location.search).get('date') || calendar.dataset.selected;
@@ -358,24 +378,41 @@
         }
         typeFilter.addEventListener('change', applyFilters);
         statusFilter.addEventListener('change', applyFilters);
-        function select(date, focus = false, toggle = true) {
+        function buildDateRange(fromDate, toDate) {
+            const [start, end] = fromDate <= toDate ? [fromDate, toDate] : [toDate, fromDate];
+            const out = [];
+            for (let cur = start; cur <= end && out.length < 42; cur = moveDate(cur, 1)) {
+                if (calendar.querySelector('[data-date="' + cur + '"]')) out.push(cur);
+            }
+            return out;
+        }
+        function select(date, focus = false, toggle = true, modifiers = {}) {
             if (window.HotelEventSubform?.isOpen()) {
                 window.HotelEventSubform.showAgenda();
             }
-            if (toggle) selectedDates = toggleDate(selectedDates, date);
+            if (toggle) {
+                if (modifiers.range && selectedDates.length > 0) {
+                    const anchor = selectedDates[0];
+                    selectedDates = buildDateRange(anchor, date);
+                } else if (modifiers.multi) {
+                    selectedDates = toggleDate(selectedDates, date);
+                } else {
+                    selectedDates = (selectedDates.length === 1 && selectedDates[0] === date) ? [] : [date];
+                }
+            }
             renderSelection(date, focus);
             if (selectedDates.length > 0) {
                 openAgendaPane();
             } else {
-                closeSidePane();
+                closeSidePane(false);
             }
             if (subbarHint) {
                 if (!selectedDates.length) {
-                    subbarHint.textContent = 'Nhấp vào một hoặc nhiều ngày để chọn · bấm sự kiện để xem chi tiết';
+                    subbarHint.textContent = 'Nhấp chọn ngày · giữ Ctrl hoặc Shift để chọn nhiều ngày · nhấp đúp ngày hợp lệ để tạo nhanh';
                 } else {
                     const focusMeta = dayMetaMap[date];
                     const dLabel = selectedDates.length === 1
-                        ? date.split('-').reverse().join('/') + (focusMeta?.lunarFull ? ' (' + focusMeta.lunarFull + ')' : '')
+                        ? date.split('-').reverse().join('/') + (focusMeta?.lunarFull ? ' · ' + focusMeta.lunarFull : '')
                         : selectedDates.length + ' ngày (' + selectedDates[0].split('-').reverse().join('/') + ' → ' + selectedDates.at(-1).split('-').reverse().join('/') + ')';
                     subbarHint.textContent = 'Đang chọn: ' + dLabel;
                 }
@@ -384,15 +421,9 @@
         async function openPopup() {
             if (!dialog || dialog.classList.contains('show')) return;
             const earliest = calendar.dataset.earliestEventDate;
-            if (!canCreateSelection(selectedDates, earliest)) {
-                const earliestLabel = earliest.split('-').reverse().join('/');
-                const msg = !selectedDates.length
-                    ? 'Vui lòng chọn ít nhất 1 ngày từ ' + earliestLabel + ' trở đi để tạo sự kiện.'
-                    : 'Không thể tạo sự kiện trước ngày ' + earliestLabel + ' (lịch tuần chốt lúc 17:00 Thứ Bảy). Vui lòng bỏ chọn ngày quá hạn.';
-                showToast(msg, 'error');
-                return;
-            }
-            const range = selectionRange(selectedDates, calendar.dataset.today);
+            const range = canCreateSelection(selectedDates, earliest)
+                ? selectionRange(selectedDates, earliest)
+                : { start: earliest, end: earliest };
             popupRequest?.abort();
             const request = popupRequest = new AbortController();
             const url = new URL(createUrl(calendar.dataset.createUrl, year, month, range.start, range.end), window.location.origin);
@@ -417,7 +448,7 @@
         }
         function create(date) {
             if (!createButtons.length || date < calendar.dataset.earliestEventDate) return;
-            if (!selectedDates.includes(date)) selectedDates = [...selectedDates, date].sort();
+            selectedDates = [date];
             renderSelection(date);
             void openPopup();
         }
@@ -426,6 +457,10 @@
             event.preventDefault();
             void openPopup();
         }));
+        agendaCreateButton?.addEventListener('click', event => {
+            event.preventDefault();
+            void openPopup();
+        });
         dialog?.addEventListener('hide.bs.modal', event => {
             if (popupSaving) event.preventDefault();
             else popupRequest?.abort();

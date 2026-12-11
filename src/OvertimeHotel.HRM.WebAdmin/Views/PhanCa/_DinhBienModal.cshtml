@@ -6,6 +6,22 @@
         .GroupBy(r => new { r.MaPhongBan, TenPhongBan = r.TenPhongBan ?? "Khách sạn / Dùng chung" })
         .OrderBy(g => g.Key.TenPhongBan)
         .ToList();
+
+    static string ShortenDeptLabel(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "Dùng chung";
+        var idx = name.IndexOf('(');
+        var clean = idx > 0 ? name[..idx].Trim() : name.Trim();
+        return clean.StartsWith("Bộ phận ", StringComparison.OrdinalIgnoreCase)
+            ? clean["Bộ phận ".Length..].Trim()
+            : clean;
+    }
+
+    var totalPositions = Model.Rows.Count;
+    var totalDepts = groupedRows.Count;
+    var totalCells = totalPositions * Model.DanhSachCa.Count;
+    var initialConfiguredCells = Model.Rows.Sum(r => Model.DanhSachCa.Count(c => r.MucNenTheoCa.GetValueOrDefault(c.MaCa) > 0));
+    var initialDailyQuota = Model.Rows.Sum(r => Model.DanhSachCa.Sum(c => r.MucNenTheoCa.GetValueOrDefault(c.MaCa)));
 }
 
 <style>
@@ -30,6 +46,11 @@
         background-color: #FEF9C3 !important;
         border-color: #F59E0B !important;
         color: #92400E !important;
+    }
+    #modalDinhBien .dinh-bien-input.is-over-capacity {
+        border-color: #DC2626 !important;
+        background-color: #FEF2F2 !important;
+        color: #991B1B !important;
     }
     #modalDinhBien .dinh-bien-dept-header-row {
         background: linear-gradient(90deg, #F8FAFC 0%, #F1F5F9 100%) !important;
@@ -58,6 +79,58 @@
     #modalDinhBien .dinh-bien-number-badge:hover {
         transform: translateY(-1px);
         box-shadow: 0 2px 5px rgba(0,0,0,0.06);
+    }
+    #modalDinhBien .db-kpi-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+    #modalDinhBien .db-kpi-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 8px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    #modalDinhBien .db-kpi-label {
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: #64748B;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    #modalDinhBien .db-kpi-val {
+        font-size: 0.94rem;
+        font-weight: 800;
+        color: #0F172A;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.25;
+    }
+    #modalDinhBien .db-kpi-sub {
+        font-size: 0.68rem;
+        color: #64748B;
+    }
+    #modalDinhBien .db-kpi-card.is-danger {
+        background: #FEF2F2;
+        border-color: #FECACA;
+    }
+    #modalDinhBien .db-kpi-card.is-danger .db-kpi-val {
+        color: #B91C1C;
+    }
+    #modalDinhBien .db-kpi-card.is-ok {
+        background: #F0FDF4;
+        border-color: #BBF7D0;
+    }
+    #modalDinhBien .db-kpi-card.is-ok .db-kpi-val {
+        color: #15803D;
+    }
+    @@media (max-width: 768px) {
+        #modalDinhBien .db-kpi-strip {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
     }
 </style>
 
@@ -261,27 +334,75 @@
                     <!-- Được render tự động qua JavaScript renderDayDemandAlerts() -->
                 </div>
 
-                <!-- 3. BỘ LỌC THEO PHÒNG BAN -->
-                @if (groupedRows.Count > 1)
-                {
-                    <div class="d-flex flex-wrap align-items-center gap-1.5 mb-2 px-1" id="dinhBienDeptFilterPills">
-                        <span class="small fw-semibold text-secondary me-1" style="font-size: 0.74rem;">
-                            <i class="bi bi-filter me-1"></i>Lọc bộ phận:
-                        </span>
-                        <button type="button" class="btn btn-xs rounded-pill px-2.5 py-0.5 fw-bold dinh-bien-dept-btn btn-primary active shadow-xs"
-                                data-dept-id="all" onclick="filterDinhBienDepartment('all', this)" style="font-size: 0.72rem;">
-                            Tất cả (@Model.Rows.Count)
-                        </button>
-                        @foreach (var g in groupedRows)
-                        {
-                            var deptIdStr = g.Key.MaPhongBan.HasValue ? g.Key.MaPhongBan.Value.ToString() : "null";
-                            <button type="button" class="btn btn-xs rounded-pill px-2.5 py-0.5 fw-semibold dinh-bien-dept-btn btn-outline-secondary"
-                                    data-dept-id="@deptIdStr" onclick="filterDinhBienDepartment('@deptIdStr', this)" style="font-size: 0.72rem;">
-                                @g.Key.TenPhongBan (@g.Count())
-                            </button>
-                        }
+                <!-- 2.5. DẢI CHỈ SỐ TỔNG QUAN ĐỊNH BIÊN (CẬP NHẬT TỨC THÌ THEO BỘ LỌC & CHẾ ĐỘ) -->
+                <div class="db-kpi-strip" id="dinhBienSummaryStrip">
+                    <div class="db-kpi-card">
+                        <span class="db-kpi-label">Vị trí xoay ca 24/7</span>
+                        <span class="db-kpi-val" id="dbKpiPositions">@totalPositions vị trí</span>
+                        <span class="db-kpi-sub" id="dbKpiDepts">@totalDepts bộ phận vận hành (đã ẩn khối Hành chính)</span>
                     </div>
-                }
+                    <div class="db-kpi-card">
+                        <span class="db-kpi-label">Ô ca đã đặt định biên</span>
+                        <span class="db-kpi-val" id="dbKpiConfigured">@initialConfiguredCells / @totalCells ô</span>
+                        <span class="db-kpi-sub" id="dbKpiConfiguredSub">Mức chuẩn áp dụng mọi ngày</span>
+                    </div>
+                    <div class="db-kpi-card">
+                        <span class="db-kpi-label">Tổng định mức / ngày</span>
+                        <span class="db-kpi-val" id="dbKpiTotalQuota">@initialDailyQuota lượt</span>
+                        <span class="db-kpi-sub" id="dbKpiTotalScheduled">Đã xếp 0 lượt ngày @Model.Ngay.ToString("dd/MM")</span>
+                    </div>
+                    <div class="db-kpi-card" id="dbKpiStatusCard">
+                        <span class="db-kpi-label">Đối chiếu ngày <span id="dbKpiDateLabel">@Model.Ngay.ToString("dd/MM")</span></span>
+                        <span class="db-kpi-val" id="dbKpiShortage">Đang tính...</span>
+                        <span class="db-kpi-sub" id="dbKpiShortageSub">So sánh thực tế vs định mức</span>
+                    </div>
+                </div>
+
+                <!-- 3. BỘ LỌC THEO PHÒNG BAN (CHỈ HIỆN CÁC BỘ PHẬN CÓ VỊ TRÍ XOAY CA 24/7) -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1">
+                    @if (groupedRows.Count > 1)
+                    {
+                        <div class="d-flex flex-wrap align-items-center gap-1.5" id="dinhBienDeptFilterPills">
+                            <span class="small fw-semibold text-secondary me-1" style="font-size: 0.74rem;">
+                                <i class="bi bi-filter me-1"></i>Bộ phận:
+                            </span>
+                            <button type="button" class="btn btn-xs rounded-pill px-2.5 py-0.5 fw-bold dinh-bien-dept-btn btn-primary active shadow-xs"
+                                    data-dept-id="all" onclick="filterDinhBienDepartment('all', this)" style="font-size: 0.72rem;"
+                                    title="Hiển thị toàn bộ @Model.Rows.Count chức danh xoay ca 24/7 thuộc @groupedRows.Count bộ phận">
+                                Tất cả (@Model.Rows.Count)
+                            </button>
+                            @foreach (var g in groupedRows)
+                            {
+                                var deptIdStr = g.Key.MaPhongBan.HasValue ? g.Key.MaPhongBan.Value.ToString() : "null";
+                                var shortName = ShortenDeptLabel(g.Key.TenPhongBan);
+                                var deptConfiguredCount = g.Count(r => Model.DanhSachCa.Any(c => r.MucNenTheoCa.GetValueOrDefault(c.MaCa) > 0 || r.MucNgayTheoCa.GetValueOrDefault(c.MaCa) > 0));
+                                <button type="button" class="btn btn-xs rounded-pill px-2.5 py-0.5 fw-semibold dinh-bien-dept-btn btn-outline-secondary d-inline-flex align-items-center gap-1"
+                                        data-dept-id="@deptIdStr" onclick="filterDinhBienDepartment('@deptIdStr', this)" style="font-size: 0.72rem;"
+                                        title="@g.Key.TenPhongBan — @g.Count() chức danh xoay ca (@deptConfiguredCount đã đặt định biên)">
+                                    <span>@shortName (@g.Count())</span>
+                                    @if (deptConfiguredCount > 0)
+                                    {
+                                        <span class="dinh-bien-dept-dot rounded-circle d-inline-block" style="width: 6px; height: 6px; background: #1e3a8a;" title="Đã có định biên"></span>
+                                    }
+                                </button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="small text-muted" style="font-size: 0.74rem;">
+                            <i class="bi bi-diagram-3 me-1"></i>@(groupedRows.FirstOrDefault()?.Key.TenPhongBan ?? "Bộ phận") · @Model.Rows.Count vị trí xoay ca
+                        </div>
+                    }
+
+                    <div class="form-check form-switch mb-0 d-flex align-items-center gap-1.5 flex-shrink-0">
+                        <input class="form-check-input mt-0" type="checkbox" role="switch" id="toggleOnlyConfiguredNorms"
+                               onchange="toggleDinhBienConfiguredOnly(this.checked)" style="cursor: pointer;" />
+                        <label class="form-check-label small fw-semibold text-secondary" for="toggleOnlyConfiguredNorms" style="font-size: 0.72rem; cursor: pointer;">
+                            Chỉ xem vị trí đã đặt định biên
+                        </label>
+                    </div>
+                </div>
 
                 <!-- 4. LƯỚI ĐỊNH BIÊN 3 CA TRỰC 24/7 (SÁNG · CHIỀU · ĐÊM) -->
                 <div class="card border-0 rounded-3 shadow-sm bg-white overflow-hidden" style="border: 1px solid #e2e8f0 !important;">
@@ -368,14 +489,22 @@
                                     </tr>
                                     @foreach (var row in group)
                                     {
-                                        <tr class="dinh-bien-row" data-dept-id="@deptIdStr">
+                                        var rowDailyNen = Model.DanhSachCa.Sum(c => row.MucNenTheoCa.GetValueOrDefault(c.MaCa));
+                                        var rowOverCap = rowDailyNen > 0 && rowDailyNen > row.QuanSoKhaDung;
+                                        <tr class="dinh-bien-row"
+                                            data-dept-id="@deptIdStr"
+                                            data-ma-chuc-vu="@row.MaChucVu"
+                                            data-ma-phong-ban="@(row.MaPhongBan?.ToString() ?? "")"
+                                            data-quan-so="@row.QuanSoKhaDung">
                                             <td class="ps-3 py-2.5">
-                                                <div class="fw-bold text-dark" style="font-size: 0.85rem;">@row.TenChucVu</div>
-                                                <div class="text-muted d-flex align-items-center gap-1 mt-0.5" style="font-size: 0.71rem;">
+                                                <div class="fw-bold text-dark" style="font-size: 0.84rem;">@row.TenChucVu</div>
+                                                <div class="text-muted d-flex flex-wrap align-items-center gap-1.5 mt-1" style="font-size: 0.71rem;">
                                                     @if (row.MaPhongBan.HasValue)
                                                     {
-                                                        <i class="bi bi-building text-secondary" style="font-size: 0.7rem;"></i>
-                                                        <span>@row.TenPhongBan</span>
+                                                        <span class="d-inline-flex align-items-center gap-1">
+                                                            <i class="bi bi-building text-secondary" style="font-size: 0.68rem;"></i>
+                                                            <span>@ShortenDeptLabel(row.TenPhongBan)</span>
+                                                        </span>
                                                     }
                                                     else
                                                     {
@@ -383,6 +512,16 @@
                                                             <i class="bi bi-globe me-0.5"></i>Dùng chung mọi bộ phận
                                                         </span>
                                                     }
+                                                    <span class="badge rounded-pill px-2 py-0.5 dinh-bien-quanso-badge @(row.QuanSoKhaDung > 0 ? "bg-light text-dark border" : "bg-secondary-subtle text-secondary border")"
+                                                          style="font-size: 0.65rem; font-variant-numeric: tabular-nums;"
+                                                          title="Nhân sự đang làm việc và còn hợp đồng hiệu lực tại ngày đang xem">
+                                                        Quân số: <strong class="db-quanso-num">@row.QuanSoKhaDung</strong> NV
+                                                    </span>
+                                                    <span class="badge rounded-pill px-2 py-0.5 dinh-bien-row-total-badge @(rowOverCap ? "bg-danger-subtle text-danger border border-danger-subtle" : (rowDailyNen > 0 ? "bg-primary-subtle text-primary border border-primary-subtle" : "d-none"))"
+                                                          style="font-size: 0.65rem; font-variant-numeric: tabular-nums;"
+                                                          title="Tổng định mức 3 ca trong ngày so với quân số khả dụng (mỗi nhân sự làm tối đa 1 ca/ngày)">
+                                                        Định mức/ngày: @rowDailyNen/@row.QuanSoKhaDung
+                                                    </span>
                                                 </div>
                                             </td>
                                             @foreach (var ca in Model.DanhSachCa)
@@ -391,7 +530,8 @@
                                                 var mucNgay = row.MucNgayTheoCa.TryGetValue(ca.MaCa, out var d) ? d : 0;
                                                 var hienCo = row.HienCoTheoCa.TryGetValue(ca.MaCa, out var h) ? h : 0;
                                                 var coRiengNgay = mucNgay > 0;
-                                                var mucHienTai = coRiengNgay ? mucNgay : mucNen;
+                                                // Chế độ mặc định khi mở modal là "Mức chuẩn" (nen) nên hiển thị đúng mucNen
+                                                var mucHienTai = mucNen;
                                                 var tenCaDisplay = ca.TenCa;
                                                 var tenDeptDisplay = row.MaPhongBan.HasValue ? row.TenPhongBan : "Dùng chung";
 
@@ -411,9 +551,10 @@
                                                         {
                                                             <!-- HR / ADMIN: Ô NHẬP ĐỊNH BIÊN -->
                                                             <input type="number"
-                                                                   class="form-control form-control-sm text-center rounded-2 dinh-bien-input @(coRiengNgay ? "has-day-override" : "")"
+                                                                   class="form-control form-control-sm text-center rounded-2 dinh-bien-input"
                                                                    style="width: 68px; height: 32px; font-size: 0.86rem; font-weight: 700; font-variant-numeric: tabular-nums;"
                                                                    min="0" max="99" step="1" inputmode="numeric"
+                                                                   placeholder="—"
                                                                    data-ma-ca="@ca.MaCa"
                                                                    data-ma-chuc-vu="@row.MaChucVu"
                                                                    data-ma-phong-ban="@(row.MaPhongBan?.ToString() ?? "")"
@@ -422,7 +563,7 @@
                                                                    data-co-rieng-ngay="@(coRiengNgay ? "1" : "0")"
                                                                    data-hien-co="@hienCo"
                                                                    value="@(mucHienTai > 0 ? mucHienTai.ToString() : "")"
-                                                                   title="Hiện có @hienCo người trực" />
+                                                                   title="Hiện có @hienCo người trực · Quân số khả dụng @row.QuanSoKhaDung NV" />
                                                         }
                                                         else
                                                         {
@@ -444,10 +585,11 @@
                                                             </div>
                                                         }
 
-                                                        <div class="d-flex align-items-center justify-content-center gap-1 w-100">
-                                                            <span class="badge rounded-pill px-1 py-0 dinh-bien-day-badge @(coRiengNgay ? "" : "d-none")"
-                                                                  style="font-size: 0.58rem; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;">
-                                                                riêng
+                                                        <div class="d-flex flex-wrap align-items-center justify-content-center gap-1 w-100">
+                                                            <span class="badge rounded-pill px-1 py-0 dinh-bien-day-badge d-none"
+                                                                  style="font-size: 0.58rem; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;"
+                                                                  title="Đang áp định biên riêng theo ngày (Mức chuẩn: @mucNen)">
+                                                                riêng@(mucNen > 0 ? $" · chuẩn {mucNen}" : "")
                                                             </span>
 
                                                             <!-- BADGE SO SÁNH TRỰC QUAN ĐỦ / CẦN THÊM -->
@@ -455,20 +597,20 @@
                                                             {
                                                                 <span class="badge rounded-pill px-1.5 py-0.5 bg-success-subtle text-success border border-success-subtle dinh-bien-hien-co d-inline-flex align-items-center gap-0.5"
                                                                       style="font-size: 0.65rem; font-variant-numeric: tabular-nums;" title="Đã đủ định biên (@hienCo/@mucHienTai)">
-                                                                    <i class="bi bi-check-circle-fill"></i> Có @hienCo
+                                                                    <i class="bi bi-check-circle-fill"></i> Đủ (@hienCo/@mucHienTai)
                                                                 </span>
                                                             }
                                                             else if (mucHienTai > 0 && hienCo < mucHienTai)
                                                             {
                                                                 <span class="badge rounded-pill px-1.5 py-0.5 bg-danger-subtle text-danger border border-danger-subtle dinh-bien-hien-co d-inline-flex align-items-center gap-0.5"
                                                                       style="font-size: 0.65rem; font-variant-numeric: tabular-nums;" title="Thiếu @(mucHienTai - hienCo) người (hiện có @hienCo/@mucHienTai)">
-                                                                    <i class="bi bi-exclamation-triangle-fill"></i> Cần thêm @(mucHienTai - hienCo)
+                                                                    <i class="bi bi-exclamation-triangle-fill"></i> Thiếu @(mucHienTai - hienCo) (@hienCo/@mucHienTai)
                                                                 </span>
                                                             }
                                                             else
                                                             {
                                                                 <span class="badge rounded-pill px-1.5 py-0.5 bg-light text-muted border dinh-bien-hien-co"
-                                                                      style="font-size: 0.65rem; font-variant-numeric: tabular-nums;" title="Hiện có @hienCo người trực">
+                                                                      style="font-size: 0.65rem; font-variant-numeric: tabular-nums;" title="Chưa đặt định biên · Hiện có @hienCo người trực">
                                                                     Có @hienCo
                                                                 </span>
                                                             }

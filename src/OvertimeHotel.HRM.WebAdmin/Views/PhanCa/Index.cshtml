@@ -270,9 +270,10 @@
         box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05) !important;
     }
 
-    /* Tối ưu khung cuộn bảng Ma trận */
+    /* Tối ưu khung cuộn bảng Ma trận: tận dụng tối đa chiều cao màn hình */
     .matrix-scroll-viewport {
-        max-height: 620px;
+        max-height: calc(100vh - 255px);
+        min-height: 500px;
         overflow: auto;
         position: relative;
         border-radius: 0 0 1.25rem 1.25rem;
@@ -298,12 +299,17 @@
     }
 
     /* Cố định tiêu đề hàng & cột thông tin nhân viên */
+    .table-sticky-matrix {
+        table-layout: fixed;
+    }
     .table-sticky-matrix thead th {
         position: sticky;
         top: 0;
         z-index: 10;
         background: #f8fafc !important;
         box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+        padding: 0.45rem 0.4rem !important;
+        vertical-align: middle;
     }
     .table-sticky-matrix th.sticky-emp-col,
     .table-sticky-matrix td.sticky-emp-col {
@@ -311,51 +317,141 @@
         left: 0;
         z-index: 12;
         background: #ffffff !important;
-        box-shadow: 4px 0 8px -2px rgba(0,0,0,0.08);
+        box-shadow: 4px 0 8px -2px rgba(0,0,0,0.06);
     }
     .table-sticky-matrix thead th.sticky-emp-col {
         z-index: 20;
         background: #f1f5f9 !important;
     }
 
-    /* Thẻ ca làm việc trong ô Ma trận */
-    .shift-pill {
-        border-radius: 0.65rem;
-        padding: 0.35rem 0.5rem;
+    /* Header gọn gàng 2 tầng + dải cảnh báo inline */
+    .phanca-toolbar-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 10px;
+    }
+    .phanca-toolbar-top .phanca-view-tab-btn {
+        padding: 5px 10px !important;
+        font-size: 0.8rem !important;
+    }
+    .phanca-toolbar-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 12px;
+        padding-top: 10px;
+        margin-top: 10px;
+        border-top: 1px solid #eef2f6;
+    }
+    .phanca-status-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+    }
+    .phanca-status-strip:empty {
+        display: none;
+        margin-top: 0;
+    }
+    .phanca-alert-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+    .phanca-alert-pill--danger {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+    }
+    .phanca-alert-pill--event {
+        background: #f5f3ff;
+        border: 1px solid #ddd6fe;
+        color: #5b21b6;
+    }
+    .phanca-alert-pill-link {
+        border: none;
+        background: rgba(255,255,255,0.85);
+        border-radius: 999px;
+        padding: 2px 9px;
         font-size: 0.72rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.15s ease;
+    }
+    .phanca-alert-pill--danger .phanca-alert-pill-link { color: #b91c1c; }
+    .phanca-alert-pill--danger .phanca-alert-pill-link:hover { background: #fee2e2; }
+    .phanca-alert-pill--event .phanca-alert-pill-link { color: #6d28d9; }
+    .phanca-alert-pill--event .phanca-alert-pill-link:hover { background: #ede9fe; }
+
+    .phanca-quick-status-slot {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        width: 172px;
+        flex: 0 0 172px;
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    /* Thẻ ca làm việc trong ô Ma trận — sắc nét, có thanh màu nhấn trái */
+    .shift-pill {
+        border-radius: 0.5rem;
+        padding: 0.3rem 0.48rem;
+        font-size: 0.73rem;
         line-height: 1.25;
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
+        border-left-width: 3px !important;
+        transition: transform 0.14s ease, box-shadow 0.14s ease;
     }
     .shift-pill:hover {
         transform: translateY(-1px);
-        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        box-shadow: 0 3px 8px rgba(15, 23, 42, 0.1);
     }
     .shift-pill-morning {
         background-color: #eff6ff;
-        color: #1d4ed8;
+        color: #1e40af;
         border: 1px solid #bfdbfe;
+        border-left-color: #2563eb !important;
     }
     .shift-pill-afternoon {
         background-color: #fffbeb;
-        color: #b45309;
+        color: #92400e;
         border: 1px solid #fde68a;
+        border-left-color: #d97706 !important;
     }
     .shift-pill-night {
         background-color: #0f172a;
         color: #fef08a;
-        border: 1px solid #eab308;
+        border: 1px solid #334155;
+        border-left-color: #eab308 !important;
     }
-    /* Ca hành chính: tông xanh ngọc, không dùng chung màu ca sáng/đêm. */
     .shift-pill-office {
         background-color: #f0fdfa;
-        color: #0f766e;
+        color: #115e59;
         border: 1px solid #99f6e4;
+        border-left-color: #0d9488 !important;
     }
 
     /* Tiêu đề nhóm phòng ban */
     .dept-group-header {
         background: #f8fafc;
-        border-top: 2px solid #e2e8f0;
+        border-top: 1.5px solid #e2e8f0;
         border-bottom: 1px solid #e2e8f0;
         cursor: pointer;
         user-select: none;
@@ -363,27 +459,61 @@
     .dept-group-header:hover {
         background: #f1f5f9;
     }
+    .dept-group-header td {
+        padding: 0.42rem 0.75rem !important;
+    }
 
-    /* Ô trống bấm xếp ca nhanh */
+    /* Ô trống bấm xếp ca nhanh — êm mắt khi xem, hiện rõ khi rê chuột hoặc bật cọ gán */
     .btn-quick-slot {
-        border: 1.5px dashed #cbd5e1;
+        border: 1px dashed #e2e8f0;
         background: transparent;
-        color: #94a3b8;
-        border-radius: 0.5rem;
+        color: #cbd5e1;
+        border-radius: 0.45rem;
         width: 100%;
         height: 100%;
-        min-height: 48px;
+        min-height: 40px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.75rem;
-        transition: all 0.2s ease;
+        font-size: 0.74rem;
+        opacity: 0.45;
+        transition: all 0.15s ease;
+    }
+    .matrix-day-cell:hover .btn-quick-slot,
+    .matrix-paint-active .btn-quick-slot {
+        opacity: 1;
+        border-color: #93c5fd;
+        color: #2563eb;
+        background: #f8fbff;
     }
     .btn-quick-slot:hover {
-        border-color: #b45309;
-        background: #fffbeb;
-        color: #b45309;
-        transform: scale(1.02);
+        border-color: #2563eb;
+        background: #eff6ff;
+        color: #1d4ed8;
+    }
+
+    /* Chế độ Ma trận Gọn (Compact) để quét nhanh nhiều nhân sự cùng lúc */
+    .matrix-compact .table-sticky-matrix td {
+        padding-top: 0.2rem !important;
+        padding-bottom: 0.2rem !important;
+    }
+    .matrix-compact .matrix-day-cell {
+        min-height: 44px !important;
+    }
+    .matrix-compact .btn-quick-slot {
+        min-height: 30px;
+    }
+    .matrix-compact .matrix-emp-avatar {
+        width: 26px !important;
+        height: 26px !important;
+        font-size: 0.7rem !important;
+    }
+    .matrix-compact .shift-pill {
+        padding: 0.2rem 0.4rem;
+        font-size: 0.7rem;
+    }
+    .matrix-compact .shift-pill-time {
+        display: none;
     }
 
     /* ==========================================================================
@@ -620,15 +750,20 @@
     }
 
     .shift-delete-btn {
-        width: 20px;
-        height: 20px;
+        width: 18px;
+        height: 18px;
         border-radius: 50%;
         line-height: 1;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.78rem;
-        transition: transform 0.15s ease, background-color 0.15s ease;
+        font-size: 0.75rem;
+        opacity: 0.25;
+        transition: opacity 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+    }
+    .shift-pill:hover .shift-delete-btn,
+    .shift-delete-btn:focus-visible {
+        opacity: 1;
     }
     .shift-delete-btn:hover {
         background-color: rgba(220, 38, 38, 0.14);
@@ -685,142 +820,107 @@
     <div class="row g-3">
         <!-- CỘT CHÍNH (CUỐN LỊCH PHÂN CA 24/7 & NHẬT KÝ CA TRỰC RỘNG RÃI) -->
         <div class="col-12">
-        <!-- 1. THANH ĐIỀU HƯỚNG CUỐN LỊCH THÁNG & CHẾ ĐỘ XEM 5★ -->
-        <div class="shift-workspace-card shadow-sm p-3 mb-3" id="mainShiftCalendarToolbar">
-            <!-- HÀNG 1: ĐIỀU HƯỚNG THÁNG (BÊN TRÁI) + TABS CHẾ ĐỘ XEM & CÔNG CỤ (BÊN PHẢI) -->
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-2 pb-2 border-bottom">
-                <!-- CỤM TRÁI: ĐIỀU HƯỚNG THÁNG (CUỐN LỊCH) -->
+        <!-- 1. THANH ĐIỀU HƯỚNG & CÔNG CỤ PHÂN CA TINH GỌN -->
+        <div class="shift-workspace-card shadow-sm px-3 py-2 mb-3" id="mainShiftCalendarToolbar">
+            <!-- HÀNG 1: ĐIỀU HƯỚNG THÁNG | TABS CHẾ ĐỘ XEM | 3 NÚT HÀNH ĐỘNG CHÍNH -->
+            <div class="phanca-toolbar-top">
+                <!-- CỤM TRÁI: ĐIỀU HƯỚNG THÁNG -->
                 <div class="d-flex flex-wrap align-items-center gap-2" id="monthNavigationWrapper">
-                    <button type="button" id="btnCalPrevMonth" data-year="@(ViewBag.PrevMonth != null ? ((DateOnly)ViewBag.PrevMonth).Year : (Model.Month == 1 ? Model.Year - 1 : Model.Year))" data-month="@(ViewBag.PrevMonth != null ? ((DateOnly)ViewBag.PrevMonth).Month : (Model.Month == 1 ? 12 : Model.Month - 1))"
-                            class="btn btn-outline-secondary btn-sm rounded-pill px-2 hover-lift" title="Tháng trước (In-Place)">
-                        <i class="bi bi-chevron-left"></i>
-                    </button>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Điều hướng tháng">
+                        <button type="button" id="btnCalPrevMonth" data-year="@(ViewBag.PrevMonth != null ? ((DateOnly)ViewBag.PrevMonth).Year : (Model.Month == 1 ? Model.Year - 1 : Model.Year))" data-month="@(ViewBag.PrevMonth != null ? ((DateOnly)ViewBag.PrevMonth).Month : (Model.Month == 1 ? 12 : Model.Month - 1))"
+                                class="btn btn-outline-secondary px-2" title="Tháng trước">
+                            <i class="bi bi-chevron-left"></i>
+                        </button>
+                        <button type="button" id="btnCalToday"
+                                class="btn btn-outline-primary px-2 fw-semibold" title="Quay về tháng và ngày hôm nay">
+                            Hôm nay
+                        </button>
+                        <button type="button" id="btnCalNextMonth" data-year="@(ViewBag.NextMonth != null ? ((DateOnly)ViewBag.NextMonth).Year : (Model.Month == 12 ? Model.Year + 1 : Model.Year))" data-month="@(ViewBag.NextMonth != null ? ((DateOnly)ViewBag.NextMonth).Month : (Model.Month == 12 ? 1 : Model.Month + 1))"
+                                class="btn btn-outline-secondary px-2" title="Tháng sau">
+                            <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </div>
 
-                    <button type="button" id="btnCalToday"
-                            class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold hover-lift" title="Quay về tháng và ngày hôm nay (In-Place)">
-                        <i class="bi bi-calendar-check me-1"></i> Hôm nay
-                    </button>
-
-                    <button type="button" id="btnCalNextMonth" data-year="@(ViewBag.NextMonth != null ? ((DateOnly)ViewBag.NextMonth).Year : (Model.Month == 12 ? Model.Year + 1 : Model.Year))" data-month="@(ViewBag.NextMonth != null ? ((DateOnly)ViewBag.NextMonth).Month : (Model.Month == 12 ? 1 : Model.Month + 1))"
-                            class="btn btn-outline-secondary btn-sm rounded-pill px-2 hover-lift" title="Tháng sau (In-Place)">
-                        <i class="bi bi-chevron-right"></i>
-                    </button>
-
-                    <div class="ms-2">
-                        <span class="fw-bold text-dark font-serif" style="font-size: 1.15rem;">
-                            <i class="bi bi-calendar-month text-primary me-1"></i>
+                    <div class="d-flex flex-wrap align-items-center gap-2 ms-1">
+                        <span class="fw-bold text-dark" style="font-size: 1.05rem;">
                             <span id="calMonthLabel">Tháng @Model.Month / @Model.Year</span>
                         </span>
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-2 px-2 py-1" style="font-size: 0.72rem;">
-                            Lịch phân ca 24/7 &bull; @Model.TongNhanVien nhân sự &bull; <span id="headerWeekShiftCount">@Model.TongSoCa</span> ca tuần
+                        <span class="badge bg-light text-secondary border fw-semibold" style="font-size: 0.72rem;">
+                            @Model.TongNhanVien NV &bull; <span id="headerWeekShiftCount">@Model.TongSoCa</span> ca tuần
                         </span>
                         @if (Model.TongGioOtTuan > 0)
                         {
-                            <span class="badge bg-danger text-white border border-danger ms-1 px-2 py-1"
-                                  style="font-size: 0.78rem;" title="Tổng số giờ tăng ca (OT) dự kiến được phân công trong tuần này">
-                                <i class="bi bi-clock-history me-1"></i>OT tuần: <strong>@Model.TongGioOtTuan.ToString("0.#")h</strong>
+                            <span class="badge bg-danger text-white" style="font-size: 0.72rem;" title="Tổng số giờ tăng ca (OT) dự kiến trong tuần này">
+                                OT: @Model.TongGioOtTuan.ToString("0.#")h
                             </span>
                         }
                         @if (Model.BiGioiHanTheoBoPhan)
                         {
-                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1 px-2 py-1"
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"
                                   style="font-size: 0.72rem;" title="Bạn chỉ xếp ca cho nhân sự thuộc bộ phận mình phụ trách">
-                                <i class="bi bi-shield-lock me-1"></i>Phạm vi: @(Model.TenPhamViPhongBan ?? "Bộ phận của bạn")
+                                <i class="bi bi-shield-lock me-1"></i>@(Model.TenPhamViPhongBan ?? "Bộ phận của bạn")
                             </span>
                         }
                     </div>
                 </div>
 
-                <!-- CỤM PHẢI: 3 TABS CHẾ ĐỘ XEM + NÚT MỞ MODAL PHÂN CA -->
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <div class="phanca-view-tabs" role="group">
-                        <button type="button" id="tabViewCalendar" onclick="switchCalendarViewTab('calendar')" class="phanca-view-tab-btn active">
-                            <i class="bi bi-book-half text-primary"></i> 1. Cuốn Lịch Tháng
+                <!-- CỤM GIỮA: 4 TABS CHẾ ĐỘ XEM -->
+                <div class="phanca-view-tabs" role="group" aria-label="Chế độ xem lịch phân ca">
+                    <button type="button" id="tabViewCalendar" onclick="switchCalendarViewTab('calendar')" class="phanca-view-tab-btn active">
+                        <i class="bi bi-calendar3 text-primary"></i> Lịch tháng
+                    </button>
+                    <button type="button" id="tabViewMatrix" onclick="switchCalendarViewTab('matrix')" class="phanca-view-tab-btn">
+                        <i class="bi bi-grid-3x3 text-secondary"></i> Ma trận tuần
+                    </button>
+                    <button type="button" id="tabViewList" onclick="switchCalendarViewTab('list')" class="phanca-view-tab-btn">
+                        <i class="bi bi-list-check text-secondary"></i> Danh sách
+                    </button>
+                    @if (Model.CanViewEventDemand)
+                    {
+                        <button type="button" id="tabViewEventDemand" onclick="switchCalendarViewTab('eventDemand')" class="phanca-view-tab-btn">
+                            <i class="bi bi-calendar-event text-secondary"></i> Sự kiện
+                            @if (Model.EventDemand.Count > 0)
+                            {
+                                <span class="badge bg-primary-subtle text-primary rounded-pill ms-1" style="font-size: 0.68rem;">@Model.EventDemand.Count</span>
+                            }
                         </button>
-                        <button type="button" id="tabViewMatrix" onclick="switchCalendarViewTab('matrix')" class="phanca-view-tab-btn">
-                            <i class="bi bi-grid-3x3 text-secondary"></i> 2. Ma Trận Tuần
-                        </button>
-                        <button type="button" id="tabViewList" onclick="switchCalendarViewTab('list')" class="phanca-view-tab-btn">
-                            <i class="bi bi-list-check text-secondary"></i> 3. Danh Sách
-                        </button>
-                        @if (Model.CanViewEventDemand)
-                        {
-                            <button type="button" id="tabViewEventDemand" onclick="switchCalendarViewTab('eventDemand')" class="phanca-view-tab-btn">
-                                <i class="bi bi-calendar-event text-secondary"></i> 4. Nhu Cầu Sự Kiện
-                                @if (Model.EventDemand.Count > 0)
-                                {
-                                    <span class="badge bg-primary-subtle text-primary rounded-pill ms-1" style="font-size: 0.68rem;">@Model.EventDemand.Count</span>
-                                }
-                            </button>
-                        }
-                    </div>
+                    }
+                </div>
 
+                <!-- CỤM PHẢI: HÀNH ĐỘNG CHÍNH + MENU THIẾT LẬP GỌN -->
+                <div class="d-flex flex-wrap align-items-center gap-2">
                     @if (canAssignShifts && Model.IsManagerSchedulingWindowClosed)
                     {
-                        <button type="button" class="btn btn-hotel-secondary btn-sm rounded-pill px-3 py-1 fw-bold opacity-75 shadow-xs"
+                        <button type="button" class="btn btn-hotel-secondary btn-sm rounded-pill px-3 py-1 fw-semibold opacity-75"
                                 disabled title="Cổng phân ca định kỳ dành cho Quản lý chỉ mở @ShiftSchedulingPolicy.ManagerWindowLabel. Hiện tại cổng đang đóng (@ShiftSchedulingPolicy.ManagerWindowClosedPeriod).">
-                            <i class="bi bi-lock-fill text-warning me-1"></i> Phân Ca Đang Đóng (T5 – T7 15h)
+                            <i class="bi bi-lock-fill text-warning me-1"></i> Đang đóng cổng
                         </button>
                     }
                     else if (canAssignShifts)
                     {
-                        <button type="button" class="btn btn-hotel-primary btn-sm rounded-pill px-3 py-1 fw-bold shadow-xs catalog-action-btn"
+                        <button type="button" class="btn btn-hotel-primary btn-sm rounded-pill px-3 py-1 fw-bold catalog-action-btn"
                                 data-bs-toggle="modal" data-bs-target="#modalCreatePhanCa" title="Mở lưới phân ca chi tiết đa nhân sự kèm bộ lịch">
-                            <i class="bi bi-calendar-plus-fill me-1"></i> + Mở Lưới Phân Ca Chi Tiết
+                            <i class="bi bi-plus-lg me-1"></i> Phân ca
                         </button>
-                    }
-
-                    <button type="button" class="btn btn-hotel-secondary btn-sm rounded-pill px-3 py-1 fw-semibold shadow-xs hover-lift"
-                            data-bs-toggle="modal" data-bs-target="#modalShiftTemplates" title="Quản lý danh mục ca làm việc (ca xoay 24/7 và ca hành chính)">
-                        <i class="bi bi-clock-history text-primary me-1"></i> Mẫu Ca Trực 24/7
-                    </button>
-
-                    <button type="button" class="btn btn-hotel-secondary btn-sm rounded-pill px-3 py-1 fw-semibold shadow-xs hover-lift position-relative"
-                            data-bs-toggle="modal" data-bs-target="#modalDinhBien" title="Cấu hình số người tối thiểu cho từng ca × chức vụ">
-                        <i class="bi bi-people text-primary me-1"></i> Định Biên Ca
-                        <span class="badge bg-danger rounded-pill ms-1 @(Model.TongLuotNguoiThieuDinhBienTuan > 0 ? "" : "d-none")" style="font-size: 0.66rem;"
-                              title="Tuần này còn @Model.DanhSachThieuDinhBienPhamViTuan.Count vị trí thiếu định biên (thiếu @Model.TongLuotNguoiThieuDinhBienTuan lượt người)" id="dinhBienTongThieuBadge">
-                            @Model.TongLuotNguoiThieuDinhBienTuan
-                        </span>
-                        @if (Model.DinhBien.TongSuKienTrongTuan > 0)
-                        {
-                            <span class="badge rounded-pill ms-1" style="font-size: 0.65rem; background: #7c3aed; color: #fff;"
-                                  title="Tuần này có @Model.DinhBien.TongSuKienTrongTuan sự kiện khách sạn — mở Định biên ngày để tăng cường nhân sự">
-                                <i class="bi bi-stars"></i> @Model.DinhBien.TongSuKienTrongTuan SK
-                            </span>
-                        }
-                    </button>
-
-                    @if (canAssignShifts && !Model.BiGioiHanTheoBoPhan)
-                    {
-                        <form asp-action="AutoScheduleOfficeWeek" method="post" class="d-inline"
-                              onsubmit="return confirm('Tự động xếp Ca Hành chính (T2–T7) cho toàn bộ nhân sự khối Hành chính tuần @Model.WeekStart.ToString("dd/MM") – @Model.WeekStart.AddDays(5).ToString("dd/MM/yyyy")? Hệ thống tự bỏ qua Chủ Nhật, ngày lễ/nghỉ bù, ngày quá khứ và ngày nghỉ phép đã duyệt.');">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="weekStartStr" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
-                            <button type="submit" class="btn btn-hotel-secondary btn-sm rounded-pill px-3 py-1 fw-semibold shadow-xs hover-lift"
-                                    title="Tự động điền Ca Hành chính (Thứ Hai – Thứ Bảy) cho toàn bộ nhân sự khối Hành chính tuần @Model.WeekStart.ToString("dd/MM") – @Model.WeekStart.AddDays(5).ToString("dd/MM") (chỉ HR/Admin)">
-                                <i class="bi bi-magic text-primary me-1"></i> Tự động Ca HC (T2–T7)
-                            </button>
-                        </form>
                     }
 
                     @if (Model.CanPublishWeek)
                     {
                         @if (Model.PublishedWeek != null)
                         {
-                            <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3 py-1 fw-bold shadow-xs hover-lift"
+                            <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3 py-1 fw-bold"
                                     data-bs-toggle="modal" data-bs-target="#modalPublishWeek"
-                                    title="Lịch tuần này đã được công bố chính thức (Phiên bản @Model.PublishedWeek.Version lúc @Model.PublishedWeek.NgayCongBo.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy")). Bấm để xem hoặc tái công bố nếu có điều chỉnh.">
-                                <i class="bi bi-patch-check-fill text-success me-1"></i> Đã Công Bố (v@(Model.PublishedWeek.Version))
+                                    title="Lịch tuần này đã công bố (Phiên bản @Model.PublishedWeek.Version lúc @Model.PublishedWeek.NgayCongBo.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy")). Bấm để xem hoặc tái công bố.">
+                                <i class="bi bi-patch-check-fill text-success me-1"></i> Đã công bố v@(Model.PublishedWeek.Version)
                             </button>
                         }
                         else
                         {
-                            <button type="button" class="btn btn-success btn-sm rounded-pill px-3 py-1 fw-bold shadow-xs hover-lift text-white"
+                            <button type="button" class="btn btn-success btn-sm rounded-pill px-3 py-1 fw-bold text-white"
                                     data-bs-toggle="modal" data-bs-target="#modalPublishWeek"
                                     style="background: linear-gradient(135deg, #16a34a, #15803d); border-color: #15803d;"
-                                    title="Chính thức công bố lịch phân ca tuần @Model.WeekStart.ToString("dd/MM") - @Model.WeekEnd.ToString("dd/MM") cho toàn khách sạn (HR rà soát 15:00–17:00 Thứ Bảy và công bố lúc 17:00 Thứ Bảy)">
-                                <i class="bi bi-send-check-fill me-1"></i> Công Bố Lịch Tuần
+                                    title="Công bố lịch phân ca tuần @Model.WeekStart.ToString("dd/MM") - @Model.WeekEnd.ToString("dd/MM") cho toàn khách sạn (17:00 Thứ Bảy)">
+                                <i class="bi bi-send-check-fill me-1"></i> Công bố lịch
                             </button>
                         }
                     }
@@ -828,108 +928,149 @@
                     {
                         @if (Model.PublishedWeek != null)
                         {
-                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1.5 shadow-xs d-inline-flex align-items-center"
-                                  title="Lịch tuần này đã được HR công bố chính thức lúc @(Model.PublishedWeek.NgayCongBo.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy"))">
-                                <i class="bi bi-patch-check-fill text-success me-1"></i> Lịch Đã Công Bố (v@(Model.PublishedWeek.Version))
+                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1.5 d-inline-flex align-items-center"
+                                  title="Lịch tuần đã công bố lúc @(Model.PublishedWeek.NgayCongBo.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy"))">
+                                <i class="bi bi-patch-check-fill me-1"></i> Đã công bố v@(Model.PublishedWeek.Version)
                             </span>
                         }
                         else
                         {
-                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-1.5 shadow-xs d-inline-flex align-items-center"
-                                  title="Lịch tuần này đang trong giai đoạn soạn thảo, HR sẽ tổng hợp và công bố vào Thứ Bảy lúc 17:00">
-                                <i class="bi bi-hourglass-split text-warning me-1"></i> Lịch Đang Soạn Thảo
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-1.5 d-inline-flex align-items-center"
+                                  title="Lịch tuần đang soạn thảo, HR sẽ công bố lúc 17:00 Thứ Bảy">
+                                <i class="bi bi-hourglass-split me-1"></i> Đang soạn thảo
                             </span>
                         }
                     }
-                </div>
-            </div>
 
-            <div id="weeklyStaffingShortageContainer" data-is-scoped="@(Model.BiGioiHanTheoBoPhan ? "true" : "false")" data-week-label="@Model.WeekStart.ToString("dd/MM") – @Model.WeekEnd.ToString("dd/MM")">
-            @if (Model.DanhSachThieuDinhBienPhamViTuan.Count > 0)
-            {
-                <div class="alert border-0 rounded-3 shadow-2xs py-2 px-3 mt-2 mb-1 d-flex flex-wrap align-items-center justify-content-between gap-2"
-                     style="background: #fef2f2; border-left: 4px solid #dc2626 !important; color: #991b1b; font-size: 0.78rem;">
-                    <div class="d-flex align-items-start gap-2">
-                        <i class="bi bi-exclamation-octagon-fill text-danger fs-6 mt-0.5 flex-shrink-0"></i>
-                        <div>
-                            <div class="fw-bold">
-                                @(Model.BiGioiHanTheoBoPhan
-                                    ? $"Bộ phận của bạn còn {Model.DanhSachThieuDinhBienPhamViTuan.Count} vị trí chưa đạt định biên (thiếu {Model.TongLuotNguoiThieuDinhBienTuan} lượt người) tuần {Model.WeekStart:dd/MM} – {Model.WeekEnd:dd/MM}:"
-                                    : $"Toàn khách sạn còn {Model.DanhSachThieuDinhBienPhamViTuan.Count} vị trí chưa đạt định biên (thiếu {Model.TongLuotNguoiThieuDinhBienTuan} lượt người) tuần {Model.WeekStart:dd/MM} – {Model.WeekEnd:dd/MM} (chưa thể công bố lịch):")
-                            </div>
-                            <div class="d-flex flex-wrap gap-1 mt-1">
-                                @foreach (var item in Model.DanhSachThieuDinhBienPhamViTuan.Take(4))
-                                {
-                                    <span class="badge bg-white text-danger border border-danger-subtle fw-semibold" style="font-size: 0.7rem;">@item</span>
-                                }
-                                @if (Model.DanhSachThieuDinhBienPhamViTuan.Count > 4)
-                                {
-                                    <span class="badge bg-danger text-white fw-semibold" style="font-size: 0.7rem;">+@(Model.DanhSachThieuDinhBienPhamViTuan.Count - 4) vị trí khác</span>
-                                }
-                            </div>
-                            @if (Model.BiGioiHanTheoBoPhan)
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-hotel-secondary btn-sm rounded-pill px-3 py-1 fw-semibold dropdown-toggle position-relative"
+                                data-bs-toggle="dropdown" aria-expanded="false" title="Định biên ca, Mẫu ca trực và Tự động Ca Hành chính">
+                            <i class="bi bi-sliders2 me-1 text-primary"></i> Thiết lập
+                            <span class="badge bg-danger rounded-pill ms-1 @(Model.TongLuotNguoiThieuDinhBienTuan > 0 ? "" : "d-none")"
+                                  style="font-size: 0.65rem;" id="dinhBienTongThieuBadge"
+                                  title="Còn @Model.DanhSachThieuDinhBienPhamViTuan.Count vị trí thiếu định biên (@Model.TongLuotNguoiThieuDinhBienTuan lượt)">
+                                @Model.TongLuotNguoiThieuDinhBienTuan
+                            </span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3 p-1" style="min-width: 240px; font-size: 0.84rem;">
+                            <li>
+                                <button type="button" class="dropdown-item rounded-2 d-flex align-items-center justify-content-between py-2"
+                                        data-bs-toggle="modal" data-bs-target="#modalDinhBien">
+                                    <span><i class="bi bi-people text-primary me-2"></i>Định biên ca</span>
+                                    @if (Model.DinhBien.TongSuKienTrongTuan > 0)
+                                    {
+                                        <span class="badge rounded-pill" style="font-size: 0.66rem; background: #7c3aed; color: #fff;">@Model.DinhBien.TongSuKienTrongTuan SK</span>
+                                    }
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item rounded-2 py-2"
+                                        data-bs-toggle="modal" data-bs-target="#modalShiftTemplates">
+                                    <i class="bi bi-clock-history text-primary me-2"></i>Mẫu ca trực 24/7
+                                </button>
+                            </li>
+                            @if (canAssignShifts && !Model.BiGioiHanTheoBoPhan)
                             {
-                                <div class="text-muted mt-1" style="font-size: 0.72rem;">
-                                    Lưu ý: Nếu còn thiếu định biên khi đóng cổng (15:00 Thứ Bảy), HR sẽ không thể công bố lịch tuần. Hãy phân bổ thêm ca hoặc báo HR điều phối hỗ trợ.
-                                </div>
+                                <li><hr class="dropdown-divider my-1"></li>
+                                <li>
+                                    <form asp-action="AutoScheduleOfficeWeek" method="post"
+                                          onsubmit="return confirm('Tự động xếp Ca Hành chính (T2–T7) cho toàn bộ nhân sự khối Hành chính tuần @Model.WeekStart.ToString("dd/MM") – @Model.WeekStart.AddDays(5).ToString("dd/MM/yyyy")? Hệ thống tự bỏ qua Chủ Nhật, ngày lễ/nghỉ bù, ngày quá khứ và ngày nghỉ phép đã duyệt.');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="weekStartStr" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
+                                        <button type="submit" class="dropdown-item rounded-2 py-2 text-primary fw-semibold">
+                                            <i class="bi bi-magic me-2"></i>Tự động Ca HC (T2–T7)
+                                        </button>
+                                    </form>
+                                </li>
                             }
-                        </div>
+                        </ul>
                     </div>
-                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-bold flex-shrink-0"
-                            data-bs-toggle="modal" data-bs-target="#modalDinhBien" style="font-size: 0.73rem;">
-                        <i class="bi bi-people-fill me-1"></i> Đối chiếu định biên
-                    </button>
                 </div>
-            }
             </div>
 
-            @if (Model.DanhSachSuKienThieuCaTuan.Count > 0)
-            {
-                <div class="alert border-0 rounded-3 shadow-2xs py-2 px-3 mt-2 mb-1 d-flex flex-wrap align-items-center justify-content-between gap-2"
-                     style="background: #faf5ff; border-left: 4px solid #7c3aed !important; color: #4c1d95; font-size: 0.78rem;">
-                    <div class="d-flex align-items-start gap-2">
-                        <i class="bi bi-calendar-x-fill fs-6 mt-0.5 flex-shrink-0" style="color: #7c3aed;"></i>
-                        <div>
-                            <div class="fw-bold">
-                                Có @Model.DanhSachSuKienThieuCaTuan.Count sự kiện trong tuần chưa xếp đủ ca/nhân sự (chặn công bố lịch tuần):
-                            </div>
-                            <div class="d-flex flex-wrap gap-1.5 mt-1">
-                                @foreach (var evGap in Model.DanhSachSuKienThieuCaTuan)
-                                {
-                                    <button type="button"
-                                            onclick="jumpToEventDemandTab(@evGap.MaDuAn)"
-                                            class="badge bg-white border fw-semibold px-2 py-1 hover-lift"
-                                            style="color: #5b21b6; border-color: #c4b5fd !important; font-size: 0.71rem; cursor: pointer;"
-                                            title="Chuyển thẳng sang tab Nhu cầu sự kiện để xếp ca ngay">
-                                        <i class="bi bi-stars me-1"></i>@evGap.ThongDiep <i class="bi bi-arrow-right ms-1"></i>
-                                    </button>
-                                }
-                            </div>
-                        </div>
+            <!-- DẢI CẢNH BÁO GỌN 1 DÒNG (ĐỊNH BIÊN + SỰ KIỆN) -->
+            <div class="phanca-status-strip">
+                <div id="weeklyStaffingShortageContainer" data-is-scoped="@(Model.BiGioiHanTheoBoPhan ? "true" : "false")" data-week-label="@Model.WeekStart.ToString("dd/MM") – @Model.WeekEnd.ToString("dd/MM")" class="d-contents">
+                @if (Model.DanhSachThieuDinhBienPhamViTuan.Count > 0)
+                {
+                    <div class="phanca-alert-pill phanca-alert-pill--danger" title="@string.Join(" • ", Model.DanhSachThieuDinhBienPhamViTuan.Take(6))">
+                        <i class="bi bi-exclamation-octagon-fill text-danger"></i>
+                        <span>
+                            Thiếu định biên: <strong>@Model.DanhSachThieuDinhBienPhamViTuan.Count vị trí</strong> (@Model.TongLuotNguoiThieuDinhBienTuan lượt · @Model.WeekStart.ToString("dd/MM")–@Model.WeekEnd.ToString("dd/MM"))
+                        </span>
+                        <button type="button" class="phanca-alert-pill-link" data-bs-toggle="modal" data-bs-target="#modalDinhBien">
+                            Đối chiếu <i class="bi bi-arrow-right"></i>
+                        </button>
                     </div>
-                    <button type="button" onclick="jumpToEventDemandTab(null)"
-                            class="btn btn-sm rounded-pill px-3 py-1 fw-bold flex-shrink-0"
-                            style="background: #7c3aed; color: #fff; font-size: 0.73rem;">
-                        <i class="bi bi-calendar-event me-1"></i> Tab Nhu cầu sự kiện
-                    </button>
+                }
                 </div>
-            }
+                @if (Model.DanhSachSuKienThieuCaTuan.Count > 0)
+                {
+                    var firstEvGap = Model.DanhSachSuKienThieuCaTuan.First();
+                    <div class="phanca-alert-pill phanca-alert-pill--event" title="@string.Join(" • ", Model.DanhSachSuKienThieuCaTuan.Select(e => e.ThongDiep))">
+                        <i class="bi bi-stars" style="color: #7c3aed;"></i>
+                        <span>
+                            <strong>@Model.DanhSachSuKienThieuCaTuan.Count sự kiện</strong> tuần này chưa đủ nhân sự
+                        </span>
+                        <button type="button" class="phanca-alert-pill-link" onclick="jumpToEventDemandTab(@firstEvGap.MaDuAn)">
+                            Xếp ca sự kiện <i class="bi bi-arrow-right"></i>
+                        </button>
+                    </div>
+                }
+            </div>
 
-            <!-- HÀNG 2: CỤM CÔNG CỤ THÊM NHANH CÁC CA (CLICK & GÁN CA TRỰC TIẾP) + BỘ LỌC TÌM KIẾM NHỎ GỌN -->
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pt-1">
-                <!-- CỤM CHỌN CA NHANH (QUICK SHIFT PALETTE) -->
+            <!-- HÀNG 2: BỘ LỌC TÌM KIẾM (TRÁI) + CỌ GÁN CA NHANH GỌN (PHẢI) -->
+            <div class="phanca-toolbar-controls">
+                <!-- BỘ LỌC -->
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <span class="small fw-bold text-dark font-serif d-inline-flex align-items-center" style="font-size: 0.82rem;">
-                        <i class="bi bi-lightning-charge-fill text-warning me-1"></i> Thêm Nhanh Các Ca:
-                    </span>
+                    <div id="matrixWeekFilter" class="d-none align-items-center gap-1">
+                        <select id="matrixWeekSelect" class="form-select form-select-sm py-1" style="width: 162px; font-size: 0.77rem;" onchange="selectMatrixWeek(this.value)" aria-label="Chọn tuần trong tháng">
+                            @for (var weekStartInMonth = filterFirstWeek; weekStartInMonth <= filterMonthEnd; weekStartInMonth = weekStartInMonth.AddDays(7))
+                            {
+                                var selectedDayInMonth = weekStartInMonth < filterMonthStart ? filterMonthStart : weekStartInMonth;
+                                var weekEndInMonth = weekStartInMonth.AddDays(6);
+                                var weekNumber = (weekStartInMonth.DayNumber - filterFirstWeek.DayNumber) / 7 + 1;
+                                <option value="@selectedDayInMonth.ToString("yyyy-MM-dd")" selected="@(weekStartInMonth == Model.WeekStart)">Tuần @weekNumber · @weekStartInMonth.ToString("dd/MM")–@weekEndInMonth.ToString("dd/MM")</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="input-group input-group-sm" style="width: 162px;">
+                        <span class="input-group-text bg-white border-end-0 py-0"><i class="bi bi-search text-muted small"></i></span>
+                        <input type="text" id="filterKeyword" class="form-control border-start-0 py-1" style="font-size: 0.77rem;"
+                               placeholder="Tìm nhân viên..." oninput="applyFiltersInPlace()" />
+                    </div>
+                    @if (Model.BiGioiHanTheoBoPhan)
+                    {
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 d-inline-flex align-items-center"
+                              style="font-size: 0.74rem;" title="Phạm vi xếp ca của bạn được giới hạn theo bộ phận phụ trách">
+                            <i class="bi bi-lock-fill me-1"></i>@(Model.TenPhamViPhongBan ?? "Chưa xác định bộ phận")
+                        </span>
+                    }
+                    else
+                    {
+                        <select id="filterPhongBan" class="form-select form-select-sm py-1" style="width: 138px; font-size: 0.77rem;" onchange="applyFiltersInPlace()">
+                            <option value="">Tất cả bộ phận</option>
+                            @foreach (var pb in Model.DanhSachPhongBan)
+                            {
+                                <option value="@pb.MaPhongBan" selected="@(Model.SelectedPhongBanId == pb.MaPhongBan)">@pb.TenPhongBan</option>
+                            }
+                        </select>
+                    }
+                    <select id="filterCa" class="form-select form-select-sm py-1" style="width: 108px; font-size: 0.77rem;" onchange="applyFiltersInPlace()">
+                        <option value="">Tất cả ca</option>
+                        @foreach (var ca in Model.DanhSachCa)
+                        {
+                            <option value="@ca.MaCa" selected="@(Model.SelectedCaId == ca.MaCa)">@ca.TenCa</option>
+                        }
+                    </select>
+                </div>
 
-                    @* Sinh nút cho MỌI ca trong danh mục thay vì viết cứng ba nút
-                       Sáng/Chiều/Đêm: trước đây Ca Hành Chính (MaCa 4) không có nút
-                       nào nên không thể gán nhanh từ lưới phân ca. *@
-                    <div class="btn-group btn-group-sm rounded-pill p-1 bg-light border shadow-xs flex-wrap" id="quickShiftPalette" role="group" style="max-width: 100%;">
-                        <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-bold quick-palette-btn active-palette-btn"
-                                id="btnQuickModeSafe" data-ca-id="" onclick="setQuickShiftMode(null, this)" title="Chế độ chỉ xem lịch an toàn (không sợ bấm nhầm vào ô)">
-                            <i class="bi bi-shield-check text-success me-1"></i> Chế Độ Xem (An Toàn)
+                <!-- CỤM CHỌN CA NHANH (CHỈ HIỆN KHI XEM LỊCH HOẶC MA TRẬN) -->
+                <div class="d-flex flex-wrap align-items-center gap-2" id="quickShiftPaletteWrap">
+                    <div class="btn-group btn-group-sm rounded-pill p-1 bg-light border flex-wrap" id="quickShiftPalette" role="group" style="max-width: 100%;">
+                        <button type="button" class="btn btn-sm rounded-pill px-2 py-1 fw-semibold quick-palette-btn active-palette-btn"
+                                id="btnQuickModeSafe" data-ca-id="" onclick="setQuickShiftMode(null, this)" title="Chế độ chỉ xem an toàn (không sợ bấm nhầm ô)">
+                            <i class="bi bi-shield-check me-1"></i>Chỉ xem
                         </button>
                         @foreach (var ca in Model.DanhSachCa)
                         {
@@ -943,72 +1084,24 @@
                             var paletteName = ca.TenCa.Contains('(')
                                 ? ca.TenCa[..ca.TenCa.IndexOf('(')].Trim()
                                 : ca.TenCa;
+                            var compactName = paletteName.Replace("Ca ", "", StringComparison.OrdinalIgnoreCase).Trim();
 
-                            <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-bold quick-palette-btn btn-light"
+                            <button type="button" class="btn btn-sm rounded-pill px-2 py-1 fw-semibold quick-palette-btn btn-light"
                                     data-ca-id="@ca.MaCa" data-ten-ca="@paletteName"
                                     data-gio="@ca.GioBatDau.ToString("HH:mm") - @ca.GioKetThuc.ToString("HH:mm")"
+                                    title="@paletteName (@ca.GioBatDau.ToString("HH:mm") – @ca.GioKetThuc.ToString("HH:mm")@(isNightPalette ? " · phụ cấp +30% đêm" : ""))"
                                     onclick="setQuickShiftMode(@ca.MaCa, this)">
-                                <i class="bi @paletteIcon me-1"></i> @paletteName
-                                (@ca.GioBatDau.ToString("HH:mm")-@ca.GioKetThuc.ToString("HH:mm")@(isNightPalette ? " · +30%" : ""))
+                                <i class="bi @paletteIcon me-1"></i>@compactName <span class="opacity-75 fw-normal">@ca.GioBatDau.ToString("HH")-@ca.GioKetThuc.ToString("HH")h</span>
                             </button>
                         }
-                        <button type="button" class="btn btn-sm rounded-pill px-2 py-1 fw-bold quick-palette-btn btn-light text-danger"
-                                data-ca-id="0" data-ten-ca="Xóa ca" data-gio="" onclick="setQuickShiftMode(0, this)" title="Chọn chế độ xóa/tẩy ca">
-                            <i class="bi bi-eraser-fill me-1"></i> Xóa ca
+                        <button type="button" class="btn btn-sm rounded-pill px-2 py-1 fw-semibold quick-palette-btn btn-light text-danger"
+                                data-ca-id="0" data-ten-ca="Xóa ca" data-gio="" onclick="setQuickShiftMode(0, this)" title="Chọn chế độ xóa ca nhanh">
+                            <i class="bi bi-eraser-fill me-1"></i>Xóa
                         </button>
                     </div>
-
-                    <span class="badge bg-light text-secondary border rounded-pill px-3 py-1 small" id="quickModeStatusBadge" style="font-size: 0.72rem;">
-                        <i class="bi bi-shield-check text-success me-1"></i> Đang ở Chế độ xem &bull; Chọn một ca nếu muốn gán nhanh
+                    <span class="phanca-quick-status-slot bg-light text-secondary border" id="quickModeStatusBadge" title="Trạng thái thao tác nhanh trên ma trận">
+                        <i class="bi bi-shield-check text-success"></i><span>Chế độ chỉ xem</span>
                     </span>
-                </div>
-
-                <!-- BỘ LỌC TÌM KIẾM NHỎ GỌN (THAY CHO KHUNG BỘ LỌC TO RỜI RẠC) -->
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <div id="matrixWeekFilter" class="d-none align-items-center gap-2">
-                        <label for="matrixWeekSelect" class="small fw-semibold text-secondary mb-0">Tuần</label>
-                        <select id="matrixWeekSelect" class="form-select form-select-sm py-1" style="width: 190px; font-size: 0.76rem;" onchange="selectMatrixWeek(this.value)" aria-label="Chọn tuần trong tháng">
-                            @for (var weekStartInMonth = filterFirstWeek; weekStartInMonth <= filterMonthEnd; weekStartInMonth = weekStartInMonth.AddDays(7))
-                            {
-                                var selectedDayInMonth = weekStartInMonth < filterMonthStart ? filterMonthStart : weekStartInMonth;
-                                var weekEndInMonth = weekStartInMonth.AddDays(6);
-                                var weekNumber = (weekStartInMonth.DayNumber - filterFirstWeek.DayNumber) / 7 + 1;
-                                <option value="@selectedDayInMonth.ToString("yyyy-MM-dd")" selected="@(weekStartInMonth == Model.WeekStart)">Tuần @weekNumber · @weekStartInMonth.ToString("dd/MM") – @weekEndInMonth.ToString("dd/MM")</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="input-group input-group-sm" style="width: 200px;">
-                        <span class="input-group-text bg-white border-end-0 py-0"><i class="bi bi-search text-muted small"></i></span>
-                        <input type="text" id="filterKeyword" class="form-control border-start-0 py-1" style="font-size: 0.76rem;"
-                               placeholder="Tìm nhân viên..." oninput="applyFiltersInPlace()" />
-                    </div>
-                    @if (Model.BiGioiHanTheoBoPhan)
-                    {
-                        @* Quản lý bị server ép về đúng bộ phận của mình. Hiện một dropdown
-                           chỉ có một lựa chọn sẽ khiến họ tưởng vẫn đổi được phạm vi, nên
-                           thay bằng nhãn khoá đọc rõ phạm vi đang xem. *@
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 d-inline-flex align-items-center"
-                              style="font-size: 0.74rem;" title="Phạm vi xếp ca của bạn được giới hạn theo bộ phận phụ trách">
-                            <i class="bi bi-lock-fill me-1"></i>@(Model.TenPhamViPhongBan ?? "Chưa xác định bộ phận")
-                        </span>
-                    }
-                    else
-                    {
-                        <select id="filterPhongBan" class="form-select form-select-sm py-1" style="width: 145px; font-size: 0.76rem;" onchange="applyFiltersInPlace()">
-                            <option value="">Tất cả bộ phận</option>
-                            @foreach (var pb in Model.DanhSachPhongBan)
-                            {
-                                <option value="@pb.MaPhongBan" selected="@(Model.SelectedPhongBanId == pb.MaPhongBan)">@pb.TenPhongBan</option>
-                            }
-                        </select>
-                    }
-                    <select id="filterCa" class="form-select form-select-sm py-1" style="width: 120px; font-size: 0.76rem;" onchange="applyFiltersInPlace()">
-                        <option value="">Tất cả ca</option>
-                        @foreach (var ca in Model.DanhSachCa)
-                        {
-                            <option value="@ca.MaCa" selected="@(Model.SelectedCaId == ca.MaCa)">@ca.TenCa</option>
-                        }
-                    </select>
                 </div>
             </div>
         </div>
@@ -1024,70 +1117,46 @@
                     <span class="text-muted small" style="font-size: 0.72rem;">Không tải lại toàn trang (In-Place Transition)</span>
                 </div>
 
-                <!-- CHẾ ĐỘ 0: CUỐN LỊCH THÁNG & AGENDA CA TRỰC (MẶC ĐỊNH 5★) -->
+                <!-- CHẾ ĐỘ 0: CUỐN LỊCH THÁNG & AGENDA CA TRỰC -->
                 <div id="viewCalendarContainer" class="mb-4 in-place-enter">
                     <div class="phanca-workspace">
                         <!-- BÊN TRÁI: CUỐN LỊCH THÁNG 42 NGÀY -->
                         <div class="phanca-notebook">
+                            @{
+                                var monthTotalShifts = Model.CalendarDays.Where(x => !x.IsOtherMonth).Sum(x => x.Tong);
+                                var monthActiveDays = Model.CalendarDays.Count(x => !x.IsOtherMonth && x.Tong > 0);
+                            }
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                                <div class="d-flex align-items-center gap-2">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
                                     <i class="bi bi-calendar3 text-primary fs-5"></i>
-                                    <h5 class="mb-0 fw-bold text-dark font-serif" style="font-size: 1.05rem;">Cuốn Lịch Tháng @Model.Month / @Model.Year</h5>
-                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-0 ms-1"
-                                            style="font-size:0.75rem;"
-                                            onclick="window.openHolidayCalendarModal && window.openHolidayCalendarModal(@Model.Year)"
-                                            title="Xem lịch ngày Lễ Âm/Dương tự động và cấu hình ngày nghỉ bù khối Hành chính">
-                                        <i class="bi bi-calendar2-heart me-1"></i>Lịch Lễ Âm/Dương
-                                    </button>
-                                </div>
-                                <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
-                                    @foreach (var caLegend in Model.DanhSachCa)
-                                    {
-                                        var legendName = caLegend.TenCa.Contains('(')
-                                            ? caLegend.TenCa[..caLegend.TenCa.IndexOf('(')].Trim()
-                                            : caLegend.TenCa;
-                                        var legendKind = caLegend.SacThaiCa;
-                                        var legendStyle = legendKind == "office" ? "background:#d7f4f0;color:#0f766e;border-color:#99e0d8;"
-                                            : legendKind == "night" ? "background:#e0e7ff;color:#4338ca;border-color:#c7d2fe;"
-                                            : legendKind == "afternoon" ? "background:#fef3c7;color:#b45309;border-color:#fde68a;"
-                                            : "background:#e0f2fe;color:#0369a1;border-color:#bae6fd;";
-                                        var legendEmoji = legendKind == "office" ? "💼"
-                                            : legendKind == "night" ? "🌙"
-                                            : legendKind == "afternoon" ? "🌇" : "☀️";
-
-                                        <span title="@caLegend.TenCa">
-                                            <span class="badge border px-2" style="@legendStyle">@legendEmoji @legendName</span>
-                                            @caLegend.GioBatDau.ToString("HH")h-@caLegend.GioKetThuc.ToString("HH")h@(legendKind == "night" ? " (+30%)" : "")
-                                        </span>
-                                    }
-                                    <span title="Số lượt phân ca thuộc nhân sự hết hạn / chưa hiệu lực hợp đồng lao động trong ngày">
-                                        <span class="badge border px-2" style="background:#fff7ed;border-color:#fed7aa;color:#b45309;">⚠ n HĐ</span>
-                                        <span class="text-muted" style="font-size:0.7rem;">hợp đồng hết hạn</span>
-                                    </span>
-                                    <span title="Ngày Lễ chính thức Âm/Dương — áp dụng toàn khách sạn (300% khi đi làm)">
-                                        <span class="badge border px-2" style="background:#fee2e2;border-color:#fca5a5;color:#b91c1c;">🏮 Lễ toàn KS</span>
-                                    </span>
-                                    <span title="Ngày nghỉ bù khi lễ trùng Chủ nhật (khối Hành chính vẫn làm Thứ 7) — chỉ áp dụng khối Ca Hành chính, khối đi ca 24/7 làm bình thường">
-                                        <span class="badge border px-2" style="background:#fef3c7;border-color:#fcd34d;color:#92400e;">🗓 Nghỉ bù (HC)</span>
+                                    <h5 class="mb-0 fw-bold text-dark" style="font-size: 1.02rem;">Cuốn lịch tháng @Model.Month / @Model.Year</h5>
+                                    <span class="badge bg-light text-secondary border fw-semibold" style="font-size: 0.72rem;">
+                                        @monthTotalShifts lượt trực &bull; @monthActiveDays ngày có lịch
                                     </span>
                                 </div>
+                                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-semibold"
+                                        style="font-size:0.76rem;"
+                                        onclick="window.openHolidayCalendarModal && window.openHolidayCalendarModal(@Model.Year)"
+                                        title="Xem lịch ngày Lễ Âm/Dương tự động và cấu hình ngày nghỉ bù khối Hành chính">
+                                    <i class="bi bi-calendar2-heart me-1"></i>Lịch Lễ Âm/Dương
+                                </button>
                             </div>
 
                             <!-- LƯỚI THỨ TRONG TUẦN (7 CỘT) -->
-                            <div class="row g-2 text-center fw-bold text-muted small mb-2" style="font-size:0.75rem;">
-                                <div class="col">THỨ 2</div>
-                                <div class="col">THỨ 3</div>
-                                <div class="col">THỨ 4</div>
-                                <div class="col">THỨ 5</div>
-                                <div class="col">THỨ 6</div>
-                                <div class="col text-danger">THỨ 7</div>
-                                <div class="col text-danger">CHỦ NHẬT</div>
+                            <div class="phanca-weekdays-row" role="row">
+                                <div class="phanca-weekday-cell">Thứ 2</div>
+                                <div class="phanca-weekday-cell">Thứ 3</div>
+                                <div class="phanca-weekday-cell">Thứ 4</div>
+                                <div class="phanca-weekday-cell">Thứ 5</div>
+                                <div class="phanca-weekday-cell">Thứ 6</div>
+                                <div class="phanca-weekday-cell is-weekend">Thứ 7</div>
+                                <div class="phanca-weekday-cell is-weekend">Chủ nhật</div>
                             </div>
 
-                            <!-- LƯỚI 6 TUẦN × 7 NGÀY (42 Ô) -->
+                            <!-- LƯỚI 6 TUẦN × 7 NGÀY (42 Ô ĐỀU NHAU) -->
                             @for (int w = 0; w < 6; w++)
                             {
-                                <div class="row g-2 mb-2">
+                                <div class="phanca-week-row">
                                     @for (int d = 0; d < 7; d++)
                                     {
                                         var dayIndex = w * 7 + d;
@@ -1104,98 +1173,116 @@
                                             if (day.ExpiredContractCount > 0)
                                             {
                                                 cellClasses.Add("has-contract-issue");
-                                                // Mức độ nặng: từ một nửa số lượt trực trong ngày trở lên thuộc nhân sự hết hạn HĐ
                                                 if (day.Tong > 0 && day.ExpiredContractCount * 2 >= day.Tong) cellClasses.Add("contract-issue-high");
                                             }
 
-                                            <div class="col">
-                                                <div class="@string.Join(" ", cellClasses)" data-date="@day.Date.ToString("yyyy-MM-dd")">
-                                                    <div class="phanca-day-header">
-                                                        <div class="d-flex align-items-baseline gap-1">
-                                                            <span class="phanca-day-num">@day.Date.Day</span>
-                                                            @if (!string.IsNullOrEmpty(day.LunarShortLabel))
-                                                            {
-                                                                <span class="cal-lunar-tag @(day.IsLunarMonthStart ? "is-lunar-first" : "")" title="Âm lịch Việt Nam (UTC+7): @day.LunarFullLabel">@day.LunarShortLabel</span>
-                                                            }
-                                                        </div>
-                                                        @if (day.Tong > 0)
+                                            <div class="@string.Join(" ", cellClasses)" data-date="@day.Date.ToString("yyyy-MM-dd")">
+                                                <div class="phanca-day-header">
+                                                    <div class="d-flex align-items-center gap-1">
+                                                        <span class="phanca-day-num">@day.Date.Day</span>
+                                                        @if (!string.IsNullOrEmpty(day.LunarShortLabel))
                                                         {
-                                                            <span class="phanca-day-badge-total" title="@day.Tong lượt nhân sự được phân trực trong ngày">@day.Tong lượt</span>
+                                                            <span class="cal-lunar-tag @(day.IsLunarMonthStart ? "is-lunar-first" : "")" title="Âm lịch Việt Nam (UTC+7): @day.LunarFullLabel">@day.LunarShortLabel</span>
                                                         }
                                                     </div>
-                                                    @if (day.IsHoliday)
+                                                    @if (day.Tong > 0)
                                                     {
-                                                        var holPillClass = day.IsCompensatoryHoliday ? "cal-holiday-pill cal-holiday-pill-comp" : "cal-holiday-pill cal-holiday-pill-official";
-                                                        var holIcon = day.IsCompensatoryHoliday ? "🗓" : (day.HolidayCalendarSystem == "AM_LICH" ? "🏮" : "🇻🇳");
-                                                        var holScopeText = day.IsAdminOnlyHoliday ? "Chỉ áp dụng khối Hành chính (đi ca 24/7 làm bình thường)" : "Áp dụng toàn khách sạn (300% khi đi làm)";
-                                                        <div class="@holPillClass" title="@day.HolidayName · @day.LunarFullLabel · @holScopeText">
-                                                            <span>@holIcon @day.HolidayName</span>
+                                                        <span class="phanca-day-badge-total" title="@day.Tong lượt nhân sự được phân trực trong ngày">@day.Tong</span>
+                                                    }
+                                                </div>
+                                                @if (day.IsHoliday)
+                                                {
+                                                    var holPillClass = day.IsCompensatoryHoliday ? "cal-holiday-pill cal-holiday-pill-comp" : "cal-holiday-pill cal-holiday-pill-official";
+                                                    var holIcon = day.IsCompensatoryHoliday ? "🗓" : (day.HolidayCalendarSystem == "AM_LICH" ? "🏮" : "🇻🇳");
+                                                    var holScopeText = day.IsAdminOnlyHoliday ? "Chỉ áp dụng khối Hành chính (đi ca 24/7 làm bình thường)" : "Áp dụng toàn khách sạn (300% khi đi làm)";
+                                                    <div class="@holPillClass" title="@day.HolidayName · @day.LunarFullLabel · @holScopeText">
+                                                        <span>@holIcon @day.HolidayName</span>
+                                                    </div>
+                                                }
+                                                <div class="phanca-day-chips">
+                                                    @foreach (var caChip in Model.DanhSachCa)
+                                                    {
+                                                        if (!day.SoLuotTheoCa.TryGetValue(caChip.MaCa, out var soLuot) || soLuot <= 0)
+                                                        {
+                                                            continue;
+                                                        }
+
+                                                        var chipName = caChip.TenCa.Contains('(')
+                                                            ? caChip.TenCa[..caChip.TenCa.IndexOf('(')].Trim()
+                                                            : caChip.TenCa;
+                                                        var shortChipName = chipName.Replace("Ca ", "", StringComparison.OrdinalIgnoreCase).Trim();
+                                                        var chipKind = caChip.SacThaiCa;
+                                                        var chipClass = "phanca-mini-chip phanca-mini-chip-" + chipKind;
+
+                                                        <div class="@chipClass" title="@caChip.TenCa: @soLuot lượt">
+                                                            <span class="phanca-mini-chip-label">@shortChipName</span>
+                                                            <span class="phanca-mini-chip-count">@soLuot</span>
                                                         </div>
                                                     }
-                                                    <div class="phanca-day-chips">
-                                                        @* Một chip cho mỗi ca CÓ người trực trong ngày, lấy từ
-                                                           từ điển theo MaCa. Ca không có ai thì bỏ qua, nên ô
-                                                           ngày hiếm khi chật dù danh mục có nhiều ca. *@
-                                                        @foreach (var caChip in Model.DanhSachCa)
-                                                        {
-                                                            if (!day.SoLuotTheoCa.TryGetValue(caChip.MaCa, out var soLuot) || soLuot <= 0)
-                                                            {
-                                                                continue;
-                                                            }
-
-                                                            var chipName = caChip.TenCa.Contains('(')
-                                                                ? caChip.TenCa[..caChip.TenCa.IndexOf('(')].Trim()
-                                                                : caChip.TenCa;
-                                                            var chipKind = caChip.SacThaiCa;
-                                                            var chipClass = "phanca-mini-chip phanca-mini-chip-" + chipKind;
-                                                            var chipEmoji = chipKind == "office" ? "💼"
-                                                                : chipKind == "night" ? "🌙"
-                                                                : chipKind == "afternoon" ? "🌇" : "☀️";
-
-                                                            <div class="@chipClass" title="@caChip.TenCa: @soLuot lượt">
-                                                                <span>@chipEmoji @chipName</span>
-                                                                <span>@soLuot</span>
-                                                            </div>
-                                                        }
-                                                        @if (day.ExpiredContractCount > 0 && !day.IsOtherMonth)
-                                                        {
-                                                            <div class="phanca-chip-warning-icon small" title="@day.ExpiredContractCount lượt phân ca thuộc nhân sự hết hạn / chưa hiệu lực hợp đồng trong ngày này">
-                                                                <i class="bi bi-exclamation-triangle-fill"></i> @day.ExpiredContractCount HĐ
-                                                            </div>
-                                                        }
-                                                    </div>
+                                                    @if (day.ExpiredContractCount > 0 && !day.IsOtherMonth)
+                                                    {
+                                                        <div class="phanca-chip-warning-icon small" title="@day.ExpiredContractCount lượt phân ca thuộc nhân sự hết hạn / chưa hiệu lực hợp đồng trong ngày này">
+                                                            <i class="bi bi-exclamation-triangle-fill"></i> @day.ExpiredContractCount HĐ
+                                                        </div>
+                                                    }
                                                 </div>
                                             </div>
                                         }
                                     }
                                 </div>
                             }
+
+                            <!-- CHÚ GIẢI GỌN Ở CHÂN LỊCH -->
+                            <div class="phanca-calendar-footer">
+                                <div class="phanca-calendar-legend">
+                                    <span title="Số lượt phân ca thuộc nhân sự hết hạn hợp đồng"><span class="badge border px-2" style="background:#fff7ed;border-color:#fed7aa;color:#b45309;">⚠ HĐ hết hạn</span></span>
+                                    <span title="Ngày Lễ chính thức — toàn khách sạn (300%)"><span class="badge border px-2" style="background:#fee2e2;border-color:#fca5a5;color:#b91c1c;">🏮 Lễ toàn KS</span></span>
+                                    <span title="Nghỉ bù — chỉ áp dụng khối Hành chính"><span class="badge border px-2" style="background:#fef3c7;border-color:#fcd34d;color:#92400e;">🗓 Nghỉ bù HC</span></span>
+                                </div>
+                                <span>Bấm một ngày để xem chi tiết nhân sự trực bên cạnh</span>
+                            </div>
                         </div>
 
                         <!-- BÊN PHẢI: NHẬT KÝ CA TRỰC THEO NGÀY ĐANG CHỌN (AGENDA) -->
-                        <aside class="phanca-agenda-panel" id="phancaAgendaPanel">
+                        <aside class="phanca-agenda-panel" id="phancaAgendaPanel" data-selected-date="@Model.SelectedDate.ToString("yyyy-MM-dd")">
                             @{
-                                // Ca mở sẵn / ca gợi ý khi bấm "Thêm Ca Trực" là ca đứng đầu
-                                // danh mục. Trước đây khoá cứng vào MaCa == 1, đúng với bộ ba
-                                // Sáng/Chiều/Đêm nhưng sai ngay khi danh mục đổi thứ tự hoặc
-                                // thêm ca mới. 0 nghĩa là danh mục rỗng — JS bỏ qua bước chọn ca.
                                 var caMacDinh = Model.DanhSachCa.FirstOrDefault()?.MaCa ?? 0;
+                                var isSelectedPast = Model.SelectedDate < todayDate;
                             }
                             <div class="phanca-agenda-header">
-                                <div class="d-flex justify-content-between align-items-start">
-                                    <div>
-                                        <span class="event-eyebrow text-uppercase text-secondary fw-bold" style="font-size:0.68rem;letter-spacing:1px;">NHẬT KÝ PHÂN CA TRỰC</span>
-                                        <h4 class="phanca-agenda-date-title font-serif" id="agendaDateTitle">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-w-0">
+                                        <div class="d-flex align-items-center gap-2 mb-1">
+                                            <span class="event-eyebrow text-uppercase text-secondary fw-bold mb-0" style="font-size:0.68rem;letter-spacing:0.9px;">NHẬT KÝ PHÂN CA TRỰC</span>
+                                            <div class="phanca-agenda-day-nav">
+                                                <button type="button" class="phanca-agenda-step-btn" onclick="stepAgendaDate(-1)" title="Ngày trước">
+                                                    <i class="bi bi-chevron-left"></i>
+                                                </button>
+                                                <button type="button" class="phanca-agenda-step-btn" onclick="stepAgendaDate(1)" title="Ngày kế tiếp">
+                                                    <i class="bi bi-chevron-right"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <h4 class="phanca-agenda-date-title" id="agendaDateTitle">
                                             @Model.SelectedDate.ToString("dddd, dd/MM/yyyy", new System.Globalization.CultureInfo("vi-VN"))
                                         </h4>
                                         <p class="phanca-agenda-date-subtitle" id="agendaDateSubtitle">
                                             Tổng số: @Model.SelectedAgenda.TongNhanSu lượt nhân sự trực trong ngày
                                         </p>
                                     </div>
-                                    <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 shadow-sm hover-lift"
-                                            onclick="openAddShiftModalForDate('@Model.SelectedDate.ToString("yyyy-MM-dd")', @caMacDinh)">
-                                        <i class="bi bi-plus-lg me-1"></i>+ Thêm Ca Trực
-                                    </button>
+                                    <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+                                        @if (canAssignShifts)
+                                        {
+                                            <button type="button" id="btnAgendaAddMainShift"
+                                                    class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold @(isSelectedPast ? "d-none" : "")"
+                                                    onclick="openAddShiftModalForDate('@Model.SelectedDate.ToString("yyyy-MM-dd")', @caMacDinh)">
+                                                <i class="bi bi-plus-lg me-1"></i>Thêm ca
+                                            </button>
+                                            <span id="badgeAgendaPastOnly" class="badge bg-light text-secondary border rounded-pill px-2 py-1 @(isSelectedPast ? "" : "d-none")" style="font-size:0.7rem;">
+                                                <i class="bi bi-lock-fill me-1"></i>Quá khứ · Chỉ xem
+                                            </span>
+                                        }
+                                    </div>
                                 </div>
                                 @{
                                     var selectedCalDay = Model.CalendarDays.FirstOrDefault(x => x.Date == Model.SelectedDate);
@@ -1227,23 +1314,74 @@
                                         }
                                     }
                                 </div>
+
+                                <!-- DẢI KPI 4 CA TRONG NGÀY -->
+                                <div class="phanca-agenda-kpi-strip" id="agendaShiftSummaryStrip">
+                                    @foreach (var shiftKpi in Model.SelectedAgenda.Shifts)
+                                    {
+                                        var kpiName = shiftKpi.TenCa.Contains('(')
+                                            ? shiftKpi.TenCa[..shiftKpi.TenCa.IndexOf('(')].Trim()
+                                            : shiftKpi.TenCa;
+                                        var kpiShort = kpiName.Replace("Ca ", "", StringComparison.OrdinalIgnoreCase).Trim();
+                                        <button type="button" class="phanca-agenda-kpi-card" data-kind="@shiftKpi.SacThai"
+                                                onclick="focusAgendaShiftCard(@shiftKpi.MaCa)"
+                                                title="@shiftKpi.TenCa: @shiftKpi.Employees.Count nhân sự@(shiftKpi.ThieuDinhBien ? $" (Thiếu {shiftKpi.TongConThieu})" : "")">
+                                            <span class="phanca-agenda-kpi-name">@kpiShort</span>
+                                            <span class="phanca-agenda-kpi-val">
+                                                <span>@shiftKpi.Employees.Count</span>
+                                                @if (shiftKpi.ThieuDinhBien)
+                                                {
+                                                    <span class="phanca-agenda-kpi-short">-@shiftKpi.TongConThieu</span>
+                                                }
+                                            </span>
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+
+                            <!-- THANH CÔNG CỤ NHANH TRONG AGENDA -->
+                            <div class="phanca-agenda-tools">
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text bg-white border-end-0 py-0"><i class="bi bi-search text-muted small"></i></span>
+                                    <input type="text" id="agendaSearchInput" class="form-control border-start-0 py-1" style="font-size: 0.78rem;"
+                                           placeholder="Lọc nhân sự trong ngày..." oninput="filterAgendaEmployees(this.value)" />
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 fw-semibold" id="btnAgendaToggleAll"
+                                        onclick="toggleAllAgendaShifts()" style="font-size: 0.73rem;">
+                                    <i class="bi bi-arrows-expand me-1"></i>Mở tất cả
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 fw-semibold"
+                                        onclick="openMatrixForAgendaDate()" style="font-size: 0.73rem;" title="Mở bảng Ma trận cho tuần chứa ngày đang chọn">
+                                    <i class="bi bi-grid-3x3 me-1"></i>Ma trận tuần
+                                </button>
                             </div>
 
                             <div id="agendaShiftsContainer">
+                                @{
+                                    var hasSmallShift = Model.SelectedAgenda.Shifts.Any(s => s.Employees.Count is > 0 and <= 8);
+                                    var firstNonEmptyShiftId = Model.SelectedAgenda.Shifts.FirstOrDefault(s => s.Employees.Count > 0)?.MaCa;
+                                }
                                 @foreach (var shift in Model.SelectedAgenda.Shifts)
                                 {
-                                    // Sắc thái chấm màu lấy từ danh mục ca (CaLamViec.SacThaiCa).
-                                    // Trước đây ghép "phanca-shift-dot-" với shift.BadgeClass
-                                    // (vốn đã là "badge-morning") nên thành
-                                    // "phanca-shift-dot-badge-morning", không khớp CSS nào và
-                                    // chấm màu co về 0×0 (vô hình).
-                                    // Toàn bộ các thẻ ca mặc định luôn thu lại (collapsed) theo yêu cầu người dùng
                                     var dotClass = "phanca-shift-dot-" + shift.SacThai;
-                                    <div class="phanca-agenda-shift-card is-collapsed" data-ma-ca="@shift.MaCa">
-                                        <div class="phanca-agenda-shift-header">
-                                            <div class="phanca-agenda-shift-title phanca-agenda-shift-toggle" onclick="toggleAgendaShiftCard(this)" title="Bấm để thu gọn / mở rộng nhóm ca này">
+                                    var autoExpand = hasSmallShift
+                                        ? (shift.Employees.Count is > 0 and <= 8)
+                                        : (firstNonEmptyShiftId.HasValue && shift.MaCa == firstNonEmptyShiftId.Value);
+                                    var shiftMeta = Model.DanhSachCa.FirstOrDefault(c => c.MaCa == shift.MaCa);
+                                    var shiftTimeLabel = shiftMeta != null ? $"{shiftMeta.GioBatDau:HH:mm}–{shiftMeta.GioKetThuc:HH:mm}" : "";
+                                    <div class="phanca-agenda-shift-card @(autoExpand ? "" : "is-collapsed")" data-ma-ca="@shift.MaCa">
+                                        <div class="phanca-agenda-shift-header" role="button" tabindex="0"
+                                             aria-expanded="@(autoExpand ? "true" : "false")"
+                                             onclick="toggleAgendaShiftCard(this)"
+                                             onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleAgendaShiftCard(this); }"
+                                             title="Bấm vào thanh để thu gọn hoặc mở rộng nhóm ca">
+                                            <div class="phanca-agenda-shift-title">
                                                 <span class="@dotClass"></span>
                                                 <span>@shift.TenCa</span>
+                                                @if (!string.IsNullOrEmpty(shiftTimeLabel))
+                                                {
+                                                    <span class="phanca-agenda-shift-time">@shiftTimeLabel</span>
+                                                }
                                                 <span class="badge bg-light text-dark border ms-1" style="font-size:10px;">@shift.Employees.Count NV</span>
                                                 @if (shift.ThieuDinhBien)
                                                 {
@@ -1254,21 +1392,19 @@
                                                 }
                                             </div>
                                             <div class="phanca-agenda-shift-actions">
-                                                <button type="button" class="phanca-btn-add-to-shift"
-                                                        onclick="openAddShiftModalForDate('@Model.SelectedDate.ToString("yyyy-MM-dd")', @shift.MaCa)">
-                                                    <i class="bi bi-plus-lg me-1"></i>Thêm NV
-                                                </button>
-                                                <button type="button" class="phanca-agenda-collapse-btn" onclick="toggleAgendaShiftCard(this)"
-                                                        title="Mở rộng nhóm ca này" aria-expanded="false">
-                                                    <i class="bi bi-chevron-down"></i>
-                                                </button>
+                                                @if (canAssignShifts && !isSelectedPast)
+                                                {
+                                                    <button type="button" class="phanca-btn-add-to-shift"
+                                                            onclick="event.stopPropagation(); openAddShiftModalForDate('@Model.SelectedDate.ToString("yyyy-MM-dd")', @shift.MaCa)">
+                                                        <i class="bi bi-plus-lg me-1"></i>Thêm NV
+                                                    </button>
+                                                }
+                                                <i class="bi bi-chevron-down phanca-agenda-chevron" aria-hidden="true"></i>
                                             </div>
                                         </div>
                                         <div class="phanca-agenda-emp-list">
                                             @if (shift.DinhBien.Count > 0)
                                             {
-                                                // Đối chiếu định biên (PRD 3.5): chỉ hiện chức vụ đang
-                                                // thiếu người, đủ rồi thì thôi để danh sách gọn.
                                                 var thieu = shift.DinhBien.Where(d => d.ConThieu > 0).ToList();
                                                 if (thieu.Count > 0)
                                                 {
@@ -1278,8 +1414,6 @@
                                                             Thiếu định biên:
                                                             @foreach (var d in thieu)
                                                             {
-                                                                @* Đánh dấu ô lấy số từ bảng đè theo ngày: người xếp ca
-                                                                   cần biết sửa mức chung hay sửa riêng ngày này. *@
                                                                 <span class="phanca-dinh-bien-item">
                                                                     @d.TenChucVu@(string.IsNullOrEmpty(d.TenPhongBan) ? "" : $" · {d.TenPhongBan}") @d.SoNguoiHienCo/@d.SoNguoiToiThieu
                                                                     @if (d.LaMucRiengNgay)
@@ -1301,10 +1435,15 @@
                                                 @foreach (var emp in shift.Employees)
                                                 {
                                                     var itemClass = "phanca-agenda-emp-item" + (!emp.HasActiveContract ? " has-issue" : "");
-                                                    <div class="@itemClass" id="agenda-item-@emp.MaPhanCa">
-                                                        <div class="phanca-agenda-emp-info">
+                                                    var empInitial = emp.HoTen?.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() is { Length: > 0 } givenName
+                                                        ? givenName[..1].ToUpperInvariant()
+                                                        : "N";
+                                                    <div class="@itemClass" id="agenda-item-@emp.MaPhanCa" data-agenda-emp-name="@((emp.HoTen ?? "").ToLowerInvariant()) @((emp.TenChucVu ?? "").ToLowerInvariant()) @((emp.TenPhongBan ?? "").ToLowerInvariant())">
+                                                        <div class="phanca-agenda-emp-info" style="cursor: pointer;"
+                                                             onclick="viewEmployeeSchedule(@emp.MaNhanVien, '@((emp.HoTen ?? "").Replace("'", "\\'"))', '@((emp.TenPhongBan ?? "").Replace("'", "\\'"))', '@((emp.TenChucVu ?? "").Replace("'", "\\'"))', '@emp.AvatarColor')"
+                                                             title="Bấm xem nhật ký chấm công & lịch ca của @emp.HoTen">
                                                             <div class="phanca-agenda-avatar" style="background-color: @emp.AvatarColor;">
-                                                                @(emp.HoTen.Length > 0 ? emp.HoTen.Substring(emp.HoTen.Length - 1) : "N")
+                                                                @empInitial
                                                             </div>
                                                             <div>
                                                                 <div class="phanca-agenda-emp-name">
@@ -1329,7 +1468,7 @@
                                                                 <div class="phanca-agenda-emp-role">@emp.TenChucVu &bull; @emp.TenPhongBan</div>
                                                             </div>
                                                         </div>
-                                                        @if (canAssignShifts)
+                                                        @if (canAssignShifts && !isSelectedPast)
                                                         {
                                                         <button type="button" class="phanca-agenda-btn-remove" title="Hủy ca trực của nhân viên này"
                                                                 onclick="removeShiftFromAgenda(@emp.MaPhanCa, @emp.MaNhanVien, '@Model.SelectedDate.ToString("yyyy-MM-dd")')">
@@ -1347,62 +1486,59 @@
                     </div>
                 </div>
 
-                <!-- CHẾ ĐỘ 1: MA TRẬN PHÂN CA TUẦN (PHỤ) -->
+                <!-- CHẾ ĐỘ 1: MA TRẬN PHÂN CA TUẦN -->
                 <div id="viewMatrixContainer" class="shift-workspace-card shadow-sm overflow-hidden mb-4 d-none">
-                    <div class="p-3 phanca-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="px-3 py-2 phanca-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-calendar3-range text-primary fs-5"></i>
-                            <h5 class="mb-0 fw-bold text-dark fs-6 font-serif">Ma Trận Phân Ca Tuần 24/7</h5>
+                            <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
+                            <h5 class="mb-0 fw-bold text-dark" style="font-size: 0.94rem;">Ma trận phân ca tuần (@Model.WeekStart.ToString("dd/MM") – @Model.WeekEnd.ToString("dd/MM"))</h5>
                             <span class="badge bg-primary-subtle text-primary rounded-pill" id="badgeMatrixCount">@Model.Rows.Count nhân sự</span>
                         </div>
-                        <div class="d-flex flex-wrap align-items-center gap-2 small">
-                            @foreach (var caMat in Model.DanhSachCa)
-                            {
-                                var matName = caMat.TenCa.Contains('(')
-                                    ? caMat.TenCa[..caMat.TenCa.IndexOf('(')].Trim()
-                                    : caMat.TenCa;
-                                var matKind = caMat.SacThaiCa;
-                                var matDot = matKind == "office" ? "#0f766e"
-                                    : matKind == "night" ? "#0f172a"
-                                    : matKind == "afternoon" ? "#f59e0b" : "#1d4ed8";
-
-                                <span class="d-inline-flex align-items-center gap-1" title="@caMat.TenCa">
-                                    <span class="badge" style="width:8px;height:8px;padding:0;border-radius:50%;background:@matDot;">&nbsp;</span>
-                                    @matName (@caMat.GioBatDau.ToString("HH")h-@caMat.GioKetThuc.ToString("HH")h@(matKind == "night" ? " · +30%" : ""))
-                                </span>
-                            }
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <div class="form-check form-switch mb-0 d-inline-flex align-items-center gap-1 me-1" style="font-size: 0.78rem;">
+                                <input class="form-check-input mt-0" type="checkbox" role="switch" id="toggleOnlyScheduled" onchange="applyFiltersInPlace()" />
+                                <label class="form-check-label text-secondary fw-semibold" for="toggleOnlyScheduled" style="cursor: pointer;">Chỉ NV có ca</label>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0" id="btnToggleAllDepts" onclick="toggleAllDepts()" style="font-size: 0.74rem; height: 28px;">
+                                <i class="bi bi-arrows-collapse me-1"></i>Thu gọn bộ phận
+                            </button>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Mật độ hiển thị ma trận">
+                                <button type="button" class="btn btn-outline-secondary active" id="btnMatrixDensityNormal" onclick="setMatrixDensity(false)" style="font-size: 0.74rem; padding: 2px 10px;">Thoáng</button>
+                                <button type="button" class="btn btn-outline-secondary" id="btnMatrixDensityCompact" onclick="setMatrixDensity(true)" style="font-size: 0.74rem; padding: 2px 10px;">Gọn</button>
+                            </div>
                         </div>
                     </div>
 
                     <div class="matrix-scroll-viewport">
-                        <table class="table table-bordered align-middle mb-0 table-sticky-matrix" style="min-width: 1150px;">
+                        <table class="table table-bordered align-middle mb-0 table-sticky-matrix" style="min-width: 1080px;">
                             <thead>
                                 <tr class="text-center">
-                                    <th class="sticky-emp-col text-start ps-3" style="width: 260px; min-width: 260px;">
-                                        <div class="fw-bold text-dark">Nhân Viên &amp; Bộ Phận</div>
-                                        <div class="small text-muted fw-normal" style="font-size: 0.7rem;">Chức vụ · Phòng ban (Cố định khi cuộn)</div>
+                                    <th class="sticky-emp-col text-start ps-3" style="width: 235px;">
+                                        <div class="fw-bold text-dark" style="font-size: 0.82rem;">Nhân sự</div>
+                                        <div class="text-muted fw-normal" style="font-size: 0.7rem;">Bấm tên để xem nhật ký</div>
                                     </th>
                                     @for (int i = 0; i < 7; i++)
                                     {
                                         var dayDate = Model.WeekStart.AddDays(i);
                                         var isToday = dayDate == todayDate;
+                                        var isWeekend = dayDate.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+                                        var dayShort = dayDate.DayOfWeek == DayOfWeek.Sunday ? "CN" : $"T{(int)dayDate.DayOfWeek + 1}";
                                         var dayShiftCount = Model.DanhSachPhanCa.Count(p => p.NgayLamViec == dayDate);
-                                        <th style="width: 13%; min-width: 130px;" class="@(isToday ? "bg-warning bg-opacity-25 border-warning fw-bold text-dark" : "")">
-                                            <div class="small text-uppercase fw-semibold @(isToday ? "text-danger" : "text-secondary")" style="font-size: 0.7rem;">
-                                                @dayDate.ToString("dddd", new System.Globalization.CultureInfo("vi-VN"))
+                                        <th style="width: calc((100% - 235px) / 7);" class="@(isToday ? "bg-warning bg-opacity-25 border-warning fw-bold text-dark" : (isWeekend ? "bg-light" : ""))">
+                                            <div class="d-flex align-items-center justify-content-center gap-1">
+                                                <span class="fw-bold @(isToday ? "text-danger" : (isWeekend ? "text-danger text-opacity-75" : "text-dark"))" style="font-size: 0.82rem;">@dayShort · @dayDate.ToString("dd/MM")</span>
+                                                @if (isToday)
+                                                {
+                                                    <span class="badge bg-danger text-white rounded-pill" style="font-size: 0.58rem; padding: 2px 5px;">Nay</span>
+                                                }
                                             </div>
-                                            <div class="fs-6 @(isToday ? "text-danger fw-bolder" : "text-dark")">@dayDate.ToString("dd/MM")</div>
-                                            @if (isToday)
-                                            {
-                                                <span class="badge bg-danger text-white rounded-pill" style="font-size: 0.6rem;">Hôm nay</span>
-                                            }
                                             <div class="mt-1">
-                                                <button type="button" class="btn btn-xs rounded-pill px-2 py-0 hover-lift @(dayShiftCount > 0 ? "btn-outline-primary fw-semibold" : "btn-light text-muted border")"
-                                                        style="font-size: 0.65rem;"
+                                                <button type="button" class="btn btn-xs rounded-pill px-2 py-0 @(dayShiftCount > 0 ? "btn-outline-primary fw-semibold" : "btn-light text-muted border")"
+                                                        style="font-size: 0.68rem;"
                                                         data-matrix-day-count="@dayDate.ToString("yyyy-MM-dd")"
                                                         onclick="openDayRosterModal('@dayDate.ToString("yyyy-MM-dd")', '@dayDate.ToString("dddd, dd/MM/yyyy", new System.Globalization.CultureInfo("vi-VN"))')"
                                                         title="Xem danh sách nhân sự trực ngày @dayDate.ToString("dd/MM")">
-                                                    <i class="bi bi-people-fill me-1"></i>@(dayShiftCount > 0 ? $"{dayShiftCount} ca trực" : "Trống ca")
+                                                    @(dayShiftCount > 0 ? $"{dayShiftCount} ca" : "Trống")
                                                 </button>
                                             </div>
                                         </th>
@@ -1416,16 +1552,11 @@
                                     {
                                         <!-- TIÊU ĐỀ GOM NHÓM PHÒNG BAN -->
                                         <tr class="dept-group-header" data-phongban-id="@deptGroup.Key.MaPhongBan" onclick="toggleDeptCollapse(@deptGroup.Key.MaPhongBan)">
-                                            <td colspan="8" class="py-2 ps-3">
-                                                <div class="d-flex align-items-center justify-content-between pe-3">
-                                                    <div class="d-flex align-items-center gap-2">
-                                                        <i class="bi bi-chevron-down text-primary" id="chevron-dept-@deptGroup.Key.MaPhongBan"></i>
-                                                        <span class="fw-bold text-dark">
-                                                            <i class="bi bi-building me-1 text-secondary"></i>@deptGroup.Key.TenPhongBan
-                                                        </span>
-                                                        <span class="badge bg-primary-subtle text-primary rounded-pill small">@deptGroup.Count() nhân sự</span>
-                                                    </div>
-                                                    <span class="small text-muted" style="font-size: 0.7rem;">Nhấn để thu gọn / mở rộng</span>
+                                            <td colspan="8">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <i class="bi bi-chevron-down text-primary" id="chevron-dept-@deptGroup.Key.MaPhongBan"></i>
+                                                    <span class="fw-bold text-dark" style="font-size: 0.84rem;">@deptGroup.Key.TenPhongBan</span>
+                                                    <span class="badge bg-primary-subtle text-primary rounded-pill" style="font-size: 0.7rem;">@deptGroup.Count()</span>
                                                 </div>
                                             </td>
                                         </tr>
@@ -1433,33 +1564,29 @@
                                         <!-- CÁC HÀNG NHÂN VIÊN THUỘC BỘ PHẬN -->
                                         @foreach (var row in deptGroup)
                                         {
+                                            var empShiftCount = row.Days.Sum(d => d.Shifts.Count);
                                             <tr class="matrix-emp-row dept-child-@deptGroup.Key.MaPhongBan" 
                                                 data-phongban-id="@row.MaPhongBan"
                                                 data-emp-name="@row.HoTen.ToLowerInvariant()"
-                                                data-emp-id="@row.MaNhanVien">
-                                                <td class="sticky-emp-col ps-3 cursor-pointer hover-lift-cell"
+                                                data-emp-id="@row.MaNhanVien"
+                                                data-has-shifts="@(empShiftCount > 0 ? "true" : "false")">
+                                                <td class="sticky-emp-col ps-3 pe-2 py-1 cursor-pointer hover-lift-cell"
                                                     onclick="viewEmployeeSchedule(@row.MaNhanVien, '@(row.HoTen.Replace("'", "\\'"))', '@(row.TenPhongBan.Replace("'", "\\'"))', '@(row.TenChucVu.Replace("'", "\\'"))', '@row.AvatarColor')"
-                                                    title="Nhấn để mở sổ nhật ký chấm công & lịch ca của @row.HoTen">
+                                                    title="@row.HoTen · @row.TenChucVu · @row.TenPhongBan (Bấm xem nhật ký)">
                                                     <div class="d-flex align-items-center gap-2">
-                                                        <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold shadow-sm"
-                                                             style="width: 34px; height: 34px; background-color: @row.AvatarColor; font-size: 0.8rem; flex-shrink: 0;">
+                                                        <div class="matrix-emp-avatar rounded-circle text-white d-flex align-items-center justify-content-center fw-bold"
+                                                             style="width: 30px; height: 30px; background-color: @row.AvatarColor; font-size: 0.76rem; flex-shrink: 0;">
                                                             @(row.HoTen.Length > 0 ? row.HoTen.Substring(0, 1) : "N")
                                                         </div>
-                                                        <div style="line-height: 1.25; overflow: hidden; flex-grow: 1;">
-                                                            <div class="d-flex align-items-center justify-content-between">
-                                                                <div class="fw-bold text-dark text-truncate" style="max-width: 155px;" title="@row.HoTen">@row.HoTen</div>
-                                                                <i class="bi bi-journal-check text-primary opacity-75 ms-1" style="font-size: 0.78rem;" title="Mở sổ nhật ký chấm công"></i>
-                                                            </div>
-                                                            <div class="small text-muted text-truncate" style="font-size: 0.7rem;">@row.TenChucVu</div>
-                                                            <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
-                                                                <span class="badge bg-primary-subtle text-primary border text-truncate" style="font-size: 0.62rem; max-width: 120px;" title="@row.TenPhongBan">
-                                                                    <i class="bi bi-building me-1"></i>@row.TenPhongBan
-                                                                </span>
-                                                                <span class="badge bg-light text-secondary border" style="font-size: 0.6rem;">NV-@row.MaNhanVien</span>
+                                                        <div style="line-height: 1.25; overflow: hidden; flex-grow: 1; min-width: 0;">
+                                                            <div class="fw-bold text-dark text-truncate" style="font-size: 0.82rem;" title="@row.HoTen">@row.HoTen</div>
+                                                            <div class="d-flex align-items-center gap-1 mt-0.5">
+                                                                <span class="text-muted text-truncate" style="font-size: 0.7rem;" title="@row.TenChucVu">@row.TenChucVu</span>
+                                                                <span class="text-secondary opacity-75 flex-shrink-0" style="font-size: 0.66rem;">· NV-@row.MaNhanVien</span>
                                                                 @if (!row.HasActiveContract)
                                                                 {
-                                                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 0.58rem;" title="Hợp đồng lao động đã hết hạn hoặc chưa ký">
-                                                                        <i class="bi bi-exclamation-triangle-fill me-1"></i>Hết hạn HĐ
+                                                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle flex-shrink-0" style="font-size: 0.6rem;" title="Hợp đồng lao động đã hết hạn hoặc chưa ký">
+                                                                        Hết HĐ
                                                                     </span>
                                                                 }
                                                             </div>
@@ -1477,10 +1604,10 @@
                                                         : (!cell.CanAssign
                                                             ? "bg-secondary bg-opacity-10 opacity-75"
                                                             : (cell.IsToday ? "bg-warning bg-opacity-10" : ""));
-                                                    var cellStyle = isDisabled ? "min-height: 75px; cursor: not-allowed;" : "min-height: 75px; cursor: pointer;";
+                                                    var cellStyle = isDisabled ? "min-height: 54px; cursor: not-allowed;" : "min-height: 54px; cursor: pointer;";
                                                     var cellTitle = cell.DisabledReason ?? $"Nhấp để gán ca đang chọn cho {row.HoTen} ({cell.Date:dd/MM})";
 
-                                                    <td id="@cellId" class="p-1 text-center align-top matrix-day-cell @cellClass"
+                                                    <td id="@cellId" class="p-1 text-center align-middle matrix-day-cell @cellClass"
                                                         style="@cellStyle"
                                                         onclick="handleCellClick(event, @row.MaNhanVien, '@cell.Date.ToString("yyyy-MM-dd")', '@(row.HoTen.Replace("'", "\\'"))', '@cellId')"
                                                         data-emp-id="@row.MaNhanVien"
@@ -1502,10 +1629,10 @@
                                                                 var fullTenCa = shift.TenCa;
                                                                 var shortTenCa = fullTenCa.Contains("(") ? fullTenCa.Substring(0, fullTenCa.IndexOf("(")).Trim() : fullTenCa;
 
-                                                                <div class="shift-pill @pillClass mb-1 position-relative text-start shadow-sm"
+                                                                <div class="shift-pill @pillClass mb-1 position-relative text-start"
                                                                      data-ca-id="@shift.MaCa">
-                                                                    <div class="d-flex align-items-center justify-content-between mb-1 gap-1">
-                                                                        <strong class="d-inline-flex align-items-center gap-1 text-truncate" style="min-width: 0; font-size: 0.72rem;" title="@fullTenCa">
+                                                                    <div class="d-flex align-items-center justify-content-between gap-1">
+                                                                        <strong class="d-inline-flex align-items-center gap-1 text-truncate" style="min-width: 0; font-size: 0.74rem;" title="@fullTenCa (@shift.GioBatDau.ToString("HH:mm") - @shift.GioKetThuc.ToString("HH:mm"))">
                                                                             @if (isOffice)
                                                                             {
                                                                                 <i class="bi bi-briefcase-fill flex-shrink-0"></i>
@@ -1529,33 +1656,27 @@
                                                                         {
                                                                             <button type="button" class="btn btn-link text-muted p-0 border-0 flex-shrink-0 shift-delete-btn"
                                                                                     onclick="event.stopPropagation(); executeQuickAssign(@row.MaNhanVien, '@cell.Date.ToString("yyyy-MM-dd")', 0, '@cellId', '@(row.HoTen.Replace("'", "\\'"))');"
-                                                                                    title="Xóa ca nhanh (1 chạm)">
-                                                                                <i class="bi bi-x-circle-fill text-danger text-opacity-75"></i>
+                                                                                    title="Xóa ca nhanh">
+                                                                                <i class="bi bi-x-circle-fill text-danger"></i>
                                                                             </button>
                                                                         }
                                                                         else if (shift.IsCheckedIn)
                                                                         {
-                                                                            <span class="badge bg-success-subtle text-success border border-success border-opacity-25 p-1 flex-shrink-0 rounded-circle"
-                                                                                  title="Đã quẹt thẻ chấm công thực tế (Khóa không thể xóa)">
-                                                                                <i class="bi bi-fingerprint" style="font-size: 0.7rem;"></i>
+                                                                            <span class="text-success flex-shrink-0" title="Đã quẹt thẻ chấm công (Đã khóa)">
+                                                                                <i class="bi bi-fingerprint" style="font-size: 0.72rem;"></i>
                                                                             </span>
                                                                         }
                                                                         else
                                                                         {
                                                                             <span class="text-muted p-0 flex-shrink-0" title="Ca quá khứ (Đã khóa)">
-                                                                                <i class="bi bi-lock-fill text-secondary opacity-50" style="font-size: 0.7rem;"></i>
+                                                                                <i class="bi bi-lock-fill text-secondary opacity-50" style="font-size: 0.68rem;"></i>
                                                                             </span>
                                                                         }
                                                                     </div>
 
-                                                                    <div class="small opacity-85 font-monospace" style="font-size: 0.65rem;">
-                                                                        @shift.GioBatDau.ToString("HH:mm") - @shift.GioKetThuc.ToString("HH:mm")
+                                                                    <div class="shift-pill-time small opacity-75 font-monospace" style="font-size: 0.66rem;">
+                                                                        @shift.GioBatDau.ToString("HH:mm")–@shift.GioKetThuc.ToString("HH:mm")@(isNight ? " · +30%" : "")
                                                                     </div>
-
-                                                                    @if (isNight)
-                                                                    {
-                                                                        <span class="badge bg-warning text-dark px-1 mt-1" style="font-size: 0.55rem;">+30% đêm</span>
-                                                                    }
                                                                     @if (shift.CoTangCa)
                                                                     {
                                                                         <span class="badge bg-danger text-white border border-danger px-1.5 py-0.5 mt-1 ms-1 fw-bold" style="font-size: 0.7rem; line-height: 1.1;" title="Tăng ca: +@shift.GioTangCaDuKien.ToString("0.#")h. @shift.GhiChuOt">
@@ -3328,6 +3449,12 @@
             weekFilter.classList.toggle('d-flex', mode === 'matrix');
         }
 
+        const paletteWrap = document.getElementById('quickShiftPaletteWrap');
+        if (paletteWrap) {
+            paletteWrap.classList.toggle('d-none', mode !== 'matrix' && mode !== 'calendar');
+            paletteWrap.classList.toggle('d-flex', mode === 'matrix' || mode === 'calendar');
+        }
+
         localStorage.setItem('overtime_phanca_active_tab', mode);
         localStorage.setItem('overtime_phanca_view_mode', mode);
     }
@@ -3404,7 +3531,34 @@
         });
     }
 
-    // 4. Thu gọn / Mở rộng nhóm Phòng Ban trong Ma Trận
+    // 4. Thu gọn / Mở rộng nhóm Phòng Ban trong Ma Trận + Tiện ích mật độ & thu gọn toàn bộ
+    let allDeptsCollapsed = false;
+    function toggleAllDepts() {
+        allDeptsCollapsed = !allDeptsCollapsed;
+        document.querySelectorAll('.dept-group-header').forEach(header => {
+            const deptId = header.getAttribute('data-phongban-id');
+            if (!deptId) return;
+            document.querySelectorAll('.dept-child-' + deptId).forEach(r => r.classList.toggle('d-none', allDeptsCollapsed));
+            const icon = document.getElementById('chevron-dept-' + deptId);
+            if (icon) icon.className = allDeptsCollapsed ? 'bi bi-chevron-right text-muted' : 'bi bi-chevron-down text-primary';
+        });
+        const btn = document.getElementById('btnToggleAllDepts');
+        if (btn) {
+            btn.innerHTML = allDeptsCollapsed
+                ? '<i class="bi bi-arrows-expand me-1"></i>Mở rộng bộ phận'
+                : '<i class="bi bi-arrows-collapse me-1"></i>Thu gọn bộ phận';
+        }
+        if (!allDeptsCollapsed) applyFiltersInPlace();
+    }
+
+    function setMatrixDensity(isCompact) {
+        const container = document.getElementById('viewMatrixContainer');
+        if (container) container.classList.toggle('matrix-compact', !!isCompact);
+        document.getElementById('btnMatrixDensityNormal')?.classList.toggle('active', !isCompact);
+        document.getElementById('btnMatrixDensityCompact')?.classList.toggle('active', !!isCompact);
+        localStorage.setItem('overtime_phanca_matrix_compact', isCompact ? '1' : '0');
+    }
+
     function toggleDeptCollapse(deptId) {
         const rows = document.querySelectorAll('.dept-child-' + deptId);
         const icon = document.getElementById('chevron-dept-' + deptId);
@@ -3433,6 +3587,7 @@
         const keyword = (document.getElementById('filterKeyword')?.value || '').trim().toLowerCase();
         const pbVal = document.getElementById('filterPhongBan')?.value || '';
         const caVal = document.getElementById('filterCa')?.value || '';
+        const onlyScheduled = !!document.getElementById('toggleOnlyScheduled')?.checked;
 
         // ==========================================
         // CỤM 1: MA TRẬN PHÂN CA TUẦN
@@ -3443,17 +3598,22 @@
             const rowPb = row.getAttribute('data-phongban-id') || '';
             const rowName = row.getAttribute('data-emp-name') || '';
             const rowId = row.getAttribute('data-emp-id') || '';
+            const hasShiftPills = row.querySelectorAll('.shift-pill').length > 0;
 
             const matchPb = !pbVal || rowPb === pbVal;
             const matchKw = !keyword || rowName.includes(keyword) || rowId.includes(keyword);
+            const matchScheduled = !onlyScheduled || hasShiftPills;
 
-            if (matchPb && matchKw) {
+            if (matchPb && matchKw && matchScheduled) {
                 row.classList.remove('d-none');
                 visibleMatrixEmpCount++;
             } else {
                 row.classList.add('d-none');
             }
         });
+
+        const badgeCount = document.getElementById('badgeMatrixCount');
+        if (badgeCount) badgeCount.textContent = `${visibleMatrixEmpCount} nhân sự`;
 
         // Ẩn/hiện tiêu đề phòng ban trong Ma Trận nếu tất cả nhân viên bị ẩn
         document.querySelectorAll('.dept-group-header').forEach(header => {
@@ -4691,17 +4851,25 @@
             }
         }
 
+        const matrixContainer = document.getElementById('viewMatrixContainer');
+        if (matrixContainer) {
+            matrixContainer.classList.toggle('matrix-paint-active', caId !== null);
+        }
+
         const badge = document.getElementById('quickModeStatusBadge');
         if (badge) {
             if (caId === null) {
-                badge.className = 'badge bg-light text-secondary border rounded-pill px-3 py-1 small';
-                badge.innerHTML = '<i class="bi bi-shield-check text-success me-1"></i> Đang ở Chế độ xem &bull; Chọn một ca nếu muốn gán nhanh';
+                badge.className = 'phanca-quick-status-slot bg-light text-secondary border';
+                badge.innerHTML = '<i class="bi bi-shield-check text-success"></i><span>Chế độ chỉ xem</span>';
+                badge.title = 'Đang ở chế độ chỉ xem an toàn';
             } else if (caId === 0) {
-                badge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-1 small';
-                badge.innerHTML = '<i class="bi bi-eraser-fill me-1"></i> Chế độ: <strong>Xóa ca</strong> &bull; Nhấp vào ô ngày để hủy ca (Bấm lại để tắt)';
+                badge.className = 'phanca-quick-status-slot bg-danger-subtle text-danger border border-danger-subtle';
+                badge.innerHTML = '<i class="bi bi-eraser-fill"></i><span>Xóa ca · bấm ô</span>';
+                badge.title = 'Chế độ xóa ca: bấm vào ô lịch để hủy ca (bấm lại để tắt)';
             } else {
-                badge.className = 'badge bg-primary-subtle text-primary border rounded-pill px-3 py-1 small';
-                badge.innerHTML = `<i class="bi bi-lightning-charge-fill text-warning me-1"></i> Đang chọn: <strong>${currentQuickShiftName}</strong> &bull; Nhấp vào ô lịch để gán (Bấm lại để tắt)`;
+                badge.className = 'phanca-quick-status-slot bg-primary-subtle text-primary border border-primary-subtle';
+                badge.innerHTML = `<i class="bi bi-lightning-charge-fill text-warning"></i><span>Gán: ${escapeShiftHtml(currentQuickShiftName)}</span>`;
+                badge.title = `Đang chọn ${currentQuickShiftName} (${currentQuickShiftHours}): bấm vào ô lịch để gán`;
             }
         }
     }
@@ -4862,42 +5030,21 @@
             }
         }
 
-        // 3. Cập nhật Banner cảnh báo thiếu định biên tuần ở đầu trang (thêm / cập nhật số liệu / ẩn hoàn toàn khi đã đủ!)
+        // 3. Cập nhật dải cảnh báo thiếu định biên gọn 1 dòng ở đầu trang
         const bannerHost = document.getElementById('weeklyStaffingShortageContainer');
         if (bannerHost) {
-            const isScoped = !!snapshot.isScoped;
             const weekLabel = snapshot.weekLabel || bannerHost.dataset.weekLabel || '';
 
             if (scopedList.length === 0) {
                 bannerHost.innerHTML = '';
             } else {
-                const headline = isScoped
-                    ? `Bộ phận của bạn còn ${scopedList.length} vị trí chưa đạt định biên (thiếu ${missingHeads} lượt người) tuần ${weekLabel}:`
-                    : `Toàn khách sạn còn ${scopedList.length} vị trí chưa đạt định biên (thiếu ${missingHeads} lượt người) tuần ${weekLabel} (chưa thể công bố lịch):`;
-                const chips = scopedList.slice(0, 4)
-                    .map(item => `<span class="badge bg-white text-danger border border-danger-subtle fw-semibold" style="font-size: 0.7rem;">${escapeShiftHtml(item)}</span>`)
-                    .join('');
-                const moreChip = scopedList.length > 4
-                    ? `<span class="badge bg-danger text-white fw-semibold" style="font-size: 0.7rem;">+${scopedList.length - 4} vị trí khác</span>`
-                    : '';
-                const mgrNote = isScoped
-                    ? `<div class="text-muted mt-1" style="font-size: 0.72rem;">Lưu ý: Nếu còn thiếu định biên khi đóng cổng (15:00 Thứ Bảy), HR sẽ không thể công bố lịch tuần. Hãy phân bổ thêm ca hoặc báo HR điều phối hỗ trợ.</div>`
-                    : '';
-
+                const tooltip = escapeShiftHtml(scopedList.slice(0, 6).join(' • '));
                 bannerHost.innerHTML = `
-                    <div class="alert border-0 rounded-3 shadow-2xs py-2 px-3 mt-2 mb-1 d-flex flex-wrap align-items-center justify-content-between gap-2"
-                         style="background: #fef2f2; border-left: 4px solid #dc2626 !important; color: #991b1b; font-size: 0.78rem;">
-                        <div class="d-flex align-items-start gap-2">
-                            <i class="bi bi-exclamation-octagon-fill text-danger fs-6 mt-0.5 flex-shrink-0"></i>
-                            <div>
-                                <div class="fw-bold">${escapeShiftHtml(headline)}</div>
-                                <div class="d-flex flex-wrap gap-1 mt-1">${chips}${moreChip}</div>
-                                ${mgrNote}
-                            </div>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-bold flex-shrink-0"
-                                data-bs-toggle="modal" data-bs-target="#modalDinhBien" style="font-size: 0.73rem;">
-                            <i class="bi bi-people-fill me-1"></i> Đối chiếu định biên
+                    <div class="phanca-alert-pill phanca-alert-pill--danger" title="${tooltip}">
+                        <i class="bi bi-exclamation-octagon-fill text-danger"></i>
+                        <span>Thiếu định biên: <strong>${scopedList.length} vị trí</strong> (${missingHeads} lượt · ${escapeShiftHtml(weekLabel)})</span>
+                        <button type="button" class="phanca-alert-pill-link" data-bs-toggle="modal" data-bs-target="#modalDinhBien">
+                            Đối chiếu <i class="bi bi-arrow-right"></i>
                         </button>
                     </div>`;
             }
@@ -5159,6 +5306,8 @@
        ========================================================================= */
     let dinhBienMode = 'nen';
     let currentDinhBienDate = '@Model.DinhBien.Ngay.ToString("yyyy-MM-dd")';
+    let activeDinhBienDeptId = 'all';
+    let onlyConfiguredNorms = false;
 
     function dinhBienOriginalValue(input) {
         // Ở chế độ ngày, ô chưa có dòng riêng hiển thị số của mức nền — đó là giá
@@ -5168,42 +5317,235 @@
         return dinhBienMode === 'nen' ? mucNen : (mucNgay > 0 ? mucNgay : mucNen);
     }
 
+    function getDinhBienCellEffectiveValue(cell) {
+        const input = cell.querySelector('.dinh-bien-input');
+        if (input) {
+            const parsed = parseInt(input.value || '0', 10);
+            return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+        }
+        const mucNen = parseInt(cell.dataset.mucNen || '0', 10);
+        const mucNgay = parseInt(cell.dataset.mucNgay || '0', 10);
+        return dinhBienMode === 'nen' ? mucNen : (mucNgay > 0 ? mucNgay : mucNen);
+    }
+
+    function updateDinhBienCellVisual(cell, val) {
+        const mucNen = parseInt(cell.dataset.mucNen || '0', 10);
+        const hienCo = parseInt(cell.dataset.hienCo || '0', 10);
+        const input = cell.querySelector('.dinh-bien-input');
+        const badge = cell.querySelector('.dinh-bien-day-badge');
+        const isDayOverride = dinhBienMode === 'ngay' && val > 0 && val !== mucNen;
+
+        if (input) {
+            input.classList.toggle('has-day-override', isDayOverride);
+        }
+        if (badge) {
+            badge.classList.toggle('d-none', !isDayOverride);
+            if (isDayOverride) {
+                badge.textContent = mucNen > 0 ? ('riêng · chuẩn ' + mucNen) : 'riêng';
+                badge.title = mucNen > 0
+                    ? ('Định biên riêng theo ngày (Mức chuẩn: ' + mucNen + ')')
+                    : 'Định biên riêng theo ngày';
+            }
+        }
+
+        const countSpan = cell.querySelector('.dinh-bien-hien-co');
+        if (countSpan) {
+            if (val > 0 && hienCo >= val) {
+                countSpan.className = 'badge rounded-pill px-1.5 py-0.5 bg-success-subtle text-success border border-success-subtle dinh-bien-hien-co d-inline-flex align-items-center gap-0.5';
+                countSpan.innerHTML = '<i class="bi bi-check-circle-fill"></i> Đủ (' + hienCo + '/' + val + ')';
+                countSpan.title = 'Đã đủ định biên (' + hienCo + '/' + val + ')';
+            } else if (val > 0 && hienCo < val) {
+                countSpan.className = 'badge rounded-pill px-1.5 py-0.5 bg-danger-subtle text-danger border border-danger-subtle dinh-bien-hien-co d-inline-flex align-items-center gap-0.5';
+                countSpan.innerHTML = '<i class="bi bi-exclamation-triangle-fill"></i> Thiếu ' + (val - hienCo) + ' (' + hienCo + '/' + val + ')';
+                countSpan.title = 'Thiếu ' + (val - hienCo) + ' người (hiện có ' + hienCo + '/' + val + ')';
+            } else {
+                countSpan.className = 'badge rounded-pill px-1.5 py-0.5 bg-light text-muted border dinh-bien-hien-co';
+                countSpan.textContent = 'Có ' + hienCo;
+                countSpan.title = 'Chưa đặt định biên · Hiện có ' + hienCo + ' người trực';
+            }
+        }
+    }
+
+    function updateDinhBienRowCapacity(row) {
+        if (!row) return;
+        const quanSo = parseInt(row.dataset.quanSo || '0', 10);
+        let rowTotal = 0;
+        const cells = row.querySelectorAll('.dinh-bien-cell');
+        cells.forEach(function (cell) {
+            rowTotal += getDinhBienCellEffectiveValue(cell);
+        });
+
+        const isOver = rowTotal > 0 && rowTotal > quanSo;
+        cells.forEach(function (cell) {
+            const input = cell.querySelector('.dinh-bien-input');
+            if (!input) return;
+            const v = getDinhBienCellEffectiveValue(cell);
+            input.classList.toggle('is-over-capacity', isOver && v > 0);
+        });
+
+        const totalBadge = row.querySelector('.dinh-bien-row-total-badge');
+        if (totalBadge) {
+            if (rowTotal <= 0) {
+                totalBadge.className = 'badge rounded-pill px-2 py-0.5 dinh-bien-row-total-badge d-none';
+            } else if (isOver) {
+                totalBadge.className = 'badge rounded-pill px-2 py-0.5 dinh-bien-row-total-badge bg-danger-subtle text-danger border border-danger-subtle';
+                totalBadge.textContent = 'Định mức/ngày: ' + rowTotal + '/' + quanSo + ' · Vượt quân số';
+                totalBadge.title = 'Tổng định biên cả ngày (' + rowTotal + ') vượt quá quân số khả dụng (' + quanSo + ' NV)';
+            } else {
+                totalBadge.className = 'badge rounded-pill px-2 py-0.5 dinh-bien-row-total-badge bg-primary-subtle text-primary border border-primary-subtle';
+                totalBadge.textContent = 'Định mức/ngày: ' + rowTotal + '/' + quanSo;
+                totalBadge.title = 'Tổng định biên 3 ca trong ngày (' + rowTotal + ') / quân số khả dụng (' + quanSo + ' NV)';
+            }
+        }
+    }
+
+    function updateDinhBienSummaryStrip() {
+        const form = document.getElementById('formDinhBien');
+        const dateStr = form ? form.dataset.ngay : currentDinhBienDate;
+        const shortDate = dateStr ? dateStr.split('-').slice(1).reverse().join('/') : '';
+
+        let visibleRows = 0;
+        const visibleDepts = new Set();
+        let totalCells = 0;
+        let configuredCells = 0;
+        let overrideCells = 0;
+        let totalQuota = 0;
+        let totalScheduled = 0;
+        let totalShortage = 0;
+        let shortageSlots = 0;
+
+        document.querySelectorAll('#tableDinhBienMatrix tr.dinh-bien-row').forEach(function (row) {
+            if (row.style.display === 'none') return;
+            visibleRows++;
+            visibleDepts.add(row.dataset.deptId || '');
+            row.querySelectorAll('.dinh-bien-cell').forEach(function (cell) {
+                totalCells++;
+                const mucNen = parseInt(cell.dataset.mucNen || '0', 10);
+                const hienCo = parseInt(cell.dataset.hienCo || '0', 10);
+                const val = getDinhBienCellEffectiveValue(cell);
+                totalScheduled += hienCo;
+                if (val > 0) {
+                    configuredCells++;
+                    totalQuota += val;
+                    if (dinhBienMode === 'ngay' && val !== mucNen) overrideCells++;
+                    if (hienCo < val) {
+                        shortageSlots++;
+                        totalShortage += (val - hienCo);
+                    }
+                }
+            });
+        });
+
+        const elPos = document.getElementById('dbKpiPositions');
+        const elDepts = document.getElementById('dbKpiDepts');
+        const elCfg = document.getElementById('dbKpiConfigured');
+        const elCfgSub = document.getElementById('dbKpiConfiguredSub');
+        const elQuota = document.getElementById('dbKpiTotalQuota');
+        const elSched = document.getElementById('dbKpiTotalScheduled');
+        const elDateLbl = document.getElementById('dbKpiDateLabel');
+        const elShort = document.getElementById('dbKpiShortage');
+        const elShortSub = document.getElementById('dbKpiShortageSub');
+        const elCard = document.getElementById('dbKpiStatusCard');
+
+        if (elPos) elPos.textContent = visibleRows + ' vị trí';
+        if (elDepts) {
+            elDepts.textContent = activeDinhBienDeptId === 'all'
+                ? (visibleDepts.size + ' bộ phận xoay ca 24/7')
+                : 'Đang lọc theo 1 bộ phận';
+        }
+        if (elCfg) elCfg.textContent = configuredCells + ' / ' + totalCells + ' ô';
+        if (elCfgSub) {
+            elCfgSub.textContent = dinhBienMode === 'ngay'
+                ? (overrideCells > 0 ? (overrideCells + ' ô điều chỉnh riêng ngày ' + shortDate) : ('Chưa có ô riêng ngày ' + shortDate))
+                : 'Mức chuẩn áp dụng mọi ngày';
+        }
+        if (elQuota) elQuota.textContent = totalQuota + ' lượt';
+        if (elSched) elSched.textContent = 'Đã xếp ' + totalScheduled + ' lượt ngày ' + shortDate;
+        if (elDateLbl) elDateLbl.textContent = shortDate;
+
+        if (elCard && elShort && elShortSub) {
+            elCard.classList.remove('is-danger', 'is-ok');
+            if (configuredCells === 0) {
+                elShort.textContent = 'Chưa đặt mức';
+                elShortSub.textContent = 'Nhập số người tối thiểu vào các ô ca';
+            } else if (totalShortage > 0) {
+                elCard.classList.add('is-danger');
+                elShort.textContent = 'Thiếu ' + totalShortage + ' người';
+                elShortSub.textContent = shortageSlots + ' ô ca chưa đạt định biên';
+            } else {
+                elCard.classList.add('is-ok');
+                elShort.textContent = 'Đủ 100%';
+                elShortSub.textContent = 'Đáp ứng đủ ' + configuredCells + ' ô đã cấu hình';
+            }
+        }
+    }
+
+    function applyDinhBienRowVisibility() {
+        const visibleByDept = new Map();
+        document.querySelectorAll('#tableDinhBienMatrix tr.dinh-bien-row').forEach(function (row) {
+            const deptId = row.dataset.deptId || '';
+            const matchDept = activeDinhBienDeptId === 'all' || deptId === activeDinhBienDeptId;
+            let matchConfigured = true;
+            if (onlyConfiguredNorms) {
+                matchConfigured = false;
+                row.querySelectorAll('.dinh-bien-cell').forEach(function (cell) {
+                    if (getDinhBienCellEffectiveValue(cell) > 0) matchConfigured = true;
+                });
+            }
+            const show = matchDept && matchConfigured;
+            row.style.display = show ? '' : 'none';
+            if (show) {
+                visibleByDept.set(deptId, (visibleByDept.get(deptId) || 0) + 1);
+            }
+        });
+
+        document.querySelectorAll('#tableDinhBienMatrix tr.dinh-bien-dept-header-row').forEach(function (hdr) {
+            const deptId = hdr.dataset.deptId || '';
+            hdr.style.display = (visibleByDept.get(deptId) || 0) > 0 ? '' : 'none';
+        });
+
+        updateDinhBienSummaryStrip();
+    }
+
+    function toggleDinhBienConfiguredOnly(checked) {
+        onlyConfiguredNorms = !!checked;
+        applyDinhBienRowVisibility();
+        renderDayDemandAlerts();
+    }
+
+    function updateDinhBienCellBadge(input) {
+        if (!input) return;
+        const cell = input.closest('.dinh-bien-cell');
+        const row = input.closest('.dinh-bien-row');
+        const val = parseInt(input.value || '0', 10) || 0;
+        if (cell) updateDinhBienCellVisual(cell, val);
+        if (row) updateDinhBienRowCapacity(row);
+        updateDinhBienSummaryStrip();
+        updateDinhBienFooter();
+        renderDayDemandAlerts();
+    }
+
     function renderDinhBienGrid() {
         document.querySelectorAll('.dinh-bien-cell').forEach(function (cell) {
             const input = cell.querySelector('.dinh-bien-input');
             const numSpan = cell.querySelector('.dinh-bien-display-num');
             const mucNen = parseInt(cell.dataset.mucNen || '0', 10);
             const mucNgay = parseInt(cell.dataset.mucNgay || '0', 10);
-            const hienCo = parseInt(cell.dataset.hienCo || '0', 10);
 
             const val = dinhBienMode === 'nen' ? mucNen : (mucNgay > 0 ? mucNgay : mucNen);
 
             if (input) {
-                input.value = val || '';
+                input.value = val > 0 ? val : '';
             }
             if (numSpan) {
                 numSpan.textContent = val > 0 ? val : '—';
             }
 
-            // Cập nhật badge so sánh nhân sự
-            const countSpan = cell.querySelector('.dinh-bien-hien-co');
-            if (countSpan) {
-                if (val > 0 && hienCo >= val) {
-                    countSpan.className = 'badge rounded-pill px-1.5 py-0.5 bg-success-subtle text-success border border-success-subtle dinh-bien-hien-co d-inline-flex align-items-center gap-0.5';
-                    countSpan.innerHTML = '<i class="bi bi-check-circle-fill"></i> Có ' + hienCo;
-                    countSpan.title = 'Đã đủ định biên (' + hienCo + '/' + val + ')';
-                } else if (val > 0 && hienCo < val) {
-                    countSpan.className = 'badge rounded-pill px-1.5 py-0.5 bg-danger-subtle text-danger border border-danger-subtle dinh-bien-hien-co d-inline-flex align-items-center gap-0.5';
-                    countSpan.innerHTML = '<i class="bi bi-exclamation-triangle-fill"></i> Cần thêm ' + (val - hienCo);
-                    countSpan.title = 'Thiếu ' + (val - hienCo) + ' người (hiện có ' + hienCo + '/' + val + ')';
-                } else {
-                    countSpan.className = 'badge rounded-pill px-1.5 py-0.5 bg-light text-muted border dinh-bien-hien-co';
-                    countSpan.textContent = 'Có ' + hienCo;
-                    countSpan.title = 'Hiện có ' + hienCo + ' người trực';
-                }
-            }
+            updateDinhBienCellVisual(cell, val);
         });
 
+        document.querySelectorAll('#tableDinhBienMatrix tr.dinh-bien-row').forEach(updateDinhBienRowCapacity);
+        applyDinhBienRowVisibility();
         updateDinhBienFooter();
         renderDayDemandAlerts();
     }
@@ -5250,15 +5592,19 @@
         let totalShortage = 0;
 
         document.querySelectorAll('.dinh-bien-cell').forEach(function (cell) {
+            const row = cell.closest('.dinh-bien-row');
+            if (row && activeDinhBienDeptId !== 'all' && row.dataset.deptId !== activeDinhBienDeptId) {
+                return;
+            }
             const tenCa = cell.dataset.tenCa || 'Ca trực';
             const tenChucVu = cell.dataset.tenChucVu || '';
             const tenPhongBan = cell.dataset.tenPhongBan || '';
             const mucNen = parseInt(cell.dataset.mucNen || '0', 10);
-            const mucNgay = parseInt(cell.dataset.mucNgay || '0', 10);
             const hienCo = parseInt(cell.dataset.hienCo || '0', 10);
+            const mucHienTai = getDinhBienCellEffectiveValue(cell);
+            const mucNgay = dinhBienMode === 'ngay' && mucHienTai !== mucNen ? mucHienTai : parseInt(cell.dataset.mucNgay || '0', 10);
 
-            const mucHienTai = mucNgay > 0 ? mucNgay : mucNen;
-            const isBoosted = mucNgay > 0 && mucNgay > mucNen;
+            const isBoosted = mucHienTai > 0 && mucHienTai > mucNen;
             const shortage = Math.max(0, mucHienTai - hienCo);
 
             if (shortage > 0 && mucHienTai > 0) {
@@ -5398,12 +5744,19 @@
         const form = document.getElementById('formDinhBien');
         const dateStr = form ? form.dataset.ngay : currentDinhBienDate;
 
+        let changedCount = 0;
+        document.querySelectorAll('.dinh-bien-input').forEach(function (input) {
+            const cur = parseInt(input.value || '0', 10) || 0;
+            if (cur !== dinhBienOriginalValue(input)) changedCount++;
+        });
+        const changeSuffix = changedCount > 0 ? (' (' + changedCount + ' thay đổi)') : '';
+
         if (dinhBienMode === 'nen') {
-            if (btnSaveText) btnSaveText.textContent = 'Lưu định biên chung (Mọi ngày)';
+            if (btnSaveText) btnSaveText.textContent = 'Lưu định biên chung' + changeSuffix;
             if (footerSummary) footerSummary.innerHTML = '<i class="bi bi-info-circle text-primary me-1"></i>Đang ở chế độ <strong>Mức Chuẩn Chung</strong> — áp dụng cho tất cả các ngày bình thường.';
         } else {
             const formattedDate = dateStr ? dateStr.split('-').reverse().join('/') : '';
-            if (btnSaveText) btnSaveText.textContent = 'Lưu định biên ngày ' + formattedDate;
+            if (btnSaveText) btnSaveText.textContent = 'Lưu định biên ngày ' + formattedDate + changeSuffix;
             if (footerSummary) footerSummary.innerHTML = '<i class="bi bi-calendar-check text-warning me-1"></i>Đang ở chế độ <strong>Mức Riêng Ngày ' + formattedDate + '</strong> — chỉ lưu phần chênh lệch so với mức chuẩn.';
         }
     }
@@ -5578,6 +5931,20 @@
                     hienCoMap.set(key, item.soLuong);
                 });
 
+                const quanSoMap = new Map();
+                (data.quanSoKhaDung || []).forEach(item => {
+                    const key = `${item.maChucVu}_${item.maPhongBan ?? ''}`;
+                    quanSoMap.set(key, item.soLuong);
+                });
+
+                document.querySelectorAll('#tableDinhBienMatrix tr.dinh-bien-row').forEach(function (row) {
+                    const key = `${row.dataset.maChucVu}_${row.dataset.maPhongBan ?? ''}`;
+                    const qs = quanSoMap.has(key) ? quanSoMap.get(key) : 0;
+                    row.dataset.quanSo = qs;
+                    const qsNum = row.querySelector('.db-quanso-num');
+                    if (qsNum) qsNum.textContent = qs;
+                });
+
                 document.querySelectorAll('.dinh-bien-cell').forEach(function (cell) {
                     const key = `${cell.dataset.maCa}_${cell.dataset.maChucVu}_${cell.dataset.maPhongBan ?? ''}`;
                     const mucNgay = dayOverridesMap.has(key) ? dayOverridesMap.get(key) : 0;
@@ -5587,16 +5954,11 @@
                     cell.dataset.coRiengNgay = mucNgay > 0 ? '1' : '0';
                     cell.dataset.hienCo = hienCo;
 
-                    // Cập nhật badge riêng
-                    const badge = cell.querySelector('.dinh-bien-day-badge');
-                    if (badge) badge.classList.toggle('d-none', mucNgay <= 0);
-
                     const input = cell.querySelector('.dinh-bien-input');
                     if (input) {
                         input.dataset.mucNgay = mucNgay;
                         input.dataset.coRiengNgay = mucNgay > 0 ? '1' : '0';
                         input.dataset.hienCo = hienCo;
-                        input.classList.toggle('has-day-override', mucNgay > 0);
                     }
                 });
             }
@@ -5609,22 +5971,17 @@
     }
 
     function filterDinhBienDepartment(deptId, btnEl) {
+        activeDinhBienDeptId = deptId || 'all';
         document.querySelectorAll('.dinh-bien-dept-btn').forEach(function (b) {
-            const isMatch = b.dataset.deptId === deptId;
+            const isMatch = b.dataset.deptId === activeDinhBienDeptId;
             b.classList.toggle('btn-primary', isMatch);
             b.classList.toggle('active', isMatch);
             b.classList.toggle('shadow-xs', isMatch);
             b.classList.toggle('btn-outline-secondary', !isMatch);
         });
 
-        document.querySelectorAll('.dinh-bien-dept-header-row, .dinh-bien-row').forEach(function (row) {
-            const rowDept = row.dataset.deptId;
-            if (deptId === 'all' || rowDept === deptId) {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
-        });
+        applyDinhBienRowVisibility();
+        renderDayDemandAlerts();
     }
 
     function submitDinhBien(event) {

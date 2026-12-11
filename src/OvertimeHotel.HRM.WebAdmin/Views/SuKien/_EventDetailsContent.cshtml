@@ -8,24 +8,37 @@
     var startTime = HotelEventRules.Local(item.NgayBatDau).ToString("HH:mm");
 }
 <div class="events-page event-details-content p-0" data-event-details data-event-id="@item.MaDuAn" data-event-name="@item.TenDuAn" data-event-time="@startTime" data-event-type="@typeLabel" data-event-type-code="@item.LoaiDuAn" data-event-count="@employeeCount" data-event-status="@item.TrangThai" data-event-status-label="@statusLabel" data-active-section="@Model.Tab">
-    <div class="event-page-heading">
-        <div>
-            <span class="event-eyebrow">SK-@item.MaDuAn.ToString("D4") · @HotelEventRules.TypeLabels.GetValueOrDefault(item.LoaiDuAn, item.LoaiDuAn)</span>
-            <h2>@item.TenDuAn</h2>
-            <p><i class="bi bi-geo-alt" aria-hidden="true"></i> @HotelEventRules.VenueLabel(item.DiaDiem) · @HotelEventRules.Local(item.NgayBatDau).ToString("dd/MM/yyyy HH:mm") – @HotelEventRules.Local(item.NgayKetThuc).ToString("dd/MM/yyyy HH:mm") · <i class="bi bi-person-badge" aria-hidden="true"></i> HR: @(item.NguoiQuanLy?.HoTen ?? "chưa phân công")</p>
+    <div class="event-page-heading event-details-hero">
+        <div class="event-details-hero-top">
+            <span class="event-eyebrow event-code-badge">SK-@item.MaDuAn.ToString("D4") · @typeLabel</span>
+            <div class="event-details-hero-actions">
+                <span class="event-status event-status-@item.TrangThai">@statusLabel</span>
+                @if (Model.CanEdit)
+                {
+                    <a class="event-secondary-button" data-event-edit-link asp-action="Edit" asp-route-id="@item.MaDuAn" asp-route-returnYear="@Model.ReturnYear" asp-route-returnMonth="@Model.ReturnMonth" asp-route-returnDate="@Model.ReturnDate.ToString("yyyy-MM-dd")"><i class="bi bi-pencil" aria-hidden="true"></i> Chỉnh sửa</a>
+                }
+                @if (Model.CanManage)
+                {
+                    <button type="button" class="event-danger-button" data-risk-toggle title="Mở vùng thao tác rủi ro: hủy hoặc dừng sự kiện">
+                        <i class="bi bi-slash-circle-fill" aria-hidden="true"></i> Hủy / Dừng sự kiện
+                    </button>
+                }
+            </div>
         </div>
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            <span class="event-status event-status-@item.TrangThai">@statusLabel</span>
-            @if (Model.CanEdit)
-            {
-                <a class="event-secondary-button" data-event-edit-link asp-action="Edit" asp-route-id="@item.MaDuAn" asp-route-returnYear="@Model.ReturnYear" asp-route-returnMonth="@Model.ReturnMonth" asp-route-returnDate="@Model.ReturnDate.ToString("yyyy-MM-dd")"><i class="bi bi-pencil" aria-hidden="true"></i> Chỉnh sửa</a>
-            }
-            @if (Model.CanManage)
-            {
-                <button type="button" class="event-danger-button" data-risk-toggle title="Mở vùng thao tác rủi ro: hủy hoặc dừng sự kiện">
-                    <i class="bi bi-slash-circle-fill" aria-hidden="true"></i> Hủy / Dừng sự kiện
-                </button>
-            }
+        <h2>@item.TenDuAn</h2>
+        <div class="event-detail-meta-strip">
+            <span class="event-detail-meta-item">
+                <i class="bi bi-calendar3" aria-hidden="true"></i>
+                <span>@HotelEventRules.Local(item.NgayBatDau).ToString("dd/MM/yyyy HH:mm") – @HotelEventRules.Local(item.NgayKetThuc).ToString("dd/MM/yyyy HH:mm")</span>
+            </span>
+            <span class="event-detail-meta-item">
+                <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                <span>@HotelEventRules.VenueLabel(item.DiaDiem)</span>
+            </span>
+            <span class="event-detail-meta-item">
+                <i class="bi bi-person-badge" aria-hidden="true"></i>
+                <span>HR: @(item.NguoiQuanLy?.HoTen ?? "Chưa phân công")</span>
+            </span>
         </div>
     </div>
     @if ((ViewData["EventSuccess"] ?? TempData["Success"]) is string message)

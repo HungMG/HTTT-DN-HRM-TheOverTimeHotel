@@ -67,10 +67,19 @@
 
     var agendaPanel = document.getElementById('phancaAgendaPanel');
     if (!agendaPanel) return;
+    agendaPanel.setAttribute('data-selected-date', dateStr);
 
     var dateTitle = document.getElementById('agendaDateTitle');
     var dateSubtitle = document.getElementById('agendaDateSubtitle');
     var shiftsContainer = document.getElementById('agendaShiftsContainer');
+    var kpiStrip = document.getElementById('agendaShiftSummaryStrip');
+    var searchInput = document.getElementById('agendaSearchInput');
+    if (searchInput) searchInput.value = '';
+
+    // Kiểm tra ngày quá khứ theo giờ Việt Nam
+    var nowVn = new Date(Date.now() + 7 * 3600 * 1000);
+    var todayVnStr = nowVn.toISOString().slice(0, 10);
+    var isPastDate = dateStr < todayVnStr;
 
     // Format ngày hiển thị tiếng Việt chuẩn không phụ thuộc múi giờ
     var parts = dateStr.split('-');
@@ -119,30 +128,44 @@
       }
     }
 
-    // Cập nhật nút + Thêm Ca Trực trên tiêu đề Agenda sang ngày mới
+    // Cập nhật nút Thêm ca & nhãn Quá khứ
     var caList = data.caList || [];
-    var addMainShiftBtn = document.querySelector('.phanca-agenda-header button[onclick*="openAddShiftModalForDate"]');
+    var addMainShiftBtn = document.getElementById('btnAgendaAddMainShift');
+    var pastBadge = document.getElementById('badgeAgendaPastOnly');
     var caMacDinh = (caList.length > 0 && caList[0].maCa) ? caList[0].maCa : 0;
     if (addMainShiftBtn) {
       addMainShiftBtn.setAttribute('onclick', 'openAddShiftModalForDate(\'' + dateStr + '\', ' + caMacDinh + ')');
+      addMainShiftBtn.classList.toggle('d-none', isPastDate);
+    }
+    if (pastBadge) {
+      pastBadge.classList.toggle('d-none', !isPastDate);
     }
 
     if (!shiftsContainer) return;
 
+    var hasSmallShift = caList.some(function (ca) {
+      var c = dayShifts.filter(function (s) { return s.maCa === ca.maCa; }).length;
+      return c > 0 && c <= 8;
+    });
+    var firstNonEmptyCa = caList.find(function (ca) {
+      return dayShifts.some(function (s) { return s.maCa === ca.maCa; });
+    });
+
     var html = '';
-    var tongCaThieuTrongNgay = 0;
+    var kpiHtml = '';
     var isSelectedDate = dateStr === data.selectedDate;
     caList.forEach(function (ca) {
       var empsInCa = dayShifts.filter(function (s) { return s.maCa === ca.maCa; });
-      // Sắc thái lấy thẳng từ máy chủ (CaLamViec.SacThaiCa), không dò tên ca:
-      // tên ca là dữ liệu người dùng sửa được, dò chuỗi thì ca mới rơi vào
-      // nhánh mặc định và hiện màu ca đêm.
-      var dotClass = 'phanca-shift-dot-' + (ca.sacThai || 'morning');
-      var startCollapsed = isShiftCollapsed(ca.maCa, caList);
+      var kind = ca.sacThai || 'morning';
+      var dotClass = 'phanca-shift-dot-' + kind;
+      var autoExpand = hasSmallShift
+        ? (empsInCa.length > 0 && empsInCa.length <= 8)
+        : (firstNonEmptyCa && ca.maCa === firstNonEmptyCa.maCa);
+      var startCollapsed = isShiftCollapsed(ca.maCa, autoExpand);
 
-      // Kiểm tra đối chiếu định biên (PRD 3.5)
+      // Kiểm tra đối chiếu định biên (PRD 3.5 — chỉ áp dụng cho 3 ca xoay 24/7)
       var dinhBienList = [];
-      var rules = data.dinhBienRules || [];
+      var rules = ca.loaiCa === 'HANH_CHINH' ? [] : (data.dinhBienRules || []);
       rules.forEach(function (r) {
         var toiThieu = 0;
         if (isSelectedDate && r.mucNgayTheoCa && (r.mucNgayTheoCa[ca.maCa] !== undefined || r.mucNgayTheoCa[String(ca.maCa)] !== undefined)) {
@@ -171,15 +194,21 @@
       });
       var thieuList = dinhBienList.filter(function (d) { return d.conThieu > 0; });
       var tongConThieu = thieuList.reduce(function (sum, d) { return sum + d.conThieu; }, 0);
-      if (tongConThieu > 0) {
-        tongCaThieuTrongNgay++;
-      }
 
+      var cleanName = (ca.tenCa || '').split('(')[0].trim();
+      var shortName = cleanName.replace(/^Ca\s+/i, '').trim() || cleanName;
+      kpiHtml += '<button type="button" class="phanca-agenda-kpi-card" data-kind="' + escapeHtml(kind) + '" onclick="focusAgendaShiftCard(' + ca.maCa + ')" title="' + escapeHtml(ca.tenCa) + ': ' + empsInCa.length + ' nhân sự' + (tongConThieu > 0 ? ' (Thiếu ' + tongConThieu + ')' : '') + '">';
+      kpiHtml += '  <span class="phanca-agenda-kpi-name">' + escapeHtml(shortName) + '</span>';
+      kpiHtml += '  <span class="phanca-agenda-kpi-val"><span>' + empsInCa.length + '</span>' + (tongConThieu > 0 ? '<span class="phanca-agenda-kpi-short">-' + tongConThieu + '</span>' : '') + '</span>';
+      kpiHtml += '</button>';
+
+      var timeStr = (ca.gioBatDau && ca.gioKetThuc) ? (ca.gioBatDau + '–' + ca.gioKetThuc) : '';
       html += '<div class="phanca-agenda-shift-card' + (startCollapsed ? ' is-collapsed' : '') + '" data-ma-ca="' + ca.maCa + '">';
-      html += '  <div class="phanca-agenda-shift-header">';
-      html += '    <div class="phanca-agenda-shift-title phanca-agenda-shift-toggle" onclick="toggleAgendaShiftCard(this)" title="Bấm để thu gọn / mở rộng nhóm ca này">';
+      html += '  <div class="phanca-agenda-shift-header" role="button" tabindex="0" aria-expanded="' + (startCollapsed ? 'false' : 'true') + '" onclick="toggleAgendaShiftCard(this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleAgendaShiftCard(this);}" title="Bấm vào thanh để thu gọn hoặc mở rộng nhóm ca">';
+      html += '    <div class="phanca-agenda-shift-title">';
       html += '      <span class="' + dotClass + '"></span>';
       html += '      <span>' + escapeHtml(ca.tenCa) + '</span>';
+      if (timeStr) html += '      <span class="phanca-agenda-shift-time">' + escapeHtml(timeStr) + '</span>';
       html += '      <span class="badge bg-light text-dark border ms-1" style="font-size:10px;">' + empsInCa.length + ' NV</span>';
       if (tongConThieu > 0) {
         html += '      <span class="badge bg-danger ms-1" style="font-size:10px;" title="Thiếu ' + tongConThieu + ' người so với định biên tối thiểu">';
@@ -188,13 +217,12 @@
       }
       html += '    </div>';
       html += '    <div class="phanca-agenda-shift-actions">';
-      html += '      <button type="button" class="phanca-btn-add-to-shift" onclick="openAddShiftModalForDate(\'' + dateStr + '\', ' + ca.maCa + ')">';
-      html += '        <i class="bi bi-plus-lg me-1"></i>Thêm NV';
-      html += '      </button>';
-      html += '      <button type="button" class="phanca-agenda-collapse-btn" onclick="toggleAgendaShiftCard(this)"';
-      html += '              title="' + (startCollapsed ? 'Mở rộng' : 'Thu gọn') + ' nhóm ca này" aria-expanded="' + (startCollapsed ? 'false' : 'true') + '">';
-      html += '        <i class="bi bi-chevron-down"></i>';
-      html += '      </button>';
+      if (!isPastDate) {
+        html += '      <button type="button" class="phanca-btn-add-to-shift" onclick="event.stopPropagation(); openAddShiftModalForDate(\'' + dateStr + '\', ' + ca.maCa + ')">';
+        html += '        <i class="bi bi-plus-lg me-1"></i>Thêm NV';
+        html += '      </button>';
+      }
+      html += '      <i class="bi bi-chevron-down phanca-agenda-chevron" aria-hidden="true"></i>';
       html += '    </div>';
       html += '  </div>';
 
@@ -217,11 +245,15 @@
         empsInCa.forEach(function (emp) {
           var hasActiveContract = emp.hasActiveContract !== false;
           var itemClass = 'phanca-agenda-emp-item' + (!hasActiveContract ? ' has-issue' : '');
+          var nameTokens = (emp.hoTen || 'N').trim().split(/\s+/);
+          var initial = (nameTokens[nameTokens.length - 1] || 'N').charAt(0).toUpperCase();
+          var safeNameAttr = ((emp.hoTen || '') + ' ' + (emp.tenChucVu || '') + ' ' + (emp.tenPhongBan || '')).toLowerCase();
+          var avatarBg = getAvatarColor(emp);
 
-          html += '    <div class="' + itemClass + '" id="agenda-item-' + emp.maPhanCa + '">';
-          html += '      <div class="phanca-agenda-emp-info">';
-          html += '        <div class="phanca-agenda-avatar" style="background-color:' + getAvatarColor(emp) + ';">';
-          html += '          ' + escapeHtml((emp.hoTen || 'NV').slice(-1));
+          html += '    <div class="' + itemClass + '" id="agenda-item-' + emp.maPhanCa + '" data-agenda-emp-name="' + escapeHtml(safeNameAttr) + '">';
+          html += '      <div class="phanca-agenda-emp-info" style="cursor:pointer;" onclick="viewEmployeeSchedule(' + emp.maNhanVien + ', \'' + escapeJs(emp.hoTen || '') + '\', \'' + escapeJs(emp.tenPhongBan || '') + '\', \'' + escapeJs(emp.tenChucVu || '') + '\', \'' + escapeJs(avatarBg) + '\')" title="Bấm xem nhật ký chấm công & lịch ca">';
+          html += '        <div class="phanca-agenda-avatar" style="background-color:' + avatarBg + ';">';
+          html += '          ' + escapeHtml(initial);
           html += '        </div>';
           html += '        <div>';
           html += '          <div class="phanca-agenda-emp-name">';
@@ -233,9 +265,11 @@
           html += '          <div class="phanca-agenda-emp-role">' + escapeHtml(emp.tenChucVu || '') + ' · ' + escapeHtml(emp.tenPhongBan || '') + '</div>';
           html += '        </div>';
           html += '      </div>';
-          html += '      <button type="button" class="phanca-agenda-btn-remove" title="Hủy ca trực của nhân viên này" onclick="removeShiftFromAgenda(' + emp.maPhanCa + ', ' + emp.maNhanVien + ', \'' + dateStr + '\')">';
-          html += '        <i class="bi bi-x-lg"></i>';
-          html += '      </button>';
+          if (!isPastDate) {
+            html += '      <button type="button" class="phanca-agenda-btn-remove" title="Hủy ca trực của nhân viên này" onclick="removeShiftFromAgenda(' + emp.maPhanCa + ', ' + emp.maNhanVien + ', \'' + dateStr + '\')">';
+            html += '        <i class="bi bi-x-lg"></i>';
+            html += '      </button>';
+          }
           html += '    </div>';
         });
       }
@@ -243,22 +277,95 @@
       html += '</div>';
     });
 
+    if (kpiStrip) kpiStrip.innerHTML = kpiHtml;
     shiftsContainer.innerHTML = html;
+    syncAgendaToggleAllButton();
   }
 
-  // Toàn bộ các nhóm ca mặc định luôn thu lại (collapsed) gọn gàng theo yêu cầu trải nghiệm
-  function isDefaultExpandedShift(maCa, caList) {
-    return false;
-  }
-
-  // Ghi nhớ ca nào người dùng đã tự thu gọn / mở rộng, để khi nhật ký render lại
-  // (sau khi thêm hoặc hủy một ca trực) trạng thái không bị nhảy về mặc định.
+  // Ghi nhớ ca nào người dùng đã tự thu gọn / mở rộng
   var agendaCollapseState = {};
 
-  function isShiftCollapsed(maCa, caList) {
+  function isShiftCollapsed(maCa, defaultExpanded) {
     var saved = agendaCollapseState[maCa];
-    return saved === undefined ? !isDefaultExpandedShift(maCa, caList) : saved;
+    return saved === undefined ? !defaultExpanded : saved;
   }
+
+  function syncAgendaToggleAllButton() {
+    var btn = document.getElementById('btnAgendaToggleAll');
+    if (!btn) return;
+    var cards = document.querySelectorAll('#agendaShiftsContainer .phanca-agenda-shift-card');
+    var allExpanded = cards.length > 0 && Array.from(cards).every(function (c) { return !c.classList.contains('is-collapsed'); });
+    btn.innerHTML = allExpanded
+      ? '<i class="bi bi-arrows-collapse me-1"></i>Thu gọn'
+      : '<i class="bi bi-arrows-expand me-1"></i>Mở tất cả';
+  }
+
+  window.toggleAllAgendaShifts = function () {
+    var cards = document.querySelectorAll('#agendaShiftsContainer .phanca-agenda-shift-card');
+    var allExpanded = cards.length > 0 && Array.from(cards).every(function (c) { return !c.classList.contains('is-collapsed'); });
+    var targetCollapsed = allExpanded;
+    cards.forEach(function (card) {
+      card.classList.toggle('is-collapsed', targetCollapsed);
+      var maCa = card.getAttribute('data-ma-ca');
+      if (maCa) agendaCollapseState[maCa] = targetCollapsed;
+      var header = card.querySelector('.phanca-agenda-shift-header');
+      if (header) header.setAttribute('aria-expanded', targetCollapsed ? 'false' : 'true');
+    });
+    syncAgendaToggleAllButton();
+  };
+
+  window.focusAgendaShiftCard = function (maCa) {
+    var card = document.querySelector('#agendaShiftsContainer .phanca-agenda-shift-card[data-ma-ca="' + maCa + '"]');
+    if (!card) return;
+    if (card.classList.contains('is-collapsed')) {
+      window.toggleAgendaShiftCard(card.querySelector('.phanca-agenda-shift-header'));
+    }
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+
+  window.filterAgendaEmployees = function (query) {
+    var q = (query || '').trim().toLowerCase();
+    var cards = document.querySelectorAll('#agendaShiftsContainer .phanca-agenda-shift-card');
+    cards.forEach(function (card) {
+      var items = card.querySelectorAll('.phanca-agenda-emp-item');
+      var matchedCount = 0;
+      items.forEach(function (item) {
+        var hay = item.getAttribute('data-agenda-emp-name') || item.textContent.toLowerCase();
+        var match = !q || hay.includes(q);
+        item.classList.toggle('d-none', !match);
+        if (match) matchedCount++;
+      });
+      if (q && matchedCount > 0 && card.classList.contains('is-collapsed')) {
+        card.classList.remove('is-collapsed');
+      }
+    });
+  };
+
+  window.stepAgendaDate = function (deltaDays) {
+    var panel = document.getElementById('phancaAgendaPanel');
+    var current = panel?.getAttribute('data-selected-date') || (window.phancaCalendarData && window.phancaCalendarData.selectedDate);
+    if (!current) return;
+    var p = current.split('-').map(Number);
+    var dt = new Date(Date.UTC(p[0], p[1] - 1, p[2] + deltaDays));
+    var nextStr = dt.toISOString().slice(0, 10);
+    if (document.querySelector('.phanca-day-cell[data-date="' + nextStr + '"]')) {
+      window.selectCalendarDay(nextStr);
+    } else {
+      loadCalendarMonthInPlace(dt.getUTCFullYear(), dt.getUTCMonth() + 1, nextStr);
+    }
+  };
+
+  window.openMatrixForAgendaDate = function () {
+    var panel = document.getElementById('phancaAgendaPanel');
+    var dateStr = panel?.getAttribute('data-selected-date') || (window.phancaCalendarData && window.phancaCalendarData.selectedDate);
+    if (dateStr && typeof window.selectMatrixWeek === 'function') {
+      localStorage.setItem('overtime_phanca_active_tab', 'matrix');
+      var parts = dateStr.split('-').map(Number);
+      navigateSchedule(parts[0], parts[1], dateStr, 'matrix');
+    } else if (typeof window.switchCalendarViewTab === 'function') {
+      window.switchCalendarViewTab('matrix');
+    }
+  };
 
   // Thu gọn / mở rộng một nhóm ca trong nhật ký. Chỉ ẩn hiện danh sách nhân sự
   // ngay tại thẻ đó (in-place), không nạp lại trang, không mất ngữ cảnh cuộn.
@@ -271,15 +378,11 @@
     var maCa = card.getAttribute('data-ma-ca');
     if (maCa) agendaCollapseState[maCa] = collapsed;
 
-    var btn = card.querySelector('.phanca-agenda-collapse-btn');
-    if (btn) {
-      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-      btn.setAttribute('title', (collapsed ? 'Mở rộng' : 'Thu gọn') + ' nhóm ca này');
-      var icon = btn.querySelector('.bi');
-      if (icon) {
-        icon.className = 'bi ' + (collapsed ? 'bi-chevron-down' : 'bi-chevron-up');
-      }
+    var header = card.querySelector('.phanca-agenda-shift-header');
+    if (header) {
+      header.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     }
+    syncAgendaToggleAllButton();
   };
 
   // Gán sự kiện click vào các ô ngày trên lịch
@@ -462,6 +565,12 @@
         weekFilter.classList.toggle('d-none', mode !== 'matrix');
         weekFilter.classList.toggle('d-flex', mode === 'matrix');
       }
+      var paletteWrap = document.getElementById('quickShiftPaletteWrap');
+      if (paletteWrap) {
+        var showPalette = mode === 'matrix' || mode === 'calendar';
+        paletteWrap.classList.toggle('d-none', !showPalette);
+        paletteWrap.classList.toggle('d-flex', showPalette);
+      }
 
       if (mode === 'matrix') {
         if (matrixContainer) matrixContainer.classList.remove('d-none');
@@ -587,10 +696,39 @@
     if (!cell || !window.phancaCalendarData) return;
 
     var dayShifts = (window.phancaCalendarData.shifts || []).filter(function (s) { return s.ngayLamViec === dateStr; });
+    var header = cell.querySelector('.phanca-day-header');
     var totalBadge = cell.querySelector('.phanca-day-badge-total');
-    if (totalBadge) {
-      totalBadge.textContent = dayShifts.length > 0 ? (dayShifts.length + ' ca') : '';
+    if (dayShifts.length > 0) {
+      if (!totalBadge && header) {
+        totalBadge = document.createElement('span');
+        totalBadge.className = 'phanca-day-badge-total';
+        header.appendChild(totalBadge);
+      }
+      if (totalBadge) totalBadge.textContent = String(dayShifts.length);
+    } else if (totalBadge) {
+      totalBadge.remove();
     }
+
+    var chipsWrap = cell.querySelector('.phanca-day-chips');
+    if (chipsWrap && window.phancaCalendarData.caList) {
+      var chipsHtml = '';
+      window.phancaCalendarData.caList.forEach(function (ca) {
+        var count = dayShifts.filter(function (s) { return s.maCa === ca.maCa; }).length;
+        if (count <= 0) return;
+        var cleanName = (ca.tenCa || '').split('(')[0].trim();
+        var shortName = cleanName.replace(/^Ca\s+/i, '').trim() || cleanName;
+        var kind = ca.sacThai || 'morning';
+        chipsHtml += '<div class="phanca-mini-chip phanca-mini-chip-' + escapeHtml(kind) + '" title="' + escapeHtml(ca.tenCa) + ': ' + count + ' lượt">' +
+          '<span class="phanca-mini-chip-label">' + escapeHtml(shortName) + '</span>' +
+          '<span class="phanca-mini-chip-count">' + count + '</span></div>';
+      });
+      chipsWrap.innerHTML = chipsHtml;
+    }
+  }
+
+  function escapeJs(text) {
+    if (!text) return '';
+    return String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ');
   }
 
   function escapeHtml(text) {

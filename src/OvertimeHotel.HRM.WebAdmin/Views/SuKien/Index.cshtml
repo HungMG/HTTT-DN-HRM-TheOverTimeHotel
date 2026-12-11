@@ -79,12 +79,19 @@
                         <a class="event-icon-button" asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" asp-route-date="@next.ToString("yyyy-MM-dd")" aria-label="Tháng sau">
                             <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </a>
+                        <a class="event-today-button @(Model.Year == today.Year && Model.Month == today.Month ? "is-current-month" : "")" asp-action="Index" asp-route-year="@today.Year" asp-route-month="@today.Month" asp-route-date="@today.ToString("yyyy-MM-dd")" title="Về tháng hiện tại (@today.ToString("dd/MM/yyyy"))">
+                            Hôm nay
+                        </a>
                     </div>
                     <div class="event-toolbar-filters">
                         <label class="visually-hidden" for="eventTypeFilter">Lọc theo loại sự kiện</label>
                         <select id="eventTypeFilter" class="event-type-filter" data-event-type-filter>
                             <option value="">Tất cả loại sự kiện</option>
-                            @foreach (var type in HotelEventRules.CreationTypeLabels)
+                            @{
+                                var filterTypes = HotelEventRules.CreationTypeLabels
+                                    .Concat(HotelEventRules.TypeLabels.Where(t => !HotelEventRules.CreationTypeLabels.ContainsKey(t.Key) && Model.Events.Any(e => e.LoaiDuAn == t.Key)));
+                            }
+                            @foreach (var type in filterTypes)
                             {
                                 <option value="@type.Key">@type.Value</option>
                             }
@@ -115,10 +122,15 @@
                 </header>
                 <div class="event-calendar-subbar d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <span data-calendar-count>@Model.Events.Count sự kiện trong tháng · giờ Việt Nam</span>
-                    <span class="text-muted small" data-subbar-hint>Nhấp vào một ngày hoặc sự kiện để xem chi tiết bên cạnh</span>
+                    <span class="text-muted small" data-subbar-hint>Nhấp chọn ngày · giữ Ctrl hoặc Shift để chọn nhiều ngày · nhấp đúp ngày hợp lệ để tạo nhanh</span>
                 </div>
                 <div class="event-calendar" role="grid" aria-label="Lịch tháng" aria-multiselectable="true" data-event-calendar data-year="@Model.Year" data-month="@Model.Month" data-selected="@Model.SelectedDate.ToString("yyyy-MM-dd")" data-index-url="@Url.Action("Index")" data-create-url="@Url.Action("Create")" data-today="@today.ToString("yyyy-MM-dd")" data-earliest-event-date="@earliestEventDate.ToString("yyyy-MM-dd")" data-open-event-id="@Model.OpenEventId" data-open-event-url="@(Model.OpenEventId.HasValue ? Url.Action("Details", new { id = Model.OpenEventId.Value, returnYear = Model.Year, returnMonth = Model.Month, returnDate = Model.SelectedDate.ToString("yyyy-MM-dd"), tab = Model.OpenEventTab ?? "overview" }) : null)">
-                    <div class="event-weekdays visually-hidden" role="row">@foreach (var label in new[] { "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật" }) { <span role="columnheader">@label</span> }</div>
+                    <div class="event-weekdays" role="row">
+                        @foreach (var (label, isWeekend) in new[] { ("Thứ 2", false), ("Thứ 3", false), ("Thứ 4", false), ("Thứ 5", false), ("Thứ 6", false), ("Thứ 7", true), ("Chủ nhật", true) })
+                        {
+                            <span role="columnheader" class="@(isWeekend ? "is-weekend" : "")">@label</span>
+                        }
+                    </div>
                     @for (var week = 0; week < 6; week++)
                     {
                         <div class="event-week" role="row">
@@ -130,7 +142,7 @@
                             var holidayClass = holiday != null ? (holiday.LaNghiBu ? "is-holiday-comp" : "is-holiday-official") : "";
                             <div role="gridcell" aria-selected="@(day == Model.SelectedDate ? "true" : "false")" aria-current="@(day == today ? "date" : null)" tabindex="@(day == Model.SelectedDate ? 0 : -1)" aria-label="@day.ToString("dd/MM/yyyy"), @lunar.ToFullLabel()@(holiday != null ? ", " + holiday.TenNgayLe : ""), @events.Count sự kiện@(day < today ? ", chỉ xem sự kiện" : "")" data-calendar-day data-date="@day.ToString("yyyy-MM-dd")" class="event-day @holidayClass @(day.Month != Model.Month ? "is-other-month" : "") @(day < today ? "is-past" : "") @(day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "is-weekend" : "") @(day == today ? "is-today" : "") @(day == Model.SelectedDate ? "is-selected" : "")">
                                 <div class="event-day-top-row">
-                                    <span class="event-day-number"><span class="event-day-weekday">@(day.DayOfWeek == DayOfWeek.Sunday ? "CN" : "T" + ((int)day.DayOfWeek + 1))</span> @day.Day</span>
+                                    <span class="event-day-number">@day.Day</span>
                                     <span class="cal-lunar-tag @(lunar.Day == 1 ? "is-lunar-first" : "")" title="Âm lịch VN (UTC+7): @lunar.ToFullLabel()">@lunar.ToShortLabel()</span>
                                 </div>
                                 @if (holiday != null)
@@ -145,25 +157,34 @@
                                 @foreach (var item in events)
                                 {
                                     var itemStatusLabel = HotelEventRules.StatusLabels.GetValueOrDefault(item.TrangThai, item.TrangThai);
-                                    <a data-event-link data-event-id="@item.MaDuAn" data-event-type="@item.LoaiDuAn" hidden="@(events.IndexOf(item) >= 2)" class="event-calendar-chip event-chip-@item.TrangThai" asp-action="Details" asp-route-id="@item.MaDuAn" asp-route-returnYear="@Model.Year" asp-route-returnMonth="@Model.Month" asp-route-returnDate="@Model.SelectedDate.ToString("yyyy-MM-dd")" title="@item.TenDuAn · @itemStatusLabel">
-                                        <span class="event-chip-time">@HotelEventRules.Local(item.NgayBatDau).ToString("HH:mm")</span>
+                                    <a data-event-link data-event-id="@item.MaDuAn" data-event-type="@item.LoaiDuAn" hidden="@(events.IndexOf(item) >= 3)" class="event-calendar-chip event-chip-@item.TrangThai" asp-action="Details" asp-route-id="@item.MaDuAn" asp-route-returnYear="@Model.Year" asp-route-returnMonth="@Model.Month" asp-route-returnDate="@Model.SelectedDate.ToString("yyyy-MM-dd")" title="@item.TenDuAn · @itemStatusLabel">
+                                        <span class="event-chip-head">
+                                            <span class="event-chip-dot" aria-hidden="true"></span>
+                                            <span class="event-chip-time">@HotelEventRules.Local(item.NgayBatDau).ToString("HH:mm")</span>
+                                            <span class="event-chip-status">@itemStatusLabel</span>
+                                        </span>
                                         <strong>@item.TenDuAn</strong>
-                                        <span class="event-chip-status">@itemStatusLabel</span>
                                     </a>
                                 }
-                                <span class="event-day-more" data-event-day-more hidden="@(events.Count <= 2)">+@(Math.Max(0, events.Count - 2)) sự kiện</span>
+                                <span class="event-day-more" data-event-day-more hidden="@(events.Count <= 3)">+@(Math.Max(0, events.Count - 3)) sự kiện</span>
                             </div>
                         }
                         </div>
                     }
                 </div>
                 <div class="event-calendar-foot">
+                    @foreach (var status in HotelEventRules.StatusLabels)
+                    {
+                        <span class="event-legend-item"><span class="event-legend-swatch event-chip-@status.Key" aria-hidden="true"></span>@status.Value</span>
+                    }
+                    <span class="event-legend-sep" aria-hidden="true"></span>
                     <span class="event-legend-item"><span class="cal-holiday-pill cal-holiday-pill-official m-0">🏮 Lễ toàn KS</span></span>
-                    <span class="event-legend-item"><span class="cal-holiday-pill cal-holiday-pill-comp m-0">🗓 Nghỉ bù (HC)</span></span>
-                    <small>Tạo sự kiện trước 17:00 Thứ Bảy của tuần liền trước tuần diễn ra</small>
+                    <span class="event-legend-item"><span class="cal-holiday-pill cal-holiday-pill-comp m-0">🗓 Nghỉ bù HC</span></span>
+                    <small>Chốt lịch trước 17:00 Thứ Bảy tuần liền trước</small>
                 </div>
             </div>
         </section>
+        <div class="event-subform-backdrop" data-subform-backdrop hidden></div>
         <aside class="event-agenda event-subform-pane" data-event-side-pane aria-label="Chi tiết ngày &amp; sự kiện" hidden>
             <div data-event-agenda-view>
                 <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
@@ -171,14 +192,22 @@
                         <span class="event-eyebrow mb-1">CHI TIẾT NGÀY ĐÃ CHỌN</span>
                         <h3 data-selected-title class="mb-0">@Model.SelectedDate.ToString("dd/MM/yyyy")</h3>
                     </div>
-                    <button type="button" class="event-subform-icon-btn" data-agenda-close aria-label="Đóng khung chi tiết ngày" title="Đóng để xem toàn lịch">
-                        <i class="bi bi-x-lg" aria-hidden="true"></i>
-                    </button>
+                    <div class="d-flex align-items-center gap-1">
+                        <button type="button" class="event-subform-btn" data-agenda-clear title="Bỏ chọn ngày và đóng" hidden>
+                            Bỏ chọn
+                        </button>
+                        <button type="button" class="event-subform-icon-btn" data-agenda-close aria-label="Đóng khung chi tiết ngày" title="Đóng để xem toàn lịch">
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
                 <div data-selected-holiday class="mb-2 mt-2"></div>
                 <p class="event-muted" data-selected-count></p>
                 @if (Model.CanCreate && Model.DatabaseReady)
                 {
+                    <a class="event-primary-button event-agenda-create-btn w-100 mb-3" data-agenda-create-event asp-action="Create" asp-route-date="@(Model.SelectedDate >= earliestEventDate ? Model.SelectedDate.ToString("yyyy-MM-dd") : earliestEventDate.ToString("yyyy-MM-dd"))" asp-route-returnYear="@Model.Year" asp-route-returnMonth="@Model.Month" asp-route-returnDate="@Model.SelectedDate.ToString("yyyy-MM-dd")" hidden>
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo sự kiện cho ngày đã chọn
+                    </a>
                     <p class="event-muted" data-create-date-note role="status" hidden="@(Model.SelectedDate >= earliestEventDate)">Chọn ngày từ @earliestEventDate.ToString("dd/MM/yyyy") để tạo sự kiện. Lịch tuần được chốt lúc 17:00 Thứ Bảy.</p>
                 }
                 <div data-selected-events class="event-agenda-list" aria-live="polite"></div>
