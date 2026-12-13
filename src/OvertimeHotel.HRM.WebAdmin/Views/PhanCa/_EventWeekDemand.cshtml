@@ -66,94 +66,6 @@
     }
 }
 
-<style>
-    .event-demand-hub {
-        border-radius: 1.15rem;
-    }
-    .event-kpi-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.85rem;
-        padding: 0.75rem 0.95rem;
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-    .event-kpi-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
-    }
-    .event-list-table th {
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        letter-spacing: 0.6px;
-        font-weight: 700;
-        color: #475569;
-        background: #f8fafc;
-        border-bottom: 1.5px solid #e2e8f0;
-        padding: 0.75rem 0.95rem;
-    }
-    .event-list-table td {
-        padding: 0.85rem 0.95rem;
-        vertical-align: middle;
-        border-bottom: 1px solid #f1f5f9;
-    }
-    .event-list-table tr.event-row-clickable {
-        cursor: pointer;
-        transition: all 0.15s ease;
-    }
-    .event-list-table tr.event-row-clickable:hover {
-        background-color: rgba(30, 58, 138, 0.04) !important;
-    }
-
-    /* ĐẢM BẢO MODAL SỰ KIỆN LUÔN NẰM TRÊN LỚP MỜ BACKDROP (CHỐNG TREO MỜ ĐEN) */
-    .event-demand-modal {
-        z-index: 1060 !important;
-    }
-    .event-demand-modal .modal-dialog {
-        z-index: 1061 !important;
-        max-width: 1040px;
-    }
-    .event-modal-content {
-        border-radius: 1.15rem;
-        border: 1px solid #cbd5e1;
-        overflow: hidden;
-        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
-    }
-    .event-modal-header {
-        background: #ffffff;
-        color: #0f172a;
-        padding: 1.1rem 1.4rem;
-        border-bottom: 1.5px solid #e2e8f0 !important;
-    }
-    .event-compact-table th {
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        font-weight: 700;
-        color: #475569;
-        background: #f8fafc;
-        padding: 0.65rem 0.85rem;
-        border-bottom: 1.5px solid #e2e8f0;
-        white-space: nowrap;
-    }
-    .event-compact-table td {
-        padding: 0.65rem 0.85rem;
-        vertical-align: middle;
-        border-bottom: 1px solid #f1f5f9;
-        font-size: 0.83rem;
-    }
-    .event-dept-section {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.85rem;
-        overflow: hidden;
-        margin-bottom: 0.85rem;
-    }
-    .event-dept-header {
-        background: #f8fafc;
-        padding: 0.6rem 0.9rem;
-        border-bottom: 1px solid #e2e8f0;
-    }
-</style>
 
 @if (Model.EventDemandUnavailable)
 {
@@ -275,10 +187,15 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @{
+                            var nowDemandUtc = DateTimeOffset.UtcNow;
+                        }
                         @foreach (var item in Model.EventDemand)
                         {
                             var eventLocalDate = HotelEventRules.Local(item.NgayBatDau);
                             var eventEndDate = HotelEventRules.Local(item.KetThucThucTe ?? item.NgayKetThuc);
+                            var isEventLocked = HotelEventRules.IsEventLockedForStaffing(item, nowDemandUtc);
+                            var eventLockReason = HotelEventRules.GetStaffingLockReason(item, nowDemandUtc);
 
                             // Tính chỉ tiêu & thiếu hụt
                             var eventTarget = item.NhuCaus.Sum(n => n.SoNguoi);
@@ -331,8 +248,14 @@
                                 <td>
                                     @if (item.TrangThai == "HOAN_THANH")
                                     {
-                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2.5 py-1 fw-bold">
-                                            <i class="bi bi-check-all me-1"></i>Đã xong (@eventConfirmed/@eventTarget)
+                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2.5 py-1 fw-bold" title="@eventLockReason">
+                                            <i class="bi bi-lock-fill me-1"></i>Đã xong (@eventConfirmed/@eventTarget)
+                                        </span>
+                                    }
+                                    else if (isEventLocked)
+                                    {
+                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2.5 py-1 fw-bold" title="@eventLockReason">
+                                            <i class="bi bi-lock-fill me-1"></i>Đã khóa (@eventConfirmed/@eventTarget)
                                         </span>
                                     }
                                     else if (eventMissing > 0)
@@ -355,8 +278,26 @@
                                 <td>
                                     @if (item.TrangThai == "HOAN_THANH")
                                     {
-                                        <span class="badge bg-secondary-subtle text-secondary rounded-pill px-2.5 py-1 small">
-                                            Đã xong
+                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2.5 py-1 small fw-semibold" title="@eventLockReason">
+                                            <i class="bi bi-lock-fill me-1"></i>Hoàn thành
+                                        </span>
+                                    }
+                                    else if (item.TrangThai == "CHO_NGHIEM_THU")
+                                    {
+                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-2.5 py-1 small fw-semibold" title="@eventLockReason">
+                                            <i class="bi bi-lock-fill me-1"></i>Chờ nghiệm thu
+                                        </span>
+                                    }
+                                    else if (item.TrangThai == "HUY")
+                                    {
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1 small fw-semibold" title="@eventLockReason">
+                                            <i class="bi bi-lock-fill me-1"></i>Đã hủy
+                                        </span>
+                                    }
+                                    else if (isEventLocked)
+                                    {
+                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2.5 py-1 small fw-semibold" title="@eventLockReason">
+                                            <i class="bi bi-lock-fill me-1"></i>Đã kết thúc
                                         </span>
                                     }
                                     else if (item.TrangThai == "DANG_DIEN_RA")
@@ -373,10 +314,10 @@
                                     }
                                 </td>
                                 <td class="text-end" onclick="event.stopPropagation();">
-                                    <button type="button" class="btn btn-sm btn-hotel-primary rounded-pill px-3 py-1 fw-bold shadow-xs d-inline-flex align-items-center gap-1.5"
+                                    <button type="button" class="btn btn-sm @(isEventLocked ? "btn-outline-secondary" : "btn-hotel-primary") rounded-pill px-3 py-1 fw-bold shadow-xs d-inline-flex align-items-center gap-1.5"
                                             onclick="openEventDemandModal(@item.MaDuAn); event.stopPropagation();">
-                                        <i class="bi bi-people-fill text-warning"></i>
-                                        <span>Xem Ca Trực</span>
+                                        <i class="bi @(isEventLocked ? "bi-eye-fill" : "bi-people-fill text-warning")"></i>
+                                        <span>@(isEventLocked ? "Xem (Đã khóa)" : "Xem Ca Trực")</span>
                                     </button>
                                 </td>
                             </tr>
@@ -391,12 +332,14 @@
     @foreach (var item in Model.EventDemand)
     {
         var eventStart = item.NgayBatDau;
-        var eventEnd = item.KetThucThucTe is { } actualEnd && actualEnd < item.NgayKetThuc ? actualEnd : item.NgayKetThuc;
+        var eventEnd = HotelEventRules.EffectiveEnd(item);
         var eventLocalDate = HotelEventRules.Local(eventStart);
         var eventEndDate = HotelEventRules.Local(eventEnd);
         var eventDateStr = eventLocalDate.ToString("yyyy-MM-dd");
         var eventDateFormatted = eventLocalDate.ToString("dd/MM/yyyy");
         var eventTotalHours = Math.Max(0.5, (eventEnd - eventStart).TotalHours);
+        var isModalLocked = HotelEventRules.IsEventLockedForStaffing(item, DateTimeOffset.UtcNow);
+        var modalLockReason = HotelEventRules.GetStaffingLockReason(item, DateTimeOffset.UtcNow);
 
         var activeAssignments = item.PhanCongs.Where(p => p.TrangThaiThamGia != "HUY_PHAN_CONG" && p.TrangThaiThamGia != "DA_HUY").ToList();
         var activeCount = activeAssignments.Count;
@@ -442,6 +385,16 @@
 
                     <!-- BODY MODAL POPUP -->
                     <div class="modal-body p-3 bg-light bg-opacity-40">
+                        @if (isModalLocked)
+                        {
+                            <div class="alert alert-secondary border d-flex align-items-center gap-2 py-2 px-3 mb-3 rounded-3 shadow-2xs" role="status">
+                                <i class="bi bi-lock-fill text-secondary fs-5 flex-shrink-0"></i>
+                                <div class="small">
+                                    <span class="fw-bold text-dark">Đã khóa điều phối &amp; phân ca sự kiện:</span>
+                                    <span class="text-secondary">@modalLockReason</span>
+                                </div>
+                            </div>
+                        }
                         <!-- THANH TIẾN ĐỘ GỌN GÀNG 1 DÒNG -->
                         <div class="bg-white p-2.5 rounded-3 border mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2 shadow-xs">
                             <div class="d-flex align-items-center gap-2">
@@ -531,11 +484,20 @@
                                                 </div>
                                                 <div class="d-flex align-items-center gap-2">
                                                     <span class="badge bg-dark rounded-pill px-2 py-0.5 small">Cần @deptTarget người</span>
-                                                    <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2.5 py-0.5 fw-bold"
-                                                            onclick="openQuickEventStaffModal(@item.MaDuAn, '@deptCode', 'modalEventDemand_@item.MaDuAn')"
-                                                            title="Tự động nạp nhân viên trực ca trùng giờ để gán nhanh vào sự kiện">
-                                                        <i class="bi bi-lightning-charge-fill me-1"></i>Phân ca ngay
-                                                    </button>
+                                                    @if (isModalLocked)
+                                                    {
+                                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2.5 py-1 small fw-semibold" title="@modalLockReason">
+                                                            <i class="bi bi-lock-fill me-1"></i>Đã khóa
+                                                        </span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2.5 py-0.5 fw-bold"
+                                                                onclick="openQuickEventStaffModal(@item.MaDuAn, '@deptCode', 'modalEventDemand_@item.MaDuAn')"
+                                                                title="Tự động nạp nhân viên trực ca trùng giờ để gán nhanh vào sự kiện">
+                                                            <i class="bi bi-lightning-charge-fill me-1"></i>Phân ca ngay
+                                                        </button>
+                                                    }
                                                 </div>
                                             </div>
 
@@ -543,13 +505,16 @@
                                             @if (deptShiftsInEvent.Count == 0)
                                             {
                                                 <div class="p-3 text-center bg-white">
-                                                    <span class="text-danger small fw-semibold">
-                                                        <i class="bi bi-exclamation-triangle-fill me-1"></i>Chưa có ca trực nào trùng giờ (@eventLocalDate.ToString("HH:mm") – @eventEndDate.ToString("HH:mm")).
+                                                    <span class="@(isModalLocked ? "text-muted" : "text-danger") small fw-semibold">
+                                                        <i class="bi @(isModalLocked ? "bi-lock-fill" : "bi-exclamation-triangle-fill") me-1"></i>Chưa có ca trực nào trùng giờ (@eventLocalDate.ToString("HH:mm") – @eventEndDate.ToString("HH:mm")).
                                                     </span>
-                                                    <button type="button" class="btn btn-xs btn-danger rounded-pill px-2.5 py-0.5 ms-2 fw-bold"
-                                                            onclick="openQuickEventStaffModal(@item.MaDuAn, '@deptCode', 'modalEventDemand_@item.MaDuAn')">
-                                                        <i class="bi bi-lightning-charge-fill me-1"></i>Phân ca ngay
-                                                    </button>
+                                                    @if (!isModalLocked)
+                                                    {
+                                                        <button type="button" class="btn btn-xs btn-danger rounded-pill px-2.5 py-0.5 ms-2 fw-bold"
+                                                                onclick="openQuickEventStaffModal(@item.MaDuAn, '@deptCode', 'modalEventDemand_@item.MaDuAn')">
+                                                            <i class="bi bi-lightning-charge-fill me-1"></i>Phân ca ngay
+                                                        </button>
+                                                    }
                                                 </div>
                                             }
                                             else
@@ -659,24 +624,30 @@
                                                                                     <i class="bi bi-arrow-right text-primary me-1"></i>Nối: <strong>@(nextStaff.NhanVien?.HoTen ?? $"NV #{nextStaff.MaNhanVien}")</strong>
                                                                                     <span class="text-secondary ms-1">(@HotelEventRules.Local(nextStaff.BatDauDuKien).ToString("HH:mm")–@HotelEventRules.Local(nextStaff.KetThucDuKien).ToString("HH:mm"))</span>
                                                                                 </span>
-                                                                                <a asp-controller="SuKien" asp-action="Details" asp-route-id="@item.MaDuAn" asp-route-tab="staff"
-                                                                                   class="btn btn-xs btn-outline-success rounded-pill px-2.5 py-0.5 fw-bold text-nowrap"
-                                                                                   title="Gán nhân sự nối ca này vào sự kiện">
-                                                                                    Nối ca
-                                                                                </a>
+                                                                                @if (!isModalLocked)
+                                                                                {
+                                                                                    <a asp-controller="SuKien" asp-action="Details" asp-route-id="@item.MaDuAn" asp-route-tab="staff"
+                                                                                       class="btn btn-xs btn-outline-success rounded-pill px-2.5 py-0.5 fw-bold text-nowrap"
+                                                                                       title="Gán nhân sự nối ca này vào sự kiện">
+                                                                                        Nối ca
+                                                                                    </a>
+                                                                                }
                                                                             </div>
                                                                         }
                                                                         else
                                                                         {
                                                                             <div class="d-flex align-items-center gap-2 flex-nowrap">
-                                                                                <span class="text-danger small fw-semibold text-nowrap">
-                                                                                    <i class="bi bi-exclamation-circle me-1"></i>Chưa có ca nối
+                                                                                <span class="@(isModalLocked ? "text-muted" : "text-danger") small fw-semibold text-nowrap">
+                                                                                    <i class="bi @(isModalLocked ? "bi-lock-fill" : "bi-exclamation-circle") me-1"></i>Chưa có ca nối
                                                                                 </span>
-                                                                                <button type="button" class="btn btn-xs btn-outline-danger rounded-pill px-2.5 py-0.5 fw-bold text-nowrap"
-                                                                                        onclick="openQuickEventStaffModal(@item.MaDuAn, '@deptCode', 'modalEventDemand_@item.MaDuAn')"
-                                                                                        title="Xếp ca & gán nhanh nhân sự cho sự kiện">
-                                                                                    <i class="bi bi-lightning-charge-fill me-1"></i>Phân ca ngay
-                                                                                </button>
+                                                                                @if (!isModalLocked)
+                                                                                {
+                                                                                    <button type="button" class="btn btn-xs btn-outline-danger rounded-pill px-2.5 py-0.5 fw-bold text-nowrap"
+                                                                                            onclick="openQuickEventStaffModal(@item.MaDuAn, '@deptCode', 'modalEventDemand_@item.MaDuAn')"
+                                                                                            title="Xếp ca & gán nhanh nhân sự cho sự kiện">
+                                                                                        <i class="bi bi-lightning-charge-fill me-1"></i>Phân ca ngay
+                                                                                    </button>
+                                                                                }
                                                                             </div>
                                                                         }
                                                                     </td>
@@ -687,6 +658,12 @@
                                                                         {
                                                                             <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 small text-nowrap">
                                                                                 <i class="bi bi-check2"></i> Đã gán
+                                                                            </span>
+                                                                        }
+                                                                        else if (isModalLocked)
+                                                                        {
+                                                                            <span class="badge bg-light text-secondary border rounded-pill px-2.5 py-1 small text-nowrap" title="@modalLockReason">
+                                                                                <i class="bi bi-lock-fill me-1"></i>Đã khóa
                                                                             </span>
                                                                         }
                                                                         else
@@ -720,12 +697,15 @@
                                     <div class="p-4 bg-white rounded-3 border text-muted small text-center">
                                         <i class="bi bi-person-x fs-3 text-secondary mb-1 d-block"></i>
                                         Chưa có nhân sự nào được phân công chính thức vào sự kiện này.
-                                        <div class="mt-2">
-                                            <a asp-controller="SuKien" asp-action="Details" asp-route-id="@item.MaDuAn" asp-route-tab="staff"
-                                               class="btn btn-sm btn-hotel-primary rounded-pill px-3 py-1 fw-bold">
-                                                <i class="bi bi-person-plus-fill me-1 text-warning"></i> Mở Form Phân Công Sự Kiện
-                                            </a>
-                                        </div>
+                                        @if (!isModalLocked)
+                                        {
+                                            <div class="mt-2">
+                                                <a asp-controller="SuKien" asp-action="Details" asp-route-id="@item.MaDuAn" asp-route-tab="staff"
+                                                   class="btn btn-sm btn-hotel-primary rounded-pill px-3 py-1 fw-bold">
+                                                    <i class="bi bi-person-plus-fill me-1 text-warning"></i> Mở Form Phân Công Sự Kiện
+                                                </a>
+                                            </div>
+                                        }
                                     </div>
                                 }
                                 else
@@ -791,14 +771,23 @@
                             Đóng
                         </button>
                         <div class="d-flex align-items-center gap-2">
-                            <button type="button" class="btn btn-hotel-secondary btn-sm rounded-pill px-3 py-1.5 fw-bold shadow-xs"
-                                    onclick="handleEventDemandAddShift('modalEventDemand_@item.MaDuAn', null, '@eventDateStr', '', '@item.TenDuAn.Replace("'", "\\'")', '')">
-                                <i class="bi bi-calendar-plus me-1 text-primary"></i> Lập Ca Ngày @eventDateFormatted
-                            </button>
+                            @if (isModalLocked)
+                            {
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-3 py-1.5 small fw-semibold" title="@modalLockReason">
+                                    <i class="bi bi-lock-fill me-1"></i>Đã khóa lập ca cho sự kiện này
+                                </span>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-hotel-secondary btn-sm rounded-pill px-3 py-1.5 fw-bold shadow-xs"
+                                        onclick="handleEventDemandAddShift('modalEventDemand_@item.MaDuAn', null, '@eventDateStr', '', '@item.TenDuAn.Replace("'", "\\'")', '')">
+                                    <i class="bi bi-calendar-plus me-1 text-primary"></i> Lập Ca Ngày @eventDateFormatted
+                                </button>
+                            }
                             <a class="btn btn-hotel-primary btn-sm rounded-pill px-3.5 py-1.5 fw-bold shadow-xs d-inline-flex align-items-center gap-1.5"
                                asp-controller="SuKien" asp-action="Details" asp-route-id="@item.MaDuAn" asp-route-tab="staff">
                                 <i class="bi bi-box-arrow-up-right text-warning"></i>
-                                <span>Phân Hệ Sự Kiện</span>
+                                <span>@(isModalLocked ? "Xem Hồ Sơ Sự Kiện" : "Phân Hệ Sự Kiện")</span>
                             </a>
                         </div>
                     </div>
@@ -875,246 +864,4 @@
 }
 
 <!-- JAVASCRIPT ĐIỀU KHIỂN & TỰ ĐỘNG CHUYỂN MODAL RA DOCUMENT.BODY ĐỂ TRIỆT TIÊU LỖI MỜ ĐEN (STACKING CONTEXT) -->
-<script>
-    (function () {
-        let quickEvState = { maDuAn: 0, deptCode: '', suggestedMaCa: null, dirty: false };
-
-        function escEv(str) {
-            return String(str ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
-        // Hàm chuyển toàn bộ Modal sự kiện ra ngoài document.body để không bị kẹt sau backdrop
-        function teleportEventModalsToBody() {
-            const modals = document.querySelectorAll('[data-event-demand-modal="true"]');
-            modals.forEach(function (m) {
-                if (m.parentElement !== document.body) {
-                    const id = m.id;
-                    if (id) {
-                        const existing = document.querySelector('body > #' + id);
-                        if (existing && existing !== m) {
-                            existing.remove();
-                        }
-                    }
-                    document.body.appendChild(m);
-                }
-            });
-        }
-
-        teleportEventModalsToBody();
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', teleportEventModalsToBody);
-        }
-
-        const quickModalElInit = document.getElementById('modalQuickEventAssign');
-        if (quickModalElInit) {
-            quickModalElInit.addEventListener('hidden.bs.modal', function () {
-                if (quickEvState.dirty) {
-                    quickEvState.dirty = false;
-                    window.location.reload();
-                }
-            });
-        }
-
-        window.openEventDemandModal = function (eventId) {
-            teleportEventModalsToBody();
-            const modalEl = document.getElementById('modalEventDemand_' + eventId);
-            if (!modalEl) {
-                console.warn('Không tìm thấy modal sự kiện #' + eventId);
-                return;
-            }
-            if (modalEl.parentElement !== document.body) {
-                document.body.appendChild(modalEl);
-            }
-            const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
-            modalInstance.show();
-        };
-
-        window.openQuickEventStaffModal = async function (maDuAn, deptCode, parentModalId) {
-            if (parentModalId) {
-                const parentEl = document.getElementById(parentModalId);
-                if (parentEl) {
-                    const pInst = bootstrap.Modal.getInstance(parentEl);
-                    if (pInst) pInst.hide();
-                }
-            }
-            teleportEventModalsToBody();
-            quickEvState.maDuAn = maDuAn;
-            quickEvState.deptCode = deptCode || '';
-            quickEvState.suggestedMaCa = null;
-
-            const modalEl = document.getElementById('modalQuickEventAssign');
-            if (!modalEl) return;
-            if (modalEl.parentElement !== document.body) document.body.appendChild(modalEl);
-
-            const alertBox = document.getElementById('quickEvAlertBox');
-            if (alertBox) { alertBox.classList.add('d-none'); alertBox.innerHTML = ''; }
-            const onList = document.getElementById('quickEvOnShiftList');
-            if (onList) onList.innerHTML = '<div class="text-center py-3 text-muted small"><span class="spinner-border spinner-border-sm me-2 text-primary"></span>Đang tự động nạp nhân viên trực ca...</div>';
-            const freeList = document.getElementById('quickEvFreeList');
-            if (freeList) freeList.innerHTML = '';
-
-            setTimeout(function () {
-                bootstrap.Modal.getOrCreateInstance(modalEl).show();
-            }, parentModalId ? 180 : 0);
-
-            await reloadQuickEventStaffData();
-        };
-
-        async function reloadQuickEventStaffData() {
-            const onList = document.getElementById('quickEvOnShiftList');
-            const freeList = document.getElementById('quickEvFreeList');
-            const roleSel = document.getElementById('quickEvRoleSelect');
-            try {
-                const url = `/PhanCa/GetEventQuickStaffAjax?maDuAn=${encodeURIComponent(quickEvState.maDuAn)}&deptCode=${encodeURIComponent(quickEvState.deptCode)}`;
-                const res = await fetch(url);
-                const data = await res.json();
-                if (!data || !data.success) {
-                    if (onList) onList.innerHTML = `<div class="alert alert-danger mb-0 small">${escEv(data?.message || 'Không thể tải danh sách nhân sự.')}</div>`;
-                    return;
-                }
-
-                const sk = data.suKien;
-                document.getElementById('quickEvTitle').textContent = `#${sk.maDuAn} · ${sk.tenDuAn}`;
-                document.getElementById('quickEvSubtitle').textContent = `Ngày ${sk.ngayHienThi} (${sk.khungGio})`;
-                document.getElementById('quickEvDeptBadge').textContent = sk.deptLabel;
-
-                quickEvState.suggestedMaCa = data.caGoiY ? data.caGoiY.maCa : null;
-                const shiftLabelEl = document.getElementById('quickEvSuggestedShiftName');
-                if (shiftLabelEl) shiftLabelEl.textContent = data.caGoiY ? `${data.caGoiY.tenCa} (${data.caGoiY.khungGio})` : 'ca phù hợp';
-
-                // Render roles
-                const prevRole = roleSel ? roleSel.value : '';
-                const roles = data.roles || [];
-                if (roleSel) {
-                    roleSel.innerHTML = roles.map(r => {
-                        const suffix = r.canThiet > 0 ? ` (${r.daGan}/${r.canThiet}${r.conThieu > 0 ? ` · thiếu ${r.conThieu}` : ' · đủ'})` : ` (đã gán ${r.daGan})`;
-                        return `<option value="${escEv(r.vaiTro)}">${escEv(r.vaiTro)}${suffix}</option>`;
-                    }).join('');
-                    const firstUnfilled = roles.find(r => r.conThieu > 0);
-                    if (prevRole && roles.some(r => r.vaiTro === prevRole)) roleSel.value = prevRole;
-                    else if (firstUnfilled) roleSel.value = firstUnfilled.vaiTro;
-                }
-
-                // Render On-Shift Staff
-                const onStaff = data.onShiftStaff || [];
-                document.getElementById('quickEvOnShiftCount').textContent = onStaff.length + ' người';
-                if (onStaff.length === 0) {
-                    onList.innerHTML = '<div class="text-center py-2.5 text-muted small">Chưa có nhân viên nào của bộ phận này đang trực ca trùng giờ sự kiện. Chọn nhân viên rảnh bên dưới để xếp ca &amp; gán ngay.</div>';
-                } else {
-                    onList.innerHTML = onStaff.map(st => {
-                        const actionHtml = st.daGanSuKien
-                            ? `<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1"><i class="bi bi-check-circle-fill me-1"></i>Đã gán (${escEv(st.vaiTroDaGan)})</span>`
-                            : st.coTheGan
-                                ? `<button type="button" class="btn btn-xs btn-success rounded-pill px-3 py-1 fw-bold" onclick="submitQuickEventStaff(${st.maNhanVien}, ${st.maPhanCa}, null, this)"><i class="bi bi-plus-circle me-1"></i>Gán vào SK</button>`
-                                : `<span class="badge bg-light text-muted border rounded-pill px-2 py-1">${escEv(st.lyDo || 'Không khả dụng')}</span>`;
-
-                        return `<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-2 border bg-light bg-opacity-50">
-                            <div>
-                                <div class="fw-bold text-dark" style="font-size: 0.84rem;">${escEv(st.hoTen)} <span class="text-muted fw-normal small">· ${escEv(st.tenChucVu)}</span></div>
-                                <div class="text-muted" style="font-size: 0.72rem;"><i class="bi bi-clock text-primary me-1"></i>${escEv(st.tenCa)} (${escEv(st.khungGioCa)}) · Trùng SK: <strong>${escEv(st.overlapLabel)}</strong></div>
-                            </div>
-                            <div>${actionHtml}</div>
-                        </div>`;
-                    }).join('');
-                }
-
-                // Render Free Staff
-                const freeStaff = data.freeStaff || [];
-                document.getElementById('quickEvFreeCount').textContent = freeStaff.length + ' người';
-                if (freeStaff.length === 0) {
-                    freeList.innerHTML = '<div class="text-center py-2.5 text-muted small">Không còn nhân sự rảnh nào của bộ phận trong ngày này.</div>';
-                } else {
-                    freeList.innerHTML = freeStaff.map(st => {
-                        const actionHtml = st.coTheXep && quickEvState.suggestedMaCa
-                            ? `<button type="button" class="btn btn-xs btn-primary rounded-pill px-3 py-1 fw-bold" onclick="submitQuickEventStaff(${st.maNhanVien}, null, ${quickEvState.suggestedMaCa}, this)"><i class="bi bi-lightning-charge-fill me-1"></i>Xếp ca &amp; Gán SK</button>`
-                            : `<span class="badge bg-light text-muted border rounded-pill px-2 py-1">${escEv(st.lyDo || 'Không thể xếp ca')}</span>`;
-
-                        return `<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-2 border bg-white">
-                            <div>
-                                <div class="fw-bold text-dark" style="font-size: 0.84rem;">${escEv(st.hoTen)} <span class="text-muted fw-normal small">· ${escEv(st.tenChucVu)}</span></div>
-                                <div class="text-muted" style="font-size: 0.72rem;">Chưa có ca ngày ${escEv(sk.ngayHienThi)}</div>
-                            </div>
-                            <div>${actionHtml}</div>
-                        </div>`;
-                    }).join('');
-                }
-            } catch (err) {
-                console.error(err);
-                if (onList) onList.innerHTML = '<div class="alert alert-danger mb-0 small">Lỗi kết nối máy chủ khi tải danh sách nhân sự.</div>';
-            }
-        }
-
-        window.submitQuickEventStaff = async function (maNhanVien, maPhanCa, maCa, btnEl) {
-            const roleSel = document.getElementById('quickEvRoleSelect');
-            const vaiTro = roleSel ? roleSel.value : '';
-            const alertBox = document.getElementById('quickEvAlertBox');
-            if (!vaiTro) {
-                if (alertBox) {
-                    alertBox.className = 'alert alert-warning py-2 px-3 small mb-2';
-                    alertBox.textContent = 'Vui lòng chọn vai trò sự kiện trước khi gán.';
-                }
-                return;
-            }
-
-            const origHtml = btnEl ? btnEl.innerHTML : '';
-            if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<span class="spinner-border spinner-border-sm"></span>'; }
-
-            try {
-                const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
-                const res = await fetch('/PhanCa/QuickAssignEventStaffAjax', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'RequestVerificationToken': token
-                    },
-                    body: JSON.stringify({
-                        maDuAn: quickEvState.maDuAn,
-                        maNhanVien: maNhanVien,
-                        maPhanCa: maPhanCa,
-                        maCa: maCa,
-                        vaiTro: vaiTro
-                    })
-                });
-                const data = await res.json();
-                if (data && data.success) {
-                    quickEvState.dirty = true;
-                    if (alertBox) {
-                        alertBox.className = 'alert alert-success py-2 px-3 small mb-2';
-                        alertBox.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i>${escEv(data.message)}`;
-                    }
-                    await reloadQuickEventStaffData();
-                } else {
-                    if (alertBox) {
-                        alertBox.className = 'alert alert-danger py-2 px-3 small mb-2';
-                        alertBox.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i>${escEv(data?.message || 'Không thể gán nhân sự.')}`;
-                    }
-                    if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHtml; }
-                }
-            } catch (err) {
-                if (alertBox) {
-                    alertBox.className = 'alert alert-danger py-2 px-3 small mb-2';
-                    alertBox.textContent = 'Lỗi kết nối khi gán nhân sự sự kiện.';
-                }
-                if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHtml; }
-            }
-        };
-
-        window.handleEventDemandAddShift = function (modalId, deptId, dateStr, roleName, eventTitle, deptName) {
-            const modalEl = document.getElementById(modalId);
-            if (modalEl) {
-                const inst = bootstrap.Modal.getInstance(modalEl);
-                if (inst) inst.hide();
-            }
-            setTimeout(function () {
-                if (typeof openCreateShiftForEventDemand === 'function') {
-                    openCreateShiftForEventDemand(deptId, dateStr, roleName, eventTitle, deptName);
-                }
-            }, 250);
-        };
-    })();
-</script>
+<script src="~/js/phanca-event-demand.js" asp-append-version="true"></script>

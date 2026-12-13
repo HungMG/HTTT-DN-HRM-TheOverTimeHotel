@@ -30,6 +30,8 @@ public class ChamCongController : Controller
         _logger = logger;
     }
 
+    // Hàm nạp danh sách Nhật ký chấm công từ CSDL kèm tìm kiếm, lọc và phân trang (Load DB + Search/Filter).
+    // Hỗ trợ trả về Partial View khi frontend gọi AJAX lọc mà không tải lại cả trang.
     /// <summary>
     /// Màn hình danh sách nhật ký chấm công check-in / check-out
     /// Hỗ trợ nạp tại chỗ qua AJAX (In-Place Transition) không reload toàn trang
@@ -126,8 +128,11 @@ public class ChamCongController : Controller
             // chọn bị ghi đè bởi phạm vi quyền, nếu không chỉ cần sửa query string
             // là xem được giờ công của bộ phận khác.
             var scopeDept = GetManagerDepartmentScope();
+            model.BiGioiHanTheoBoPhan = scopeDept.HasValue;
             if (scopeDept.HasValue)
             {
+                model.TenPhamViPhongBan = phongBans.FirstOrDefault(p => p.MaPhongBan == scopeDept.Value)?.TenPhongBan;
+                model.PhongBanId = scopeDept.Value > 0 ? scopeDept.Value : null;
                 query = scopeDept.Value <= 0
                     ? query.Where(_ => false)
                     : query.Where(p => p.NhanVien != null && p.NhanVien.MaPhongBan == scopeDept.Value);
@@ -234,6 +239,7 @@ public class ChamCongController : Controller
             model.SoDungGio = allItems.Count(i => i.TrangThai == AttendanceCalculator.STATUS_DUNG_GIO);
             model.SoDiTre = allItems.Count(i => i.TrangThai is AttendanceCalculator.STATUS_DI_TRE or AttendanceCalculator.STATUS_TRE_VA_SOM);
             model.SoVeSom = allItems.Count(i => i.TrangThai is AttendanceCalculator.STATUS_VE_SOM or AttendanceCalculator.STATUS_TRE_VA_SOM);
+            model.SoViPham = allItems.Count(i => i.TrangThai is AttendanceCalculator.STATUS_DI_TRE or AttendanceCalculator.STATUS_VE_SOM or AttendanceCalculator.STATUS_TRE_VA_SOM);
             model.SoVangMat = allItems.Count(i => i.TrangThai == AttendanceCalculator.STATUS_VANG);
 
             double totalHours = 0;
@@ -320,6 +326,7 @@ public class ChamCongController : Controller
     /// sang bảng lương.
     /// </para>
     /// </summary>
+    // Hàm nạp màn hình Tổng hợp công tháng theo nhân viên (Load DB theo tháng và phòng ban).
     [HttpGet]
     [Authorize(Policy = PermissionCodes.ViewDepartmentAttendance)]
     public async Task<IActionResult> CongThang(int? nam, int? thang, int? phongBanId)
@@ -343,6 +350,7 @@ public class ChamCongController : Controller
     /// UTF-8 kèm BOM để Excel đọc đúng tiếng Việt.
     /// </para>
     /// </summary>
+    // Hàm xuất bảng Tổng hợp công tháng ra tệp CSV UTF-8 để mở trên Excel.
     [HttpGet]
     [Authorize(Policy = PermissionCodes.ViewDepartmentAttendance)]
     public async Task<IActionResult> XuatCongThang(int? nam, int? thang, int? phongBanId)
@@ -408,6 +416,7 @@ public class ChamCongController : Controller
         return System.Text.Encoding.UTF8.GetBytes(sb.ToString());
     }
 
+    // Hàm truy vấn và tính toán số liệu Tổng hợp công tháng (dùng chung cho giao diện và xuất CSV).
     /// <summary>
     /// Dựng số liệu tổng hợp công tháng cho kỳ và phòng ban đang chọn.
     /// Dùng chung cho màn hình, phần AJAX và tệp xuất CSV.
@@ -524,6 +533,7 @@ public class ChamCongController : Controller
         return model;
     }
 
+    // Hàm AJAX nạp chi tiết 1 dòng chấm công (Read Detail): trả giờ vào ra, GPS, giải trình và đầy đủ sự kiện gắn ca.
     /// <summary>
     /// API trả về chi tiết 1 bản ghi chấm công dạng JSON phục vụ Modal chi tiết
     /// </summary>
@@ -563,6 +573,46 @@ public class ChamCongController : Controller
             totalHours = Math.Max(0, Math.Round((c.GioCheckOut.Value - c.GioCheckIn.Value).TotalHours, 2));
         }
 
+        // Nạp thông tin phân công sự kiện gắn với ca trực (nếu có)
+        var phanCongSuKien = await _context.PhanCongDuAns.AsNoTracking()
+            .Include(pc => pc.DuAn)
+            .Include(pc => pc.CongThucTes)
+            .Where(pc => pc.MaPhanCa == maPhanCa && pc.TrangThaiThamGia != "HUY_PHAN_CONG")
+            .FirstOrDefaultAsync();
+
+        object? suKienData = null;
+        if (phanCongSuKien?.DuAn != null)
+        {
+            var duAn = phanCongSuKien.DuAn;
+            decimal? gioSuKienThucTe = phanCongSuKien.CongThucTes.Count > 0
+                ? Math.Round((decimal)phanCongSuKien.CongThucTes.Sum(ct => (ct.KetThuc - ct.BatDau).TotalHours), 2)
+                : null;
+
+            suKienData = new
+            {
+                maDuAn = duAn.MaDuAn,
+                tenSuKien = duAn.TenDuAn,
+                loaiSuKien = HotelEventRules.TypeLabels.GetValueOrDefault(duAn.LoaiDuAn, duAn.LoaiDuAn),
+                diaDiem = HotelEventRules.VenueLabel(duAn.DiaDiem),
+                trangThaiSuKien = HotelEventRules.StatusLabels.GetValueOrDefault(duAn.TrangThai, duAn.TrangThai),
+                vaiTro = phanCongSuKien.VaiTroDuAn,
+                nhiemVuCuThe = phanCongSuKien.NhiemVuCuThe,
+                khungGioPhanCong = $"{phanCongSuKien.BatDau.ToOffset(vnOffset):HH:mm} – {phanCongSuKien.KetThuc.ToOffset(vnOffset):HH:mm dd/MM/yyyy}",
+                khungGioSuKien = $"{duAn.NgayBatDau.ToOffset(vnOffset):HH:mm dd/MM} – {duAn.NgayKetThuc.ToOffset(vnOffset):HH:mm dd/MM/yyyy}",
+                tinhTheoGio = duAn.TinhTheoGio,
+                soGioThucTe = gioSuKienThucTe,
+                danhGia = HotelEventRules.RatingLabels.GetValueOrDefault(phanCongSuKien.DanhGia, phanCongSuKien.DanhGia),
+                chiTietUrl = Url.Action("Details", "SuKien", new { id = duAn.MaDuAn })
+            };
+        }
+
+        // Nạp giải trình mới nhất của ca trực (nếu có) để người xem biết ca này từng điều chỉnh công
+        var giaiTrinh = await _context.GiaiTrinhChamCongs.AsNoTracking()
+            .Where(g => g.MaPhanCa == maPhanCa)
+            .OrderByDescending(g => g.NgayGui)
+            .Select(g => new { g.MaGiaiTrinh, g.TrangThai, g.LyDo, g.NgayGui })
+            .FirstOrDefaultAsync();
+
         return Json(new
         {
             success = true,
@@ -576,6 +626,7 @@ public class ChamCongController : Controller
                 tenPhongBan = phanCa.NhanVien?.PhongBan?.TenPhongBan ?? "—",
                 tenChucVu = phanCa.NhanVien?.ChucVu?.TenChucVu ?? "—",
                 tenCa = phanCa.CaLamViec?.TenCa ?? "Ca trực",
+                quaDem = phanCa.CaLamViec?.QuaDem ?? false,
                 ngayLamViec = phanCa.NgayLamViec.ToString("dd/MM/yyyy"),
                 gioBatDauCa = phanCa.CaLamViec?.GioBatDau.ToString("HH:mm") ?? "—",
                 gioKetThucCa = phanCa.CaLamViec?.GioKetThuc.ToString("HH:mm") ?? "—",
@@ -590,11 +641,21 @@ public class ChamCongController : Controller
                 phuongThucCheckIn = c?.PhuongThucCheckIn ?? "Không xác định",
                 toaDoCheckIn = c?.ToaDoCheckIn ?? "Không có dữ liệu GPS",
                 thietBiCheckIn = c?.ThietBiCheckIn ?? "Không xác định",
-                trangThai = status
+                trangThai = status,
+                coSuKien = suKienData != null,
+                suKien = suKienData,
+                giaiTrinh = giaiTrinh == null ? null : new
+                {
+                    maGiaiTrinh = giaiTrinh.MaGiaiTrinh,
+                    trangThai = giaiTrinh.TrangThai,
+                    lyDo = giaiTrinh.LyDo,
+                    ngayGui = giaiTrinh.NgayGui.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy")
+                }
             }
         });
     }
 
+    // Hàm nghiệp vụ xác định trạng thái chấm công của một ca (đúng giờ, đi trễ, về sớm, đang làm, vắng mặt...).
     /// <summary>
     /// Đánh giá trạng thái chấm công dựa trên thông tin ca và dữ liệu quẹt thẻ thực tế
     /// </summary>

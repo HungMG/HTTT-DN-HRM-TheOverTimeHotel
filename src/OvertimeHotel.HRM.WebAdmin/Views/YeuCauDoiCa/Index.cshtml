@@ -3,85 +3,296 @@
     ViewData["Title"] = "Yêu Cầu Đổi Ca";
 }
 
-<div class="container-fluid px-3 px-md-4 py-3">
+<link rel="stylesheet" href="~/css/attendance-suite.css" asp-append-version="true" />
 
+<div class="att-page">
     <partial name="_CatalogAlerts" />
 
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100 kpi-card-item" style="border-top: 3px solid #0284c7 !important;">
-                <span class="small text-muted fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.5px;">Chờ đối tác</span>
-                <h3 class="h3 mb-0 fw-bold text-info-emphasis font-serif kpi-count-up" data-target="@Model.ChoNguoiNhan">@Model.ChoNguoiNhan</h3>
-            </div>
+    <!-- 1. THANH NGỮ CẢNH & ĐIỀU HƯỚNG NHANH -->
+    <div class="att-command-bar">
+        <div class="att-context-group">
+            @if (Model.BiGioiHanTheoBoPhan)
+            {
+                <span class="att-role-pill att-role-pill--manager">
+                    <i class="bi bi-lock-fill" aria-hidden="true"></i>
+                    <span>@(Model.TenPhamViPhongBan ?? "Bộ phận phụ trách")</span>
+                </span>
+            }
+            else
+            {
+                <span class="att-role-pill @(Model.CoQuyenDuyet ? "att-role-pill--hr" : "att-role-pill--neutral")">
+                    <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+                    <span>@(Model.CoQuyenDuyet ? "Thẩm quyền duyệt đổi ca · Toàn khách sạn" : "Chế độ theo dõi đổi ca")</span>
+                </span>
+            }
+            <span class="att-context-note d-none d-xxl-inline">
+                Đối soát hai chiều nghỉ tối thiểu 8 giờ, tối đa 6 ngày/tuần và chỉ áp dụng cho ca xoay 24/7 cùng bộ phận
+            </span>
         </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100 kpi-card-item" style="border-top: 3px solid #b45309 !important;">
-                <span class="small text-muted fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.5px;">Chờ duyệt</span>
-                <h3 class="h3 mb-0 fw-bold text-warning-emphasis font-serif kpi-count-up" data-target="@Model.ChoDuyet">@Model.ChoDuyet</h3>
-            </div>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100 kpi-card-item" style="border-top: 3px solid #059669 !important;">
-                <span class="small text-muted fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.5px;">Đã duyệt</span>
-                <h3 class="h3 mb-0 fw-bold text-success font-serif kpi-count-up" data-target="@Model.DaDuyet">@Model.DaDuyet</h3>
-            </div>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100 kpi-card-item" style="border-top: 3px solid #dc2626 !important;">
-                <span class="small text-muted fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.5px;">Từ chối</span>
-                <h3 class="h3 mb-0 fw-bold text-danger font-serif kpi-count-up" data-target="@Model.TuChoi">@Model.TuChoi</h3>
-            </div>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100 kpi-card-item" style="border-top: 3px solid #64748b !important;">
-                <span class="small text-muted fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.5px;">Đã rút</span>
-                <h3 class="h3 mb-0 fw-bold text-secondary font-serif kpi-count-up" data-target="@Model.DaHuy">@Model.DaHuy</h3>
-            </div>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card border-0 rounded-4 shadow-sm p-3 bg-white h-100 kpi-card-item" style="border-top: 3px solid #1e3a8a !important;">
-                <span class="small text-muted fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.5px;">Tổng yêu cầu</span>
-                <h3 class="h3 mb-0 fw-bold text-dark font-serif kpi-count-up" data-target="@Model.TongYeuCau">@Model.TongYeuCau</h3>
-            </div>
+
+        <div class="att-actions-group">
+            <a asp-controller="ChamCong" asp-action="Index" class="att-btn-ghost">
+                <i class="bi bi-fingerprint" aria-hidden="true"></i>
+                <span>Nhật ký chấm công</span>
+            </a>
+            <a asp-controller="GiaiTrinhChamCong" asp-action="Index" class="att-btn-ghost">
+                <i class="bi bi-journal-text" aria-hidden="true"></i>
+                <span>Giải trình</span>
+            </a>
+            <a asp-controller="PhanCa" asp-action="Index" class="att-btn-ghost">
+                <i class="bi bi-calendar-week" aria-hidden="true"></i>
+                <span>Lịch phân ca</span>
+            </a>
         </div>
     </div>
 
-    <form class="card border-0 shadow-sm rounded-4 mb-3" id="requestFilterForm" data-request-filter>
-        @* Thẻ ẩn này vừa là nguồn token cho các lệnh fetch bên dưới, vừa để
-           form lọc có token sẵn nếu trình duyệt gửi submit thường. *@
+    <!-- 2. BENTO GRID: 6 THẺ KPI CÓ THỂ BẤM LỌC NHANH -->
+    <div class="att-kpi-grid att-kpi-grid--6">
+        <button type="button" class="att-kpi-card att-kpi-card--sky att-kpi-card--interactive kpi-card-item @(Model.TrangThai == "CHO_NGUOI_NHAN" ? "is-active" : "")"
+                data-swap-kpi="CHO_NGUOI_NHAN">
+            <div class="att-kpi-head">
+                <span class="att-kpi-label">Chờ đối tác</span>
+                <span class="att-kpi-icon"><i class="bi bi-person-check" aria-hidden="true"></i></span>
+            </div>
+            <div class="att-kpi-value-row">
+                <h3 class="att-kpi-num text-info-emphasis kpi-count-up" id="kpiSwapChoNguoiNhan" data-target="@Model.ChoNguoiNhan">@Model.ChoNguoiNhan</h3>
+            </div>
+            <div class="att-kpi-foot"><span>Đợi đồng nghiệp nhận ca</span></div>
+        </button>
+
+        <button type="button" class="att-kpi-card att-kpi-card--amber att-kpi-card--interactive kpi-card-item @(Model.TrangThai == "CHO_DUYET" ? "is-active" : "")"
+                data-swap-kpi="CHO_DUYET">
+            <div class="att-kpi-head">
+                <span class="att-kpi-label">Chờ duyệt</span>
+                <span class="att-kpi-icon"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
+            </div>
+            <div class="att-kpi-value-row">
+                <h3 class="att-kpi-num text-warning-emphasis kpi-count-up" id="kpiSwapChoDuyet" data-target="@Model.ChoDuyet">@Model.ChoDuyet</h3>
+            </div>
+            <div class="att-kpi-foot"><span>Cần Quản lý / HR xử lý</span></div>
+        </button>
+
+        <button type="button" class="att-kpi-card att-kpi-card--emerald att-kpi-card--interactive kpi-card-item @(Model.TrangThai == "DA_DUYET" ? "is-active" : "")"
+                data-swap-kpi="DA_DUYET">
+            <div class="att-kpi-head">
+                <span class="att-kpi-label">Đã duyệt</span>
+                <span class="att-kpi-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></span>
+            </div>
+            <div class="att-kpi-value-row">
+                <h3 class="att-kpi-num text-success kpi-count-up" id="kpiSwapDaDuyet" data-target="@Model.DaDuyet">@Model.DaDuyet</h3>
+            </div>
+            <div class="att-kpi-foot"><span>Đã hoán đổi lịch trực</span></div>
+        </button>
+
+        <button type="button" class="att-kpi-card att-kpi-card--rose att-kpi-card--interactive kpi-card-item @(Model.TrangThai == "TU_CHOI" ? "is-active" : "")"
+                data-swap-kpi="TU_CHOI">
+            <div class="att-kpi-head">
+                <span class="att-kpi-label">Từ chối</span>
+                <span class="att-kpi-icon"><i class="bi bi-x-circle" aria-hidden="true"></i></span>
+            </div>
+            <div class="att-kpi-value-row">
+                <h3 class="att-kpi-num text-danger kpi-count-up" id="kpiSwapTuChoi" data-target="@Model.TuChoi">@Model.TuChoi</h3>
+            </div>
+            <div class="att-kpi-foot"><span>Đối tác hoặc Quản lý từ chối</span></div>
+        </button>
+
+        <button type="button" class="att-kpi-card att-kpi-card--slate att-kpi-card--interactive kpi-card-item @(Model.TrangThai == "DA_HUY" ? "is-active" : "")"
+                data-swap-kpi="DA_HUY">
+            <div class="att-kpi-head">
+                <span class="att-kpi-label">Đã rút</span>
+                <span class="att-kpi-icon"><i class="bi bi-slash-circle" aria-hidden="true"></i></span>
+            </div>
+            <div class="att-kpi-value-row">
+                <h3 class="att-kpi-num text-secondary kpi-count-up" id="kpiSwapDaHuy" data-target="@Model.DaHuy">@Model.DaHuy</h3>
+            </div>
+            <div class="att-kpi-foot"><span>Nhân viên tự hủy yêu cầu</span></div>
+        </button>
+
+        <button type="button" class="att-kpi-card att-kpi-card--navy att-kpi-card--interactive kpi-card-item @(string.IsNullOrEmpty(Model.TrangThai) ? "is-active" : "")"
+                data-swap-kpi="">
+            <div class="att-kpi-head">
+                <span class="att-kpi-label">Tổng yêu cầu</span>
+                <span class="att-kpi-icon"><i class="bi bi-collection" aria-hidden="true"></i></span>
+            </div>
+            <div class="att-kpi-value-row">
+                <h3 class="att-kpi-num kpi-count-up" id="kpiSwapTong" data-target="@Model.TongYeuCau">@Model.TongYeuCau</h3>
+            </div>
+            <div class="att-kpi-foot"><span>Toàn bộ giao dịch đổi ca</span></div>
+        </button>
+    </div>
+
+    <!-- 3. THANH LỌC TẠI CHỖ -->
+    <form class="att-panel att-toolbar-card" id="requestFilterForm" data-request-filter>
         @Html.AntiForgeryToken()
-        <div class="card-body p-3">
-            <div class="row g-2 align-items-end">
-                <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1" for="filterStatus">Trạng thái</label>
-                    <select class="form-select form-select-sm rounded-3" id="filterStatus" name="trangThai">
-                        @foreach (var option in Model.TrangThaiOptions)
-                        {
-                            <option value="@option.Value" selected="@option.Selected">@option.Text</option>
-                        }
-                    </select>
+        <div class="att-filter-row">
+            <div class="att-field att-field--search">
+                <label class="att-field-label" for="filterKeyword">Tìm kiếm nhanh</label>
+                <div class="att-search-wrap">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search" class="att-control" id="filterKeyword"
+                           name="keyword" value="@Model.Keyword" placeholder="Tên người nhường, người nhận hoặc lý do đổi ca" autocomplete="off" />
                 </div>
-                <div class="col-md-5">
-                    <label class="form-label small fw-semibold text-muted mb-1" for="filterKeyword">Tìm kiếm</label>
-                    <input type="search" class="form-control form-control-sm rounded-3" id="filterKeyword"
-                           name="keyword" value="@Model.Keyword" placeholder="Tên nhân viên hoặc lý do đổi ca…" />
-                </div>
-                <div class="col-md-3 d-flex gap-2">
-                    <button type="submit" class="btn btn-sm btn-hotel-primary rounded-pill px-3 fw-semibold flex-grow-1">
-                        <i class="bi bi-funnel me-1"></i>Lọc
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold"
-                            data-request-reset>
-                        Xoá lọc
-                    </button>
-                </div>
+            </div>
+
+            <div class="att-field">
+                <label class="att-field-label" for="filterStatus">Trạng thái</label>
+                <select class="att-control form-select" id="filterStatus" name="trangThai">
+                    @foreach (var option in Model.TrangThaiOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                    }
+                </select>
+            </div>
+
+            <div class="att-field att-field--actions">
+                <button type="button" class="att-btn-ghost" data-request-reset>
+                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                    <span>Đặt lại</span>
+                </button>
             </div>
         </div>
     </form>
 
-    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-        <div id="yeuCauDoiCaTable" data-request-table>
+    <div id="swapFeedbackBanner" class="att-toast-banner att-toast-banner--success d-none" role="status">
+        <span id="swapFeedbackText"></span>
+        <button type="button" class="btn-close btn-sm" aria-label="Đóng"
+                onclick="document.getElementById('swapFeedbackBanner')?.classList.add('d-none')"></button>
+    </div>
+
+    <!-- 4. KHUNG BẢNG DỮ LIỆU -->
+    <div class="att-panel att-table-card">
+        <div id="swapLoadingBar" class="att-loading-bar d-none" aria-hidden="true"></div>
+        <div id="yeuCauDoiCaTable" data-request-table class="att-table-host">
             <partial name="_YeuCauDoiCaTable" model="Model" />
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CHI TIẾT YÊU CẦU ĐỔI CA -->
+<div class="modal fade" id="modalSwapDetail" tabindex="-1" aria-labelledby="modalSwapDetailTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <div class="modal-header bg-white border-bottom py-3 px-4">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="att-avatar" style="width: 42px; height: 42px; flex-basis: 42px; font-size: 1rem;">
+                        <i class="bi bi-arrow-left-right text-warning" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                        <div class="text-uppercase fw-bold" style="font-size: 0.68rem; letter-spacing: 0.08em; color: #b45309;">
+                            Hồ sơ đổi ca 24/7 · The OverTime Hotel
+                        </div>
+                        <h3 class="modal-title h5 mb-0 font-serif fw-bold text-dark" id="modalSwapDetailTitle">
+                            Chi tiết yêu cầu đổi ca
+                        </h3>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+
+            <div class="modal-body p-4" style="background: #f8fafc;">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <span class="att-status att-status--info" id="swapDtlStatus">—</span>
+                    <span class="small text-muted font-monospace" id="swapDtlSentAt">—</span>
+                </div>
+
+                <!-- Banner đối soát ràng buộc hai chiều (khi còn đang mở) -->
+                <div class="alert rounded-3 small mb-3 d-none" id="swapDtlValidationBanner">
+                    <i class="bi bi-shield-check me-1" aria-hidden="true"></i>
+                    <span id="swapDtlValidationText"></span>
+                </div>
+
+                <!-- 2 Cột: Bên nhường ca & Bên nhận ca -->
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="att-kpi-card att-kpi-card--amber h-100">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <span class="att-kpi-label text-warning-emphasis">
+                                    <i class="bi bi-arrow-up-right me-1" aria-hidden="true"></i>Người nhường ca
+                                </span>
+                                <span class="att-code-chip" id="swapDtlFromCode">—</span>
+                            </div>
+                            <div class="fw-bold text-dark fs-6 font-serif" id="swapDtlFromName">—</div>
+                            <div class="small text-muted mb-2" id="swapDtlFromMeta">—</div>
+
+                            <div class="p-2 rounded-3 bg-light border small">
+                                <div class="fw-bold text-dark" id="swapDtlFromShift">—</div>
+                                <div class="text-muted font-monospace mt-1" style="font-size: 0.75rem;" id="swapDtlFromSchedule">—</div>
+                            </div>
+
+                            <div class="p-2 rounded-3 mt-2 d-none small" id="swapDtlFromEvent"
+                                 style="background: #eef2ff; border: 1px solid #c7d2fe; font-size: 0.75rem;">
+                                <div class="fw-bold" style="color: #4338ca;">
+                                    <i class="bi bi-stars me-1" aria-hidden="true"></i><span id="swapDtlFromEventName">—</span>
+                                </div>
+                                <div class="text-muted mt-1" id="swapDtlFromEventMeta">—</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="att-kpi-card att-kpi-card--emerald h-100">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <span class="att-kpi-label text-success">
+                                    <i class="bi bi-arrow-down-left me-1" aria-hidden="true"></i>Người nhận thay
+                                </span>
+                                <span class="att-code-chip" id="swapDtlToCode">—</span>
+                            </div>
+                            <div class="fw-bold text-dark fs-6 font-serif" id="swapDtlToName">—</div>
+                            <div class="small text-muted mb-2" id="swapDtlToMeta">—</div>
+
+                            <div class="p-2 rounded-3 bg-light border small">
+                                <div class="fw-bold text-dark" id="swapDtlToShift">—</div>
+                                <div class="text-muted font-monospace mt-1" style="font-size: 0.75rem;" id="swapDtlToSchedule">—</div>
+                            </div>
+
+                            <div class="p-2 rounded-3 mt-2 d-none small" id="swapDtlToEvent"
+                                 style="background: #eef2ff; border: 1px solid #c7d2fe; font-size: 0.75rem;">
+                                <div class="fw-bold" style="color: #4338ca;">
+                                    <i class="bi bi-stars me-1" aria-hidden="true"></i><span id="swapDtlToEventName">—</span>
+                                </div>
+                                <div class="text-muted mt-1" id="swapDtlToEventMeta">—</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lý do & Lịch sử phản hồi -->
+                <div class="att-panel p-3">
+                    <div class="att-field-label mb-1">Lý do đổi ca</div>
+                    <div class="text-dark small mb-3" id="swapDtlReason" style="line-height: 1.5;">—</div>
+
+                    <div class="row g-2 small" style="font-size: 0.78rem;">
+                        <div class="col-md-6">
+                            <div class="p-2 rounded-3 bg-light border h-100">
+                                <div class="att-field-label mb-1">Bước 1 · Phản hồi đối tác</div>
+                                <div class="text-dark" id="swapDtlPartnerNote">Chưa có phản hồi</div>
+                                <div class="text-muted font-monospace mt-1" style="font-size: 0.71rem;" id="swapDtlPartnerTime"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-2 rounded-3 bg-light border h-100">
+                                <div class="att-field-label mb-1">Bước 2 · Quyết định Quản lý / HR</div>
+                                <div class="fw-semibold text-dark" id="swapDtlApprover">Chưa xử lý</div>
+                                <div class="text-muted mt-1" id="swapDtlApproveNote"></div>
+                                <div class="text-muted font-monospace mt-1" style="font-size: 0.71rem;" id="swapDtlApproveTime"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer bg-white border-top py-2 px-4 d-flex justify-content-between align-items-center">
+                <span class="small text-muted" id="swapDtlFooterHint">Đổi ca gắn với sự kiện tương lai cần xác nhận lại phân công.</span>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="att-row-btn att-row-btn--approve d-none" id="swapDtlBtnApprove">
+                        <i class="bi bi-check2" aria-hidden="true"></i><span>Duyệt</span>
+                    </button>
+                    <button type="button" class="att-row-btn att-row-btn--danger d-none" id="swapDtlBtnReject">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i><span>Từ chối</span>
+                    </button>
+                    <button type="button" class="att-btn-ghost" data-bs-dismiss="modal">Đóng</button>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -89,20 +300,27 @@
 <!-- HỘP THOẠI XÁC NHẬN DUYỆT / TỪ CHỐI -->
 <div class="modal fade" id="requestActionModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-4 border-0 shadow-lg">
-            <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-bold font-serif" id="requestActionTitle">Xác nhận</h5>
+        <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+            <div class="modal-header bg-white border-bottom px-4 py-3">
+                <div>
+                    <span class="att-status att-status--info mb-1" id="requestActionBadge">Xử lý đổi ca</span>
+                    <h5 class="modal-title fw-bold font-serif mb-0" id="requestActionTitle">Xác nhận</h5>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
-            <div class="modal-body">
-                <p class="text-muted mb-3" id="requestActionHint"></p>
-                <label class="form-label small fw-semibold text-muted mb-1" for="requestActionNote">Ý kiến xử lý</label>
+            <div class="modal-body p-4">
+                <div class="alert rounded-3 small mb-3" id="requestActionBanner">
+                    <p class="mb-0" id="requestActionHint"></p>
+                </div>
+                <label class="att-field-label mb-1 d-block" for="requestActionNote">
+                    Ý kiến xử lý <span class="text-danger d-none" id="requestNoteRequired">*</span>
+                </label>
                 <textarea class="form-control rounded-3" id="requestActionNote" rows="3" maxlength="500"
-                          placeholder="Ghi chú gửi tới nhân viên…"></textarea>
+                          placeholder="Ghi chú gửi tới hai nhân viên..."></textarea>
                 <div class="text-danger small mt-2 d-none" id="requestActionError"></div>
             </div>
-            <div class="modal-footer border-0 pt-0">
-                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Huỷ</button>
+            <div class="modal-footer bg-light border-top px-4 py-3">
+                <button type="button" class="att-btn-ghost" data-bs-dismiss="modal">Huỷ</button>
                 <button type="button" class="btn rounded-pill px-4 fw-bold" id="requestActionConfirm">Xác nhận</button>
             </div>
         </div>
@@ -114,32 +332,210 @@
         (function () {
             const tableHost = document.querySelector('[data-request-table]');
             const filterForm = document.querySelector('[data-request-filter]');
+            const statusSelect = document.getElementById('filterStatus');
+            const keywordInput = document.getElementById('filterKeyword');
+            const loadingBar = document.getElementById('swapLoadingBar');
+            const feedbackBanner = document.getElementById('swapFeedbackBanner');
+            const feedbackText = document.getElementById('swapFeedbackText');
+
             const modalEl = document.getElementById('requestActionModal');
             const modal = modalEl ? new bootstrap.Modal(modalEl) : null;
+            const detailModalEl = document.getElementById('modalSwapDetail');
+            const detailModal = detailModalEl ? new bootstrap.Modal(detailModalEl) : null;
             const noteEl = document.getElementById('requestActionNote');
+            const noteRequiredEl = document.getElementById('requestNoteRequired');
+            const bannerEl = document.getElementById('requestActionBanner');
+            const badgeEl = document.getElementById('requestActionBadge');
             const errorEl = document.getElementById('requestActionError');
             const confirmBtn = document.getElementById('requestActionConfirm');
             let pending = null;
+            let activeDetail = null;
+
+            // Hàm mở popup chi tiết yêu cầu đổi ca: gọi GET /YeuCauDoiCa/ChiTiet?id=... hiển thị 2 ca đối ứng, sự kiện và kiểm tra hợp lệ
+            async function openSwapDetail(id) {
+                try {
+                    const response = await fetch('/YeuCauDoiCa/ChiTiet?id=' + id, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    const result = await response.json();
+                    if (!response.ok || !result.success || !result.data) {
+                        showFeedback(result.message || 'Không thể tải chi tiết yêu cầu đổi ca.', false);
+                        return;
+                    }
+
+                    const d = result.data;
+                    activeDetail = d;
+                    document.getElementById('modalSwapDetailTitle').textContent = `Chi tiết yêu cầu đổi ca #${d.maYeuCau}`;
+                    const statusEl = document.getElementById('swapDtlStatus');
+                    const statusMap = {
+                        CHO_NGUOI_NHAN: 'att-status--info',
+                        CHO_DUYET: 'att-status--warning',
+                        DA_DUYET: 'att-status--success',
+                        TU_CHOI: 'att-status--danger'
+                    };
+                    statusEl.className = 'att-status ' + (statusMap[d.trangThai] || 'att-status--muted');
+                    statusEl.textContent = d.trangThaiNhan || d.trangThai;
+                    document.getElementById('swapDtlSentAt').textContent = 'Gửi lúc ' + d.ngayGui;
+
+                    const valBanner = document.getElementById('swapDtlValidationBanner');
+                    const valText = document.getElementById('swapDtlValidationText');
+                    if (d.hopLeHienTai !== null && d.hopLeHienTai !== undefined) {
+                        valBanner.className = 'alert rounded-3 small mb-3 ' + (d.hopLeHienTai ? 'alert-success border-success-subtle' : 'alert-danger border-danger-subtle');
+                        valText.textContent = d.hopLeHienTai
+                            ? 'Đối soát hiện tại hợp lệ: hai ca đáp ứng quy định nghỉ 8 giờ, tối đa 6 ngày/tuần, hợp đồng và lịch nghỉ phép.'
+                            : (d.canhBaoRangBuoc || 'Phát hiện xung đột lịch làm việc khi đối soát lại.');
+                    } else {
+                        valBanner.classList.add('d-none');
+                    }
+
+                    const fillParty = (prefix, party) => {
+                        document.getElementById(prefix + 'Code').textContent = party.maNhanVienFormat;
+                        document.getElementById(prefix + 'Name').textContent = party.hoTen;
+                        document.getElementById(prefix + 'Meta').textContent = `${party.phongBan} · ${party.chucVu}`;
+                        const otText = party.gioOtDuKien > 0 ? ` (+${party.gioOtDuKien}h OT)` : '';
+                        const nightText = party.quaDem ? ' · +30% Đêm' : '';
+                        document.getElementById(prefix + 'Shift').textContent = party.tenCa + otText + nightText;
+                        document.getElementById(prefix + 'Schedule').textContent = `${party.ngayLamViec} · ${party.gioCa}`;
+
+                        const evBox = document.getElementById(prefix + 'Event');
+                        if (party.suKien) {
+                            document.getElementById(prefix + 'EventName').textContent = `Gắn sự kiện: SK-${party.suKien.maDuAn} · ${party.suKien.tenSuKien}`;
+                            document.getElementById(prefix + 'EventMeta').textContent = `${party.suKien.vaiTro} · ${party.suKien.diaDiem} (${party.suKien.khungGio})`;
+                            evBox.classList.remove('d-none');
+                        } else {
+                            evBox.classList.add('d-none');
+                        }
+                    };
+
+                    fillParty('swapDtlFrom', d.nguoiGui);
+                    fillParty('swapDtlTo', d.nguoiNhan);
+
+                    document.getElementById('swapDtlReason').textContent = d.lyDo || '—';
+                    document.getElementById('swapDtlPartnerNote').textContent = d.phanHoiNguoiNhan || (d.trangThai === 'CHO_NGUOI_NHAN' ? 'Đang chờ đồng nghiệp xác nhận.' : 'Đã xác nhận đồng ý.');
+                    document.getElementById('swapDtlPartnerTime').textContent = d.ngayNguoiNhanPhanHoi || '';
+
+                    document.getElementById('swapDtlApprover').textContent = d.tenNguoiDuyet || (d.benTuChoi === 'NGUOI_NHAN' ? 'Đối tác từ chối' : 'Chưa duyệt');
+                    document.getElementById('swapDtlApproveNote').textContent = d.phanHoiDuyet || '';
+                    document.getElementById('swapDtlApproveTime').textContent = d.ngayDuyet || '';
+
+                    const footerHint = document.getElementById('swapDtlFooterHint');
+                    if (d.laCuaMinh && d.trangThai === 'CHO_DUYET') {
+                        footerHint.textContent = 'Yêu cầu liên quan trực tiếp đến bạn nên cần cấp trên hoặc HR xử lý.';
+                    } else if (d.nguoiGui.suKien || d.nguoiNhan.suKien) {
+                        footerHint.textContent = 'Lưu ý: Có ca gắn phân công sự kiện, cần xác nhận lại nhân sự sự kiện sau khi đổi.';
+                    } else {
+                        footerHint.textContent = 'Đổi ca luôn được đối soát lại toàn bộ ràng buộc tại thời điểm duyệt.';
+                    }
+
+                    document.getElementById('swapDtlBtnApprove')?.classList.toggle('d-none', !d.coTheXuLy);
+                    document.getElementById('swapDtlBtnReject')?.classList.toggle('d-none', !d.coTheXuLy);
+                    detailModal?.show();
+                } catch (e) {
+                    showFeedback('Không thể tải chi tiết yêu cầu đổi ca: ' + e.message, false);
+                }
+            }
+
+            document.getElementById('swapDtlBtnApprove')?.addEventListener('click', function () {
+                if (!activeDetail) return;
+                detailModal?.hide();
+                openDialog(activeDetail.maYeuCau, true, '#' + activeDetail.maYeuCau);
+            });
+
+            document.getElementById('swapDtlBtnReject')?.addEventListener('click', function () {
+                if (!activeDetail) return;
+                detailModal?.hide();
+                openDialog(activeDetail.maYeuCau, false, '#' + activeDetail.maYeuCau);
+            });
+
+            function syncKpiHighlight() {
+                const current = statusSelect?.value || '';
+                document.querySelectorAll('[data-swap-kpi]').forEach(card => {
+                    card.classList.toggle('is-active', (card.dataset.swapKpi || '') === current);
+                });
+            }
+
+            function syncKpiCountsFromMeta() {
+                const meta = tableHost?.querySelector('#swapPartialMeta');
+                if (!meta) return;
+                const pairs = [
+                    ['kpiSwapChoNguoiNhan', meta.dataset.choNguoiNhan],
+                    ['kpiSwapChoDuyet', meta.dataset.choDuyet],
+                    ['kpiSwapDaDuyet', meta.dataset.daDuyet],
+                    ['kpiSwapTuChoi', meta.dataset.tuChoi],
+                    ['kpiSwapDaHuy', meta.dataset.daHuy],
+                    ['kpiSwapTong', meta.dataset.tong]
+                ];
+                pairs.forEach(([id, rawVal], idx) => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    const target = parseInt(rawVal || '0', 10);
+                    const start = parseInt(el.textContent || '0', 10);
+                    if (start !== target) {
+                        if (typeof animateCountUp === 'function') animateCountUp(el, start, target, 450);
+                        else el.textContent = target;
+                        const card = el.closest('.kpi-card-item');
+                        if (card) {
+                            setTimeout(() => {
+                                card.classList.add('kpi-pulse-active');
+                                setTimeout(() => card.classList.remove('kpi-pulse-active'), 350);
+                            }, idx * 45);
+                        }
+                    }
+                });
+            }
+
+            function showFeedback(message, isSuccess) {
+                if (!feedbackBanner || !feedbackText) return;
+                feedbackBanner.className = 'att-toast-banner ' + (isSuccess ? 'att-toast-banner--success' : 'att-toast-banner--danger');
+                feedbackText.textContent = message;
+            }
 
             function buildParams(page) {
                 const params = new URLSearchParams();
-                const status = document.getElementById('filterStatus')?.value;
-                const keyword = document.getElementById('filterKeyword')?.value?.trim();
+                const status = statusSelect?.value;
+                const keyword = keywordInput?.value?.trim();
                 if (status) { params.set('trangThai', status); }
                 if (keyword) { params.set('keyword', keyword); }
                 if (page && page > 1) { params.set('page', page); }
                 return params;
             }
 
-            // Nạp lại đúng khung bảng, giữ nguyên header, bộ lọc và vị trí cuộn.
+            // Hàm tìm kiếm và lọc AJAX: gọi GET /YeuCauDoiCa/Index cập nhật bảng yêu cầu đổi ca và các thẻ KPI tại chỗ
             async function reload(page) {
                 const params = buildParams(page);
                 const url = '/YeuCauDoiCa/Index?' + params.toString();
-                const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-                if (!response.ok) { return; }
-                tableHost.innerHTML = await response.text();
-                history.pushState(null, '', params.toString() ? url : '/YeuCauDoiCa');
+                loadingBar?.classList.remove('d-none');
+                tableHost?.classList.add('is-loading');
+                syncKpiHighlight();
+
+                try {
+                    const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                    if (!response.ok) { return; }
+                    tableHost.innerHTML = await response.text();
+                    syncKpiCountsFromMeta();
+                    history.pushState(null, '', params.toString() ? url : '/YeuCauDoiCa');
+                } finally {
+                    loadingBar?.classList.add('d-none');
+                    tableHost?.classList.remove('is-loading');
+                }
             }
+
+            document.querySelectorAll('[data-swap-kpi]').forEach(card => {
+                card.addEventListener('click', function () {
+                    if (statusSelect) {
+                        statusSelect.value = this.dataset.swapKpi || '';
+                    }
+                    reload(1);
+                });
+            });
+
+            statusSelect?.addEventListener('change', () => reload(1));
+
+            let kwTimer;
+            keywordInput?.addEventListener('input', () => {
+                clearTimeout(kwTimer);
+                kwTimer = setTimeout(() => reload(1), 350);
+            });
 
             filterForm?.addEventListener('submit', function (event) {
                 event.preventDefault();
@@ -147,10 +543,8 @@
             });
 
             document.querySelector('[data-request-reset]')?.addEventListener('click', function () {
-                const status = document.getElementById('filterStatus');
-                const keyword = document.getElementById('filterKeyword');
-                if (status) { status.value = ''; }
-                if (keyword) { keyword.value = ''; }
+                if (statusSelect) { statusSelect.value = ''; }
+                if (keywordInput) { keywordInput.value = ''; }
                 reload(1);
             });
 
@@ -159,6 +553,12 @@
                 if (pageLink) {
                     event.preventDefault();
                     reload(parseInt(pageLink.dataset.requestPage, 10) || 1);
+                    return;
+                }
+
+                const detailBtn = event.target.closest('[data-request-detail]');
+                if (detailBtn) {
+                    openSwapDetail(detailBtn.dataset.requestDetail);
                     return;
                 }
 
@@ -171,20 +571,37 @@
                 const reject = event.target.closest('[data-request-reject]');
                 if (reject) {
                     openDialog(reject.dataset.requestReject, false, reject.dataset.requestLabel);
+                    return;
+                }
+
+                if (!event.target.closest('button, a, input, select')) {
+                    const row = event.target.closest('[data-request-row]');
+                    if (row && row.dataset.requestRow) {
+                        openSwapDetail(row.dataset.requestRow);
+                    }
                 }
             });
 
+            // Hàm mở hộp thoại xác nhận Duyệt (Approve hoán đổi ca) hoặc Từ chối (Reject) yêu cầu đổi ca
             function openDialog(id, isApprove, label) {
                 pending = { id: id, approve: isApprove };
                 document.getElementById('requestActionTitle').textContent =
-                    (isApprove ? 'Duyệt yêu cầu ' : 'Từ chối yêu cầu ') + label;
+                    (isApprove ? 'Duyệt yêu cầu đổi ca ' : 'Từ chối yêu cầu đổi ca ') + label;
+                if (badgeEl) {
+                    badgeEl.className = 'att-status mb-1 ' + (isApprove ? 'att-status--success' : 'att-status--danger');
+                    badgeEl.textContent = isApprove ? 'Phê duyệt & Hoán đổi lịch' : 'Từ chối yêu cầu';
+                }
+                if (bannerEl) {
+                    bannerEl.className = 'alert rounded-3 small mb-3 ' + (isApprove ? 'alert-success border-success-subtle' : 'alert-danger border-danger-subtle');
+                }
                 document.getElementById('requestActionHint').textContent = isApprove
-                    ? 'Hai ca sẽ hoán đổi người trực ngay sau khi duyệt và không hoàn tác được.'
-                    : 'Nhân viên sẽ thấy lý do từ chối trong ứng dụng.';
+                    ? 'Hệ thống sẽ đối soát lại toàn bộ ràng buộc (nghỉ 8 giờ, hợp đồng, nghỉ phép, 6 ngày/tuần) và hoán đổi ngay hai ca trực. Các phân công sự kiện tương lai liên quan cần được xác nhận lại.'
+                    : 'Yêu cầu sẽ bị từ chối và giữ nguyên lịch trực hiện tại. Bắt buộc nêu rõ lý do để hai nhân viên nắm thông tin.';
                 confirmBtn.className = 'btn rounded-pill px-4 fw-bold ' + (isApprove ? 'btn-success' : 'btn-danger');
-                confirmBtn.textContent = isApprove ? 'Duyệt' : 'Từ chối';
+                confirmBtn.textContent = isApprove ? 'Xác nhận duyệt' : 'Xác nhận từ chối';
                 noteEl.value = '';
                 noteEl.required = !isApprove;
+                noteRequiredEl?.classList.toggle('d-none', isApprove);
                 errorEl.classList.add('d-none');
                 modal?.show();
             }
@@ -192,12 +609,20 @@
             confirmBtn?.addEventListener('click', async function () {
                 if (!pending) { return; }
 
+                const noteVal = noteEl.value.trim();
+                if (!pending.approve && !noteVal) {
+                    errorEl.textContent = 'Bắt buộc phải nhập lý do từ chối để nhân viên biết hướng xử lý.';
+                    errorEl.classList.remove('d-none');
+                    noteEl.focus();
+                    return;
+                }
+
                 const body = new URLSearchParams();
                 body.set('id', pending.id);
                 if (pending.approve) {
-                    body.set('phanHoi', noteEl.value.trim());
+                    body.set('phanHoi', noteVal);
                 } else {
-                    body.set('lyDo', noteEl.value.trim());
+                    body.set('lyDo', noteVal);
                 }
 
                 confirmBtn.disabled = true;
@@ -222,6 +647,7 @@
                     }
 
                     modal?.hide();
+                    showFeedback(result.message || 'Đã cập nhật yêu cầu đổi ca.', true);
                     reload(1);
                     window.HotelMotion?.refreshSidebarBadges?.();
                 } catch (e) {

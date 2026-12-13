@@ -1,0 +1,289 @@
+@model OvertimeHotel.HRM.WebAdmin.Models.PhanCaIndexViewModel
+@using OvertimeHotel.HRM.Core.Policies
+@using OvertimeHotel.HRM.WebAdmin.Security
+@{
+    var canAssignShifts = User.HasPermission(PermissionCodes.AssignShifts);
+    var currentWeek = ViewBag.CurrentWeek as string ?? Model.WeekStart.ToString("yyyy-MM-dd");
+    var todayDate = DateOnly.FromDateTime(DateTime.Today);
+    var todayShifts = Model.CaTrucHomNay;
+}
+                <!-- CHẾ ĐỘ 2: CA TRỰC HÔM NAY -->
+                <div id="viewTodayContainer" class="d-none mb-4">
+                    <div class="shift-workspace-card shadow-sm p-4">
+                        <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                            <div>
+                                <h5 class="fw-bold text-dark mb-1 font-serif">
+                                    <i class="bi bi-clock-fill text-warning me-1"></i> Nhân Lực Đang Trực Ca Hôm Nay (@todayDate.ToString("dd/MM/yyyy"))
+                                </h5>
+                                <span class="small text-muted">Theo dõi trực quan @Model.DanhSachCa.Count loại ca trực trong ngày phục vụ khách sạn</span>
+                            </div>
+                            @if (canAssignShifts)
+                            {
+                            <button type="button" class="btn btn-warning fw-bold btn-sm rounded-pill px-3 text-dark shadow-sm"
+                                    data-bs-toggle="modal" data-bs-target="#modalCreatePhanCa">
+                                <i class="bi bi-plus-circle-fill me-1"></i> Thêm Ca Hôm Nay
+                            </button>
+                            }
+                        </div>
+
+                        <div class="row g-3">
+                            @* Sinh một cột cho MỖI ca trong danh mục thay vì viết tay ba cột
+                               Sáng/Chiều/Đêm: trước đây ca thứ tư (ví dụ Ca Hành Chính
+                               07:00–17:00) bị bỏ rơi hoàn toàn trên bảng điều hành này. *@
+                            @{ var shiftList = Model.DanhSachCa.ToList();
+                               // Chia đều 12 cột cho số ca hiện có: 3 ca -> mỗi ca 4 cột
+                               // (col-md-4), 4 ca -> mỗi ca 3 cột (col-md-3). Trước đây
+                               // cứng col-md-4 nên ca thứ tư rơi xuống hàng dưới lẻ loi.
+                               var shiftColClass = shiftList.Count switch
+                               {
+                                   1 => "col-12",
+                                   2 => "col-md-6",
+                                   3 => "col-md-4",
+                                   4 => "col-md-3",
+                                   6 => "col-md-2",
+                                   _ => "col-md-3"
+                               }; }
+                            @for (int shiftIdx = 0; shiftIdx < shiftList.Count; shiftIdx++)
+                            {
+                                var ca = shiftList[shiftIdx];
+                                var caShifts = todayShifts.Where(p => p.MaCa == ca.MaCa).ToList();
+                                var isHanhChinh = ca.LoaiCa == ShiftWorkModes.HANH_CHINH;
+                                // Bảng màu chọn theo sắc thái của ca (CaLamViec.SacThaiCa),
+                                // không theo thứ tự trong danh mục: đổi thứ tự ca trên
+                                // màn hình ca làm việc không được phép đổi luôn màu của
+                                // cả bảng trực hôm nay.
+                                var shiftVariants = new Dictionary<string, (string Header, string Tint, string Count)>
+                                {
+                                    ["morning"]   = ("bg-primary text-white", "bg-primary bg-opacity-10", "bg-white text-primary"),
+                                    ["afternoon"] = ("bg-warning text-dark", "bg-warning bg-opacity-10", "bg-dark text-warning"),
+                                    ["night"]     = ("bg-dark text-warning border-warning", "bg-dark bg-opacity-10", "bg-warning text-dark"),
+                                    ["office"]    = ("bg-info text-dark", "bg-info bg-opacity-10", "bg-white text-info")
+                                };
+                                var variant = shiftVariants.TryGetValue(ca.SacThaiCa, out var v)
+                                    ? v
+                                    : shiftVariants["morning"];
+                                var headerClass = variant.Header;
+                                var tintClass = variant.Tint;
+                                var countBadgeClass = variant.Count;
+                                var iconClass = ca.SacThaiCa switch
+                                {
+                                    "office" => "bi-briefcase-fill",
+                                    "night" => "bi-moon-stars-fill",
+                                    "afternoon" => "bi-cloud-sun-fill",
+                                    _ => "bi-brightness-high-fill"
+                                };
+                                var itemBadge = isHanhChinh ? "bg-primary-subtle text-primary border"
+                                    : ca.QuaDem ? "bg-danger-subtle text-danger border"
+                                    : "bg-success-subtle text-success border";
+                                var itemBadgeText = isHanhChinh ? "Hành chính"
+                                    : ca.QuaDem ? "+30% Lương"
+                                    : "Đang trực";
+
+                                <div class="@shiftColClass today-col-ca" data-ca-id="@ca.MaCa">
+                                    <div class="card border-0 rounded-4 shadow-sm @tintClass h-100">
+                                        <div class="card-header @headerClass py-3 rounded-top-4 d-flex justify-content-between align-items-center">
+                                            <span class="fw-bold">
+                                                <i class="bi @iconClass me-1"></i> @ca.TenCa
+                                                (@ca.GioBatDau.ToString("HH:mm") - @ca.GioKetThuc.ToString("HH:mm"))
+                                            </span>
+                                            <span class="badge @countBadgeClass fw-bold">@caShifts.Count người</span>
+                                        </div>
+                                        <div class="card-body p-3">
+                                            <div class="small text-muted mb-2" style="font-size: 0.7rem;">
+                                                <i class="bi bi-hourglass-split me-1"></i>@ca.GioLamChuan.ToString("0.#") giờ làm
+                                                @if (ca.DoDaiKhungGio > ca.GioLamChuan)
+                                                {
+                                                    <text>· khung @ca.DoDaiKhungGio.ToString("0.#") giờ</text>
+                                                }
+                                            </div>
+                                            @if (caShifts.Any())
+                                            {
+                                                foreach (var s in caShifts)
+                                                {
+                                                    var hasTodayEv = Model.ShiftEventDetailsByPhanCa.TryGetValue(s.MaPhanCa, out var todayEvList) && todayEvList.Count > 0;
+                                                    var todayEvTip = hasTodayEv ? string.Join(" | ", todayEvList!.Select(e => $"{e.MaSuKienCode}: {e.TenDuAn} ({e.VaiTroDuAn})")) : "";
+                                                    <div class="today-shift-item p-2 mb-2 bg-white rounded-3 shadow-sm border d-flex align-items-center justify-content-between gap-2"
+                                                         data-phongban-id="@s.NhanVien?.MaPhongBan"
+                                                         data-ca-id="@s.MaCa"
+                                                         data-emp-name="@(s.NhanVien != null ? (s.NhanVien.Ho + " " + s.NhanVien.Ten).ToLowerInvariant() : "")">
+                                                        <div>
+                                                            <div class="fw-bold text-dark small d-flex align-items-center gap-1 flex-wrap">
+                                                                <span>@s.NhanVien?.Ho @s.NhanVien?.Ten</span>
+                                                                @if (hasTodayEv)
+                                                                {
+                                                                    <button type="button"
+                                                                            class="badge shift-event-badge px-1.5 py-0.5 fw-bold d-inline-flex align-items-center gap-1"
+                                                                            title="@todayEvTip — Bấm xem chi tiết sự kiện"
+                                                                            onclick="openMatrixEventDetailModal(@s.MaPhanCa, '@((s.NhanVien?.HoTen ?? "").Replace("'", "\\'"))')">
+                                                                        <i class="bi bi-stars"></i>@(todayEvList!.Count > 1 ? $"Trực {todayEvList.Count} SK" : "Trực SK")
+                                                                    </button>
+                                                                }
+                                                            </div>
+                                                            <div class="small text-muted" style="font-size: 0.7rem;">@s.NhanVien?.PhongBan?.TenPhongBan &bull; @s.NhanVien?.ChucVu?.TenChucVu</div>
+                                                        </div>
+                                                        <span class="badge @itemBadge flex-shrink-0">@itemBadgeText</span>
+                                                    </div>
+                                                }
+                                            }
+                                            <div class="today-empty-db text-center py-4 text-muted small @(caShifts.Any() ? "d-none" : "")">
+                                                <i class="bi bi-person-x fs-4 d-block mb-1 text-secondary"></i>
+                                                Chưa có nhân viên nào được xếp @ca.TenCa.ToLowerInvariant() hôm nay.
+                                            </div>
+                                            <div class="today-empty-filter text-center py-4 text-muted small d-none">
+                                                <i class="bi bi-funnel text-warning fs-4 d-block mb-1"></i>
+                                                Không có nhân viên nào của bộ phận này trong @ca.TenCa.ToLowerInvariant() hôm nay.
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CHẾ ĐỘ 3: DANH SÁCH CHI TIẾT -->
+                <div id="viewListContainer" class="d-none mb-4">
+                    <div class="shift-workspace-card shadow-sm overflow-hidden">
+                        <div class="p-3 phanca-card-header d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi bi-list-check text-primary fs-5"></i>
+                                <h5 class="mb-0 fw-bold text-dark fs-6 font-serif">Danh Sách Lượt Phân Ca Chi Tiết Trong Tuần</h5>
+                                <span class="badge bg-primary-subtle text-primary rounded-pill" id="badgeListCount">@Model.DanhSachPhanCa.Count lượt</span>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive" style="max-height: 600px; overflow: auto;">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light sticky-top">
+                                    <tr>
+                                        <th class="ps-3">#</th>
+                                        <th>Nhân Viên</th>
+                                        <th>Phòng Ban / Chức Vụ</th>
+                                        <th>Ngày Làm Việc</th>
+                                        <th>Ca Phân Công</th>
+                                        <th>Thời Gian Dự Kiến</th>
+                                        <th>Trạng Thái</th>
+                                        <th class="text-center pe-3">Thao Tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (Model.DanhSachPhanCa.Any())
+                                    {
+                                        int stt = 1;
+                                        @foreach (var p in Model.DanhSachPhanCa)
+                                        {
+                                            var ca = p.CaLamViec;
+                                            var nv = p.NhanVien;
+                                            // Sắc thái ca (kể cả ca hành chính) do danh mục quyết
+                                            // định; chỉ riêng phụ cấp đêm mới xét QuaDem.
+                                            var sacThaiCa = ca?.SacThaiCa ?? "morning";
+                                            var isNight = sacThaiCa == "night";
+
+                                            <tr class="list-phanca-row" 
+                                                data-phongban-id="@nv?.MaPhongBan" 
+                                                data-ca-id="@p.MaCa"
+                                                data-emp-name="@(nv != null ? (nv.Ho + " " + nv.Ten).ToLowerInvariant() : "")">
+                                                <td class="ps-3 text-muted fw-semibold">@(stt++)</td>
+                                                <td>
+                                                    <div class="fw-bold text-dark">@nv?.Ho @nv?.Ten</div>
+                                                    <span class="small text-muted">Mã: NV-@p.MaNhanVien</span>
+                                                </td>
+                                                <td>
+                                                    <div class="fw-semibold">@nv?.PhongBan?.TenPhongBan</div>
+                                                    <span class="small text-muted">@nv?.ChucVu?.TenChucVu</span>
+                                                </td>
+                                                <td>
+                                                    <div class="fw-semibold">@p.NgayLamViec.ToString("dd/MM/yyyy")</div>
+                                                    <span class="small text-muted">@p.NgayLamViec.ToString("dddd", new System.Globalization.CultureInfo("vi-VN"))</span>
+                                                </td>
+                                                <td>
+                                                    <span class="badge @(sacThaiCa switch
+                                                        {
+                                                            "office" => "phanca-shift-badge-hanhchinh",
+                                                            "night" => "bg-dark text-warning border border-warning",
+                                                            "afternoon" => "bg-warning text-dark",
+                                                            _ => "bg-primary"
+                                                        }) px-2 py-1 rounded-pill">
+                                                        @ca?.TenCa
+                                                    </span>
+                                                    @if (isNight)
+                                                    {
+                                                        <span class="badge bg-danger-subtle text-danger border ms-1" style="font-size: 0.65rem;">+30% Đêm</span>
+                                                    }
+                                                    @if (Model.ShiftEventDetailsByPhanCa.TryGetValue(p.MaPhanCa, out var listEvs) && listEvs.Count > 0)
+                                                    {
+                                                        var listEvTip = string.Join(" | ", listEvs.Select(e => $"{e.MaSuKienCode}: {e.TenDuAn} ({e.VaiTroDuAn})"));
+                                                        <div class="mt-1">
+                                                            <button type="button"
+                                                                    class="badge shift-event-badge px-2 py-0.5 fw-bold d-inline-flex align-items-center gap-1"
+                                                                    title="@listEvTip — Bấm xem chi tiết sự kiện"
+                                                                    onclick="openMatrixEventDetailModal(@p.MaPhanCa, '@((nv?.HoTen ?? "").Replace("'", "\\'"))')">
+                                                                <i class="bi bi-stars"></i> @(listEvs.Count > 1 ? $"Trực {listEvs.Count} sự kiện" : $"SK: {listEvs[0].MaSuKienCode}")
+                                                            </button>
+                                                        </div>
+                                                    }
+                                                </td>
+                                                <td>
+                                                    <div class="small font-monospace">
+                                                        @p.BatDauDuKien.ToString("HH:mm") &rarr; @p.KetThucDuKien.ToString("HH:mm (dd/MM)")
+                                                    </div>
+                                                    @if (p.CoTangCa)
+                                                    {
+                                                        <div class="mt-1">
+                                                            <span class="badge bg-danger text-white border border-danger py-1 px-2 fw-bold" style="font-size: 0.75rem;" title="@p.GhiChuOt">
+                                                                <i class="bi bi-clock-history me-1"></i>+@p.GioTangCaDuKien.ToString("0.#")h OT (đến @p.KetThucDuKienKemOt.ToString("HH:mm"))
+                                                            </span>
+                                                        </div>
+                                                    }
+                                                </td>
+                                                <td>
+                                                    @if (p.TrangThai == "HOAN_THANH")
+                                                    {
+                                                        <span class="badge bg-secondary text-white rounded-pill px-2">Hoàn thành</span>
+                                                    }
+                                                    else if (p.TrangThai == "VANG_MAT")
+                                                    {
+                                                        <span class="badge bg-danger text-white rounded-pill px-2">Vắng mặt</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-info text-dark rounded-pill px-2">Đã phân</span>
+                                                    }
+                                                </td>
+                                                <td class="text-center pe-3">
+                                                    @if (canAssignShifts)
+                                                    {
+                                                    <form method="post" asp-action="Delete" onsubmit="return confirmShiftCancellation(this);" class="d-inline">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="id" value="@p.MaPhanCa" />
+                                                        <input type="hidden" name="returnWeek" value="@currentWeek" /><input type="hidden" name="changeReason" value="" />
+                                                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3 hover-lift">
+                                                            <i class="bi bi-trash3 me-1"></i> Hủy Ca
+                                                        </button>
+                                                    </form>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <tr>
+                                            <td colspan="8" class="text-center py-5 text-muted">
+                                                Không có lượt phân ca nào trong tuần này.
+                                            </td>
+                                        </tr>
+                                    }
+                                    <tr id="listEmptyFilterRow" class="d-none">
+                                        <td colspan="8" class="text-center py-5 text-muted bg-white">
+                                            <i class="bi bi-funnel fs-2 d-block mb-2 text-warning"></i>
+                                            <div class="fw-bold text-dark fs-6">Không có lượt phân ca nào phù hợp với bộ lọc được chọn</div>
+                                            <span class="small text-muted">Vui lòng thử chọn lại phòng ban, ca trực khác hoặc xóa từ khóa tìm kiếm.</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+

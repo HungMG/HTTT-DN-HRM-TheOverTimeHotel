@@ -208,6 +208,27 @@ public static class HotelEventRules
     public static bool NeedsLateConfirmationWarning(DuAn item, DateTimeOffset now) => item.TrangThai == "LEN_KE_HOACH" && now >= item.NgayBatDau;
     public static bool IsExpiredPlanning(DuAn item, DateTimeOffset now) =>
         item.TrangThai == "LEN_KE_HOACH" && DateOnly.FromDateTime(Local(item.NgayBatDau)) < DateOnly.FromDateTime(Local(now));
+
+    public static DateTimeOffset EffectiveEnd(DuAn item) =>
+        item.KetThucThucTe is { } actualEnd && actualEnd < item.NgayKetThuc ? actualEnd : item.NgayKetThuc;
+
+    public static bool IsEventLockedForStaffing(DuAn item, DateTimeOffset now) =>
+        item.TrangThai is "HOAN_THANH" or "HUY" or "CHO_NGHIEM_THU"
+        || EffectiveEnd(item) <= now;
+
+    public static string GetStaffingLockReason(DuAn item, DateTimeOffset now)
+    {
+        if (item.TrangThai == "HOAN_THANH")
+            return "Sự kiện đã hoàn thành và nghiệm thu — đã khóa phân công nhân sự và điều phối ca.";
+        if (item.TrangThai == "HUY")
+            return "Sự kiện đã bị hủy — đã khóa toàn bộ phân công nhân sự và xếp ca.";
+        if (item.TrangThai == "CHO_NGHIEM_THU")
+            return "Sự kiện đang chờ nghiệm thu — đã khóa phân công và xếp ca bổ sung.";
+        if (EffectiveEnd(item) <= now)
+            return "Sự kiện đã qua thời gian kết thúc — đã khóa phân công nhân sự và xếp ca bổ sung.";
+        return string.Empty;
+    }
+
     public static bool CanTransition(string current, string next, DateTimeOffset start, DateTimeOffset end, DateTimeOffset now) =>
         current is ("LEN_KE_HOACH" or "DANG_DIEN_RA" or "CHO_NGHIEM_THU") && ((next == "HUY" && current == "LEN_KE_HOACH")
         || (current == "LEN_KE_HOACH" && next == "DANG_DIEN_RA" && now >= start && now <= end)

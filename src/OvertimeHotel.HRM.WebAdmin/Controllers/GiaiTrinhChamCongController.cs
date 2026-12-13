@@ -72,6 +72,7 @@ public class GiaiTrinhChamCongController : Controller
     // =====================================================================
     //  INDEX — DANH SÁCH GIẢI TRÌNH (TÁCH 2 CẤP QUẢN LÝ / HR & ĐA BỐI CẢNH)
     // =====================================================================
+    // Hàm nạp danh sách Giải trình chấm công từ CSDL kèm tìm kiếm, lọc theo tab/trạng thái/từ khóa và phân trang (Load DB + Search).
     [HttpGet]
     public async Task<IActionResult> Index(string? tab, string? loaiCongViec, string? trangThai, string? keyword, int? phongBanId, int page = 1)
     {
@@ -98,6 +99,7 @@ public class GiaiTrinhChamCongController : Controller
         var baseQuery = _context.GiaiTrinhChamCongs
             .AsNoTracking()
             .Include(g => g.NhanVien)!.ThenInclude(n => n!.PhongBan)
+            .Include(g => g.NhanVien)!.ThenInclude(n => n!.ChucVu)
             .Include(g => g.PhanCa)!.ThenInclude(p => p!.CaLamViec)
             .Include(g => g.PhanCa)!.ThenInclude(p => p!.ChamCong)
             .Include(g => g.QuanLyXacMinh)
@@ -111,8 +113,14 @@ public class GiaiTrinhChamCongController : Controller
                 : baseQuery.Where(g => g.NhanVien != null && g.NhanVien.MaPhongBan == phamViPhongBanId.Value);
         }
 
-        var visibleItems = await this.SearchDataAsync($"attendance-explanations:scope:{phamViPhongBanId}", () => baseQuery.ToListAsync());
+        // Luôn đọc trạng thái mới nhất từ CSDL để đồng bộ tức thì với Mobile App và thao tác duyệt vừa thực hiện.
+        var visibleItems = await baseQuery.ToListAsync();
         baseQuery = visibleItems.AsQueryable();
+
+        var managerEmployeeIds = await _context.TaiKhoans.AsNoTracking()
+            .Where(t => t.MaNhanVien > 0 && t.VaiTro != null && t.VaiTro.TenVaiTro == "Manager")
+            .Select(t => t.MaNhanVien)
+            .ToHashSetAsync();
 
         // Nạp danh sách ca thuộc sự kiện để phân loại bối cảnh làm việc
         var visibleShiftIds = visibleItems.Select(g => g.MaPhanCa).Distinct().ToArray();
@@ -187,6 +195,7 @@ public class GiaiTrinhChamCongController : Controller
                 g.MaNhanVien,
                 TenNhanVien = g.NhanVien == null ? "NV #" + g.MaNhanVien : (g.NhanVien.Ho + " " + g.NhanVien.Ten).Trim(),
                 TenPhongBan = g.NhanVien == null || g.NhanVien.PhongBan == null ? "—" : g.NhanVien.PhongBan.TenPhongBan,
+                TenChucVu = g.NhanVien == null || g.NhanVien.ChucVu == null ? null : g.NhanVien.ChucVu.TenChucVu,
                 NgayLamViec = g.PhanCa == null ? DateOnly.MinValue : g.PhanCa.NgayLamViec,
                 TenCa = g.PhanCa == null || g.PhanCa.CaLamViec == null ? "—" : g.PhanCa.CaLamViec.TenCa,
                 GioBatDau = g.PhanCa == null || g.PhanCa.CaLamViec == null ? TimeOnly.MinValue : g.PhanCa.CaLamViec.GioBatDau,
@@ -276,6 +285,7 @@ public class GiaiTrinhChamCongController : Controller
                     KyLuongDaKhoa = lockedPeriods.Any(k =>
                         (k.Thang == r.NgayLamViec.Month && k.Nam == r.NgayLamViec.Year) ||
                         (k.TuNgay <= r.NgayLamViec && k.DenNgay >= r.NgayLamViec)),
+                    LaTruongBoPhan = managerEmployeeIds.Contains(r.MaNhanVien) || HopDongController.IsManagerPosition(r.TenChucVu),
                     NgayGui = r.NgayGui
                 };
             }).ToList(),
@@ -289,6 +299,7 @@ public class GiaiTrinhChamCongController : Controller
             SoLuongCaThuong = baseQuery.Count(g => !eventShiftSet.Contains(g.MaPhanCa)),
             CoQuyenQuanLy = (User.IsInRole("Manager") || User.IsInRole("Admin")) && User.HasPermission(PermissionCodes.VerifyAttendanceExplanations),
             CoQuyenHr = !User.IsInRole("Manager") && User.HasPermission(PermissionCodes.VerifyAttendanceExplanations),
+            CurrentEmployeeId = GetCurrentEmployeeId(),
             PageNumber = pageNumber,
             PageSize = PAGE_SIZE,
             TotalPages = totalPages,
@@ -306,6 +317,7 @@ public class GiaiTrinhChamCongController : Controller
     // =====================================================================
     //  CREATE — LẬP GIẢI TRÌNH
     // =====================================================================
+    // Hàm mở form tạo đơn giải trình mới và nạp danh sách ca đủ điều kiện giải trình.
     [HttpGet]
     [Authorize(Policy = PermissionCodes.VerifyAttendanceExplanations)]
     public async Task<IActionResult> Create(int? maPhanCa)
@@ -330,6 +342,7 @@ public class GiaiTrinhChamCongController : Controller
         return View(model);
     }
 
+    // Hàm lưu đơn giải trình mới vào bảng giai_trinh_cham_cong (Create), kiểm tra khóa kỳ lương và chặn gửi trùng đơn.
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = PermissionCodes.VerifyAttendanceExplanations)]
@@ -465,14 +478,17 @@ public class GiaiTrinhChamCongController : Controller
     // =====================================================================
     //  CẤP 1 — QUẢN LÝ XÁC MINH  (CHO_QUAN_LY → CHO_HR | TU_CHOI)
     // =====================================================================
+    // Hàm cập nhật duyệt Cấp 1 hoặc từ chối đơn (Update/Reject): chặn tự xác minh, cho phép HR xác minh thay nếu người gửi là Trưởng bộ phận.
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = PermissionCodes.VerifyAttendanceExplanations)]
     public async Task<IActionResult> ManagerVerify(int id, bool dongY, string? yKien)
     {
-        if (!User.IsInRole("Manager") && !User.IsInRole("Admin"))
+        var laHr = User.IsInRole("HR");
+        var laQuanLyHoacAdmin = User.IsInRole("Manager") || User.IsInRole("Admin");
+        if (!laQuanLyHoacAdmin && !laHr)
         {
-            return Finish(false, "Chỉ Quản lý bộ phận mới xác minh được giải trình.");
+            return Finish(false, "Chỉ Quản lý bộ phận hoặc HR (đối với hồ sơ của Trưởng bộ phận) mới xác minh được giải trình.");
         }
 
         var yKienChuanHoa = NormalizeYKien(yKien);
@@ -488,12 +504,25 @@ public class GiaiTrinhChamCongController : Controller
 
         var giaiTrinh = await _context.GiaiTrinhChamCongs
             .AsNoTracking()
-            .Include(g => g.NhanVien)
+            .Include(g => g.NhanVien)!.ThenInclude(n => n!.ChucVu)
             .FirstOrDefaultAsync(g => g.MaGiaiTrinh == id);
 
         if (giaiTrinh == null)
         {
             return Finish(false, "Không tìm thấy giải trình.");
+        }
+
+        // HR chỉ được xác minh Cấp 1 thay thế khi chính người nộp giải trình là Trưởng bộ phận / Quản lý
+        // để tránh bế tắc quy trình vì Quản lý bị cấm tự xác minh hồ sơ của mình.
+        if (!laQuanLyHoacAdmin && laHr)
+        {
+            var submitterIsManager = HopDongController.IsManagerPosition(giaiTrinh.NhanVien?.ChucVu?.TenChucVu)
+                || await _context.TaiKhoans.AsNoTracking()
+                    .AnyAsync(t => t.MaNhanVien == giaiTrinh.MaNhanVien && t.VaiTro != null && t.VaiTro.TenVaiTro == "Manager");
+            if (!submitterIsManager)
+            {
+                return Finish(false, "Hồ sơ của nhân viên cần Quản lý bộ phận xác minh hiện trường (Cấp 1) trước khi chuyển HR.");
+            }
         }
 
         var scopeDept = GetManagerDepartmentScope();
@@ -539,6 +568,7 @@ public class GiaiTrinhChamCongController : Controller
     // =====================================================================
     //  CẤP 2 — HR XÁC NHẬN  (CHO_HR → DA_DUYET | TU_CHOI) + GHI cham_cong
     // =====================================================================
+    // Hàm duyệt Cấp 2 của HR (Update bảng cham_cong & cong_su_kien trong transaction): chặn tự duyệt, kiểm tra khóa kỳ lương, tính lại giờ công và ghi nhật ký.
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = PermissionCodes.VerifyAttendanceExplanations)]
@@ -576,6 +606,10 @@ public class GiaiTrinhChamCongController : Controller
         }
 
         var nguoiXacNhanId = GetCurrentEmployeeId();
+        if (nguoiXacNhanId.HasValue && nguoiXacNhanId.Value == giaiTrinh.MaNhanVien)
+        {
+            return Finish(false, "Bạn không thể tự phê duyệt giải trình chấm công của chính mình.");
+        }
 
         if (!dongY)
         {
@@ -1104,6 +1138,141 @@ public class GiaiTrinhChamCongController : Controller
     private bool IsAjaxRequest() =>
         string.Equals(Request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
 
+    // =====================================================================
+    //  CHI TIẾT — API JSON PHỤC VỤ POPUP CHI TIẾT GIẢI TRÌNH CHẤM CÔNG
+    // =====================================================================
+    // Hàm AJAX nạp chi tiết 1 đơn giải trình (Read Detail): trả giờ hiện tại/đề xuất, sự kiện đính kèm, nhật ký duyệt 2 cấp và cờ quyền thao tác.
+    [HttpGet]
+    public async Task<IActionResult> ChiTiet(int id)
+    {
+        var g = await _context.GiaiTrinhChamCongs
+            .AsNoTracking()
+            .Include(x => x.NhanVien)!.ThenInclude(n => n!.PhongBan)
+            .Include(x => x.NhanVien)!.ThenInclude(n => n!.ChucVu)
+            .Include(x => x.PhanCa)!.ThenInclude(p => p!.CaLamViec)
+            .Include(x => x.PhanCa)!.ThenInclude(p => p!.ChamCong)
+            .Include(x => x.QuanLyXacMinh)
+            .Include(x => x.HrXacNhan)
+            .FirstOrDefaultAsync(x => x.MaGiaiTrinh == id);
+
+        if (g == null)
+        {
+            return NotFound(new { success = false, message = "Không tìm thấy hồ sơ giải trình." });
+        }
+
+        var scopeDept = GetManagerDepartmentScope();
+        if (!InScope(g.NhanVien?.MaPhongBan, scopeDept))
+        {
+            return Forbid();
+        }
+
+        var vnOffset = TimeSpan.FromHours(7);
+        var phanCa = g.PhanCa;
+        var cc = phanCa?.ChamCong;
+
+        var phanCongSuKien = await _context.PhanCongDuAns.AsNoTracking()
+            .Include(pc => pc.DuAn)
+            .Include(pc => pc.CongThucTes)
+            .Where(pc => pc.MaPhanCa == g.MaPhanCa && pc.TrangThaiThamGia != "HUY_PHAN_CONG")
+            .FirstOrDefaultAsync();
+
+        object? suKienData = null;
+        if (phanCongSuKien?.DuAn != null)
+        {
+            var duAn = phanCongSuKien.DuAn;
+            decimal? gioThucTe = phanCongSuKien.CongThucTes.Count > 0
+                ? Math.Round((decimal)phanCongSuKien.CongThucTes.Sum(ct => (ct.KetThuc - ct.BatDau).TotalHours), 2)
+                : null;
+            suKienData = new
+            {
+                maDuAn = duAn.MaDuAn,
+                tenSuKien = duAn.TenDuAn,
+                loaiSuKien = HotelEventRules.TypeLabels.GetValueOrDefault(duAn.LoaiDuAn, duAn.LoaiDuAn),
+                diaDiem = HotelEventRules.VenueLabel(duAn.DiaDiem),
+                trangThaiSuKien = HotelEventRules.StatusLabels.GetValueOrDefault(duAn.TrangThai, duAn.TrangThai),
+                vaiTro = phanCongSuKien.VaiTroDuAn,
+                nhiemVuCuThe = phanCongSuKien.NhiemVuCuThe,
+                khungGioPhanCong = $"{phanCongSuKien.BatDau.ToOffset(vnOffset):HH:mm} – {phanCongSuKien.KetThuc.ToOffset(vnOffset):HH:mm dd/MM/yyyy}",
+                tinhTheoGio = duAn.TinhTheoGio,
+                soGioThucTe = gioThucTe,
+                danhGia = HotelEventRules.RatingLabels.GetValueOrDefault(phanCongSuKien.DanhGia, phanCongSuKien.DanhGia),
+                chiTietUrl = Url.Action("Details", "SuKien", new { id = duAn.MaDuAn })
+            };
+        }
+
+        var ngayLamViec = phanCa?.NgayLamViec ?? DateOnly.MinValue;
+        var kyLuongDaKhoa = ngayLamViec != DateOnly.MinValue && await _context.KyLuongs.AsNoTracking()
+            .AnyAsync(k => ((k.Thang == ngayLamViec.Month && k.Nam == ngayLamViec.Year) ||
+                            (k.TuNgay <= ngayLamViec && k.DenNgay >= ngayLamViec))
+                        && (k.TrangThai == SalaryConstants.PERIOD_LOCKED || k.TrangThai == "DA_THANH_TOAN"));
+
+        var currentEmpId = GetCurrentEmployeeId();
+        var laCuaMinh = currentEmpId.HasValue && currentEmpId.Value == g.MaNhanVien;
+        var submitterIsManager = HopDongController.IsManagerPosition(g.NhanVien?.ChucVu?.TenChucVu)
+            || await _context.TaiKhoans.AsNoTracking()
+                .AnyAsync(t => t.MaNhanVien == g.MaNhanVien && t.VaiTro != null && t.VaiTro.TenVaiTro == "Manager");
+
+        var hasVerifyPerm = User.HasPermission(PermissionCodes.VerifyAttendanceExplanations);
+        var coTheXacMinhC1 = g.TrangThai == STATUS_CHO_QUAN_LY && !laCuaMinh && hasVerifyPerm &&
+            (User.IsInRole("Manager") || User.IsInRole("Admin") || (User.IsInRole("HR") && submitterIsManager));
+        var coTheDuyetC2 = g.TrangThai == STATUS_CHO_HR && !laCuaMinh && hasVerifyPerm && !User.IsInRole("Manager");
+
+        string TrangThaiLabel(string s) => s switch
+        {
+            STATUS_CHO_QUAN_LY => "Chờ Quản lý xác minh (Cấp 1)",
+            STATUS_CHO_HR => "Chờ HR phê duyệt (Cấp 2)",
+            STATUS_DA_DUYET => "Đã duyệt & Cập nhật bảng công",
+            STATUS_TU_CHOI => "Đã từ chối",
+            STATUS_DA_HUY => "Nhân viên đã rút",
+            _ => s
+        };
+
+        return Json(new
+        {
+            success = true,
+            data = new
+            {
+                maGiaiTrinh = g.MaGiaiTrinh,
+                maPhanCa = g.MaPhanCa,
+                trangThai = g.TrangThai,
+                trangThaiNhan = TrangThaiLabel(g.TrangThai),
+                ngayGui = g.NgayGui.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy"),
+                hoTen = g.NhanVien == null ? $"NV #{g.MaNhanVien}" : (g.NhanVien.Ho + " " + g.NhanVien.Ten).Trim(),
+                maNhanVienFormat = $"NV-{g.MaNhanVien}",
+                tenPhongBan = g.NhanVien?.PhongBan?.TenPhongBan ?? "—",
+                tenChucVu = g.NhanVien?.ChucVu?.TenChucVu ?? "—",
+                tenCa = phanCa?.CaLamViec?.TenCa ?? "—",
+                quaDem = phanCa?.CaLamViec?.QuaDem ?? false,
+                ngayLamViec = ngayLamViec == DateOnly.MinValue ? "—" : ngayLamViec.ToString("dd/MM/yyyy"),
+                gioCa = phanCa?.CaLamViec == null ? "—" : $"{phanCa.CaLamViec.GioBatDau:HH:mm} – {phanCa.CaLamViec.GioKetThuc:HH:mm}",
+                gioVaoHienTai = cc?.GioCheckIn?.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy") ?? "Chưa quẹt thẻ",
+                gioRaHienTai = cc?.GioCheckOut?.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy") ?? "Chưa quẹt thẻ",
+                gioDeXuatVao = g.GioDeXuatVao?.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy") ?? "Giữ nguyên",
+                gioDeXuatRa = g.GioDeXuatRa?.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy") ?? "Giữ nguyên",
+                phuongThucHienTai = cc?.PhuongThucCheckIn ?? "Chưa ghi nhận",
+                phutDiTreHienTai = cc?.PhutDiTre ?? 0,
+                phutVeSomHienTai = cc?.PhutVeSom ?? 0,
+                gioOtHienTai = cc?.GioTangCaOt ?? 0m,
+                lyDo = g.LyDo,
+                minhChung = g.MinhChung,
+                tenQuanLy = g.QuanLyXacMinh == null ? null : (g.QuanLyXacMinh.Ho + " " + g.QuanLyXacMinh.Ten).Trim(),
+                ngayQuanLy = g.NgayQuanLyXacMinh?.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy"),
+                yKienQuanLy = g.YKienQuanLy,
+                tenHr = g.HrXacNhan == null ? null : (g.HrXacNhan.Ho + " " + g.HrXacNhan.Ten).Trim(),
+                ngayHr = g.NgayHrXacNhan?.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy"),
+                yKienHr = g.YKienHr,
+                kyLuongDaKhoa,
+                laCuaMinh,
+                laTruongBoPhan = submitterIsManager,
+                coTheXacMinhC1,
+                coTheDuyetC2,
+                coSuKien = suKienData != null,
+                suKien = suKienData
+            }
+        });
+    }
+
+    // Hàm AJAX đếm số hồ sơ giải trình đang chờ người dùng hiện tại xử lý để hiển thị badge trên thanh menu.
     /// <summary>
     /// API trả về số lượng giải trình chấm công đang chờ xử lý thực tế của user hiện tại (để cập nhật Badge).
     /// </summary>
@@ -1111,9 +1280,15 @@ public class GiaiTrinhChamCongController : Controller
     public async Task<IActionResult> PendingCount()
     {
         var scopeDept = GetManagerDepartmentScope();
+        var currentEmpId = GetCurrentEmployeeId();
         var laHr = User.IsInRole("HR") || User.IsInRole("IT");
 
         var query = _context.GiaiTrinhChamCongs.AsNoTracking();
+
+        if (currentEmpId.HasValue)
+        {
+            query = query.Where(g => g.MaNhanVien != currentEmpId.Value);
+        }
 
         if (User.IsInRole("Admin"))
         {
@@ -1121,7 +1296,12 @@ public class GiaiTrinhChamCongController : Controller
         }
         else if (laHr)
         {
-            query = query.Where(g => g.TrangThai == STATUS_CHO_HR);
+            var managerIds = await _context.TaiKhoans.AsNoTracking()
+                .Where(t => t.MaNhanVien > 0 && t.VaiTro != null && t.VaiTro.TenVaiTro == "Manager")
+                .Select(t => t.MaNhanVien)
+                .ToListAsync();
+            query = query.Where(g => g.TrangThai == STATUS_CHO_HR ||
+                                     (g.TrangThai == STATUS_CHO_QUAN_LY && managerIds.Contains(g.MaNhanVien)));
         }
         else if (User.IsInRole("Manager"))
         {

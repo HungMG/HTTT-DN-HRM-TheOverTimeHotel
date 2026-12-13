@@ -65,6 +65,7 @@ public class PhanCaIndexViewModel
     public List<string> DanhSachThieuDinhBienPhamViTuan { get; set; } = new();
     public List<EventStaffingGapItem> DanhSachSuKienThieuCaTuan { get; set; } = new();
     public Dictionary<int, List<ShiftSwapDetailItem>> ShiftSwapDetailsByPhanCa { get; set; } = new();
+    public Dictionary<int, List<ShiftEventDetailItem>> ShiftEventDetailsByPhanCa { get; set; } = new();
 
     /// <summary>
     /// Cổng phân ca định kỳ dành cho Quản lý (Manager) đang bị đóng
@@ -224,6 +225,18 @@ public class AgendaEmployeeItem
 
     /// <summary>Chi tiết nhân sự trực thay / nhường ca.</summary>
     public string? ThongTinDoiCa { get; set; }
+
+    /// <summary>Đánh dấu ca này được điều động trực sự kiện khách sạn.</summary>
+    public bool CoSuKien { get; set; }
+
+    /// <summary>Số sự kiện gắn với ca trực này.</summary>
+    public int SoSuKien { get; set; }
+
+    /// <summary>Tên ngắn hoặc mã sự kiện chính gắn với ca trực.</summary>
+    public string? TenSuKienNgan { get; set; }
+
+    /// <summary>Mô tả chi tiết sự kiện &amp; vai trò dùng cho tooltip.</summary>
+    public string? ThongTinSuKien { get; set; }
 }
 
 public class AgendaDay
@@ -299,6 +312,41 @@ public class PhanCaItemDto
 
     /// <summary>Chi tiết nhân sự trực thay / nhường ca.</summary>
     public string? ThongTinDoiCa { get; set; }
+
+    /// <summary>Đánh dấu ca này được điều động trực sự kiện khách sạn.</summary>
+    public bool CoSuKien { get; set; }
+
+    /// <summary>Số sự kiện gắn với ca trực này.</summary>
+    public int SoSuKien { get; set; }
+
+    /// <summary>Tên ngắn hoặc mã sự kiện chính gắn với ca trực.</summary>
+    public string? TenSuKienNgan { get; set; }
+
+    /// <summary>Mô tả chi tiết sự kiện &amp; vai trò dùng cho tooltip.</summary>
+    public string? ThongTinSuKien { get; set; }
+}
+
+/// <summary>
+/// Chi tiết một phân công sự kiện gắn với ca trực trên Ma trận phân ca,
+/// cho phép xem nhanh sự kiện, vai trò, khung giờ và mở thẳng hồ sơ sự kiện.
+/// </summary>
+public class ShiftEventDetailItem
+{
+    public int MaPhanCong { get; set; }
+    public int MaDuAn { get; set; }
+    public string MaSuKienCode { get; set; } = string.Empty;
+    public string TenDuAn { get; set; } = string.Empty;
+    public string LoaiDuAn { get; set; } = string.Empty;
+    public string TrangThaiSuKien { get; set; } = string.Empty;
+    public string TrangThaiSuKienLabel { get; set; } = string.Empty;
+    public string DiaDiem { get; set; } = string.Empty;
+    public string VaiTroDuAn { get; set; } = string.Empty;
+    public string? NhiemVuCuThe { get; set; }
+    public string KhungGioSuKien { get; set; } = string.Empty;
+    public string KhungGioThamGia { get; set; } = string.Empty;
+    public bool DaKhoa { get; set; }
+    public string? LyDoKhoa { get; set; }
+    public string ChiTietUrl { get; set; } = string.Empty;
 }
 
 /// <summary>

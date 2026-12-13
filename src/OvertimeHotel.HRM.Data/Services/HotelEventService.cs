@@ -442,7 +442,13 @@ public async Task<IReadOnlyList<DuAn>> ListAsync(EventActor actor, DateTimeOffse
         return item;
     }
 
-    private static void StaffingOpen(DuAn item) => Require(item.TrangThai is "LEN_KE_HOACH" or "DANG_DIEN_RA", "", "Chỉ phân công khi đang lập kế hoạch hoặc đang diễn ra.");
+    private static void StaffingOpen(DuAn item)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (HotelEventRules.IsEventLockedForStaffing(item, now))
+            Require(false, "", HotelEventRules.GetStaffingLockReason(item, now));
+        Require(item.TrangThai is "LEN_KE_HOACH" or "DANG_DIEN_RA", "", "Chỉ phân công khi đang lập kế hoạch hoặc đang diễn ra.");
+    }
     private static void ReviewOpen(DuAn item) => Require(item.TrangThai == "CHO_NGHIEM_THU" && (item.KetThucThucTe ?? item.NgayKetThuc) <= DateTimeOffset.UtcNow, "", "Chỉ đánh giá và nghiệm thu sau khi sự kiện kết thúc và ở trạng thái chờ nghiệm thu.");
     private static string Text(string? value, int max, string field, string label)
     {

@@ -101,10 +101,12 @@ public sealed partial class HotelEventService
         // nhưng chưa được xếp ca / chưa phân công đủ nhân sự sự kiện.
         var weekStartUtc = HotelEventRules.ToUtc(weekStart.ToDateTime(TimeOnly.MinValue));
         var weekEndUtc = HotelEventRules.ToUtc(weekStart.AddDays(7).ToDateTime(TimeOnly.MinValue));
+        var nowEventCheckUtc = DateTimeOffset.UtcNow;
         var weekEvents = await db.DuAns.AsNoTracking()
             .Include(d => d.NhuCaus)
             .Include(d => d.PhanCongs)
-            .Where(d => d.TrangThai != "HUY" && d.TrangThai != "HOAN_THANH" &&
+            .Where(d => (d.TrangThai == "LEN_KE_HOACH" || d.TrangThai == "DANG_DIEN_RA") &&
+                        (d.KetThucThucTe ?? d.NgayKetThuc) > nowEventCheckUtc &&
                         d.NgayBatDau < weekEndUtc && d.NgayKetThuc > weekStartUtc)
             .OrderBy(d => d.NgayBatDau)
             .ToListAsync();
@@ -231,6 +233,7 @@ public sealed partial class HotelEventService
         Require(actor.CanManageEvents, "", "Chỉ HR/Admin điều chỉnh nhu cầu sự kiện.", true);
         var item = await Editable(actor, id, input.Version);
         Require(item.TrangThai == "LEN_KE_HOACH", "", "Chỉ sửa nhu cầu trước khi bắt đầu sự kiện.");
+        Require(!HotelEventRules.IsEventLockedForStaffing(item, DateTimeOffset.UtcNow), "", HotelEventRules.GetStaffingLockReason(item, DateTimeOffset.UtcNow));
         Require(HotelEventRules.GetAllowedDepartments(item.LoaiDuAn).Contains(input.Department), "Need.Department", "Phòng ban không phù hợp loại sự kiện.");
         var role = HotelEventRoleRules.ResolveRole(item.LoaiDuAn, input.Department, input.Role, null);
         Require(role != null, "Need.Role", "Chọn vai trò có trong danh mục.");
@@ -254,6 +257,7 @@ public sealed partial class HotelEventService
         Require(actor.CanManageEvents, "", "Chỉ HR/Admin điều chỉnh nhu cầu.", true);
         var item = await Editable(actor, id, version);
         Require(item.TrangThai == "LEN_KE_HOACH", "", "Nhu cầu đã được sử dụng; không xóa sau khi bắt đầu.");
+        Require(!HotelEventRules.IsEventLockedForStaffing(item, DateTimeOffset.UtcNow), "", HotelEventRules.GetStaffingLockReason(item, DateTimeOffset.UtcNow));
         var need = item.NhuCaus.SingleOrDefault(n => n.MaNhuCau == needId);
         Require(need != null, "", "Không tìm thấy nhu cầu.");
         var oldNeed = JsonSerializer.Serialize(new { need!.MaPhongBan, need.VaiTro, need.SoNguoi, need.LaMau });

@@ -214,7 +214,7 @@ public class SuKienController(
         if (actor == null) return Forbid();
         var model = await DetailsAsync(actor, id, null, returnYear, returnMonth, returnDate, "staff", assignmentOptions: true);
         if (model == null) return NotFound();
-        if (!model.CanManage || model.Event.TrangThai is not ("LEN_KE_HOACH" or "DANG_DIEN_RA")) return Forbid();
+        if (!model.CanManage || HotelEventRules.IsEventLockedForStaffing(model.Event, DateTimeOffset.UtcNow)) return Forbid();
         if (employeeIds.Length == 0 || employeeIds.Distinct().Count() != employeeIds.Length
             || !HotelEventRules.GetAllowedDepartments(model.Event.LoaiDuAn).Contains(department)
             || employeeIds.Any(employeeId => !model.Employees.Any(n => n.MaNhanVien == employeeId
@@ -371,9 +371,12 @@ public class SuKienController(
             employees = await events.EmployeesAsync();
             shifts = item.TinhTheoGio ? await events.AvailableShiftsAsync(actor, id) : await events.ShiftsAsync(item);
         }
+        var nowUtc = DateTimeOffset.UtcNow;
         var model = new EventDetailsViewModel
         {
-            Event = item, CanManage = mutable, CanEdit = mutable && actor.CanManageEvents && item.TrangThai == "LEN_KE_HOACH",
+            Event = item,
+            CanManage = mutable,
+            CanEdit = mutable && actor.CanManageEvents && item.TrangThai == "LEN_KE_HOACH" && !HotelEventRules.IsEventLockedForStaffing(item, nowUtc),
             HourlyEventRate = await events.HourlyEventRateAsync(),
             CanAccept = mutable && actor.CanManageEvents && item.TrangThai == "CHO_NGHIEM_THU",
             StaffLoadFailed = staffLoadFailed,

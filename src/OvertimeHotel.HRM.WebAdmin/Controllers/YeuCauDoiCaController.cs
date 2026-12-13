@@ -59,6 +59,7 @@ public class YeuCauDoiCaController : Controller
     // =====================================================================
     //  INDEX — DANH SÁCH YÊU CẦU
     // =====================================================================
+    // Hàm nạp danh sách Yêu cầu đổi ca từ CSDL kèm tìm kiếm, lọc trạng thái/từ khóa và phân trang (Load DB + Search).
     [HttpGet]
     public async Task<IActionResult> Index(string? trangThai, string? keyword, int page = 1)
     {
@@ -129,6 +130,8 @@ public class YeuCauDoiCaController : Controller
                 MaYeuCau = y.MaYeuCau,
                 MaPhanCaGui = y.MaPhanCaGui,
                 MaPhanCaNhan = y.MaPhanCaNhan,
+                MaNhanVienGui = y.MaNhanVienGui,
+                MaNhanVienNhan = y.MaNhanVienNhan,
                 TenNguoiGui = y.NhanVienGui == null ? "NV #" + y.MaNhanVienGui : (y.NhanVienGui.Ho + " " + y.NhanVienGui.Ten).Trim(),
                 MaNguoiGuiFormat = "NV-" + y.MaNhanVienGui,
                 TenPhongBanNguoiGui = y.NhanVienGui == null || y.NhanVienGui.PhongBan == null ? "—" : y.NhanVienGui.PhongBan.TenPhongBan,
@@ -157,6 +160,15 @@ public class YeuCauDoiCaController : Controller
             })
             .ToList();
 
+        string? tenPhamVi = null;
+        if (scopeDept is > 0)
+        {
+            tenPhamVi = await _context.PhongBans.AsNoTracking()
+                .Where(p => p.MaPhongBan == scopeDept.Value)
+                .Select(p => p.TenPhongBan)
+                .FirstOrDefaultAsync();
+        }
+
         var model = new YeuCauDoiCaIndexViewModel
         {
             TrangThai = trangThai,
@@ -170,6 +182,9 @@ public class YeuCauDoiCaController : Controller
             TuChoi = baseQuery.Count(y => y.TrangThai == STATUS_TU_CHOI),
             DaHuy = baseQuery.Count(y => y.TrangThai == STATUS_DA_HUY),
             CoQuyenDuyet = User.HasPermission(PermissionCodes.ApproveShiftSwaps),
+            CurrentEmployeeId = GetCurrentEmployeeId(),
+            BiGioiHanTheoBoPhan = scopeDept.HasValue,
+            TenPhamViPhongBan = tenPhamVi,
             PageNumber = pageNumber,
             PageSize = PAGE_SIZE,
             TotalPages = totalPages,
@@ -189,6 +204,7 @@ public class YeuCauDoiCaController : Controller
     // =====================================================================
     //  CREATE — TẠO YÊU CẦU HỘ NHÂN VIÊN
     // =====================================================================
+    // Hàm mở form tạo yêu cầu đổi ca mới và nạp danh sách ca khả dụng.
     [HttpGet]
     [Authorize(Policy = PermissionCodes.ApproveShiftSwaps)]
     public async Task<IActionResult> Create()
@@ -214,6 +230,7 @@ public class YeuCauDoiCaController : Controller
         });
     }
 
+    // Hàm xử lý lưu yêu cầu đổi ca mới trong transaction có khóa đồng thời (Create), kiểm tra ràng buộc đổi ca hai chiều trước khi ghi.
     private async Task<IActionResult> CreateLockedAsync(YeuCauDoiCaCreateViewModel model)
     {
         model.LyDo = model.LyDo?.Trim() ?? string.Empty;
@@ -310,6 +327,7 @@ public class YeuCauDoiCaController : Controller
     // =====================================================================
     //  APPROVE — DUYỆT VÀ HOÁN ĐỔI HAI CA
     // =====================================================================
+    // Hàm duyệt đổi ca và hoán đổi trực tiếp MaNhanVien của 2 ca trong bảng phan_ca (Update trong transaction), chặn tự duyệt đơn liên quan đến mình.
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = PermissionCodes.ApproveShiftSwaps)]
@@ -370,6 +388,10 @@ public class YeuCauDoiCaController : Controller
         }
 
         var nguoiDuyetId = GetCurrentEmployeeId();
+        if (nguoiDuyetId.HasValue && (nguoiDuyetId.Value == yeuCau.MaNhanVienGui || nguoiDuyetId.Value == yeuCau.MaNhanVienNhan))
+        {
+            return Finish(false, "Bạn không thể tự phê duyệt yêu cầu đổi ca có liên quan trực tiếp đến mình. Vui lòng chuyển HR hoặc Quản trị viên xử lý.");
+        }
 
         try
         {
@@ -449,6 +471,7 @@ public class YeuCauDoiCaController : Controller
     // =====================================================================
     //  REJECT — TỪ CHỐI
     // =====================================================================
+    // Hàm từ chối/hủy yêu cầu đổi ca (Update trạng thái TU_CHOI, không xóa vật lý để lưu vết kiểm toán).
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = PermissionCodes.ApproveShiftSwaps)]
@@ -501,6 +524,10 @@ public class YeuCauDoiCaController : Controller
         }
 
         var nguoiDuyetId = GetCurrentEmployeeId();
+        if (nguoiDuyetId.HasValue && (nguoiDuyetId.Value == yeuCau.MaNhanVienGui || nguoiDuyetId.Value == yeuCau.MaNhanVienNhan))
+        {
+            return Finish(false, "Bạn không thể tự từ chối yêu cầu đổi ca có liên quan trực tiếp đến mình.");
+        }
 
         var daCapNhat = await _context.YeuCauDoiCas
             .Where(y => y.MaYeuCau == id && y.TrangThai == STATUS_CHO_DUYET)
@@ -571,6 +598,7 @@ public class YeuCauDoiCaController : Controller
     /// kiểm tra trên lịch <b>còn lại của chính họ</b> (đã loại ca đem nhường),
     /// đồng thời kiểm tra chế độ làm việc, hợp đồng, đơn nghỉ phép và giới hạn 6 ngày/tuần.
     /// </summary>
+    // Hàm nghiệp vụ kiểm tra ràng buộc đổi ca hai chiều: hợp đồng, nghỉ phép, cùng chế độ ca, đủ 8h nghỉ giữa ca và tối đa 6 ngày/tuần.
     private async Task<ShiftSwapPolicy.SwapValidation> ValidateSwapAsync(CaTrucInfo caGui, CaTrucInfo caNhan)
     {
         if (caGui.TrangThai == "DA_HUY" || caNhan.TrangThai == "DA_HUY")
@@ -786,6 +814,149 @@ public class YeuCauDoiCaController : Controller
         new SelectListItem { Value = STATUS_DA_HUY, Text = "Đã rút", Selected = selected == STATUS_DA_HUY }
     ];
 
+    // =====================================================================
+    //  CHI TIẾT — API JSON PHỤC VỤ POPUP CHI TIẾT YÊU CẦU ĐỔI CA
+    // =====================================================================
+    // Hàm AJAX nạp chi tiết 1 đơn đổi ca (Read Detail): trả thông tin 2 ca, sự kiện đính kèm và kết quả kiểm tra hợp lệ trực tiếp.
+    [HttpGet]
+    public async Task<IActionResult> ChiTiet(int id)
+    {
+        var yeuCau = await _context.YeuCauDoiCas
+            .AsNoTracking()
+            .Include(y => y.NhanVienGui)!.ThenInclude(n => n!.PhongBan)
+            .Include(y => y.NhanVienGui)!.ThenInclude(n => n!.ChucVu)
+            .Include(y => y.NhanVienNhan)!.ThenInclude(n => n!.PhongBan)
+            .Include(y => y.NhanVienNhan)!.ThenInclude(n => n!.ChucVu)
+            .Include(y => y.PhanCaGui)!.ThenInclude(p => p!.CaLamViec)
+            .Include(y => y.PhanCaNhan)!.ThenInclude(p => p!.CaLamViec)
+            .Include(y => y.NguoiDuyet)
+            .FirstOrDefaultAsync(y => y.MaYeuCau == id);
+
+        if (yeuCau == null)
+        {
+            return NotFound(new { success = false, message = "Không tìm thấy yêu cầu đổi ca." });
+        }
+
+        var scopeDept = GetManagerDepartmentScope();
+        if (scopeDept.HasValue &&
+            !InScope(yeuCau.NhanVienGui?.MaPhongBan, scopeDept) &&
+            !InScope(yeuCau.NhanVienNhan?.MaPhongBan, scopeDept))
+        {
+            return Forbid();
+        }
+
+        var shiftIds = new[] { yeuCau.MaPhanCaGui, yeuCau.MaPhanCaNhan };
+        var eventRows = await _context.PhanCongDuAns.AsNoTracking()
+            .Include(pc => pc.DuAn)
+            .Where(pc => pc.MaPhanCa.HasValue && shiftIds.Contains(pc.MaPhanCa.Value) && pc.TrangThaiThamGia != "HUY_PHAN_CONG")
+            .ToListAsync();
+
+        var vnOffset = TimeSpan.FromHours(7);
+        object? MapEvent(int maPhanCa)
+        {
+            var pc = eventRows.FirstOrDefault(e => e.MaPhanCa == maPhanCa);
+            if (pc?.DuAn == null) return null;
+            return new
+            {
+                maDuAn = pc.DuAn.MaDuAn,
+                tenSuKien = pc.DuAn.TenDuAn,
+                loaiSuKien = HotelEventRules.TypeLabels.GetValueOrDefault(pc.DuAn.LoaiDuAn, pc.DuAn.LoaiDuAn),
+                diaDiem = HotelEventRules.VenueLabel(pc.DuAn.DiaDiem),
+                vaiTro = pc.VaiTroDuAn,
+                khungGio = $"{pc.BatDau.ToOffset(vnOffset):HH:mm} – {pc.KetThuc.ToOffset(vnOffset):HH:mm dd/MM/yyyy}",
+                chiTietUrl = Url.Action("Details", "SuKien", new { id = pc.DuAn.MaDuAn })
+            };
+        }
+
+        bool? hopLeHienTai = null;
+        string? canhBaoRangBuoc = null;
+        if (yeuCau.TrangThai is STATUS_CHO_DUYET or STATUS_CHO_NGUOI_NHAN)
+        {
+            var caGuiInfo = await LoadShiftAsync(yeuCau.MaPhanCaGui);
+            var caNhanInfo = await LoadShiftAsync(yeuCau.MaPhanCaNhan);
+            if (caGuiInfo == null || caNhanInfo == null)
+            {
+                hopLeHienTai = false;
+                canhBaoRangBuoc = "Một trong hai ca đã bị xóa khỏi lịch phân ca.";
+            }
+            else if (await HasAttendanceAsync(caGuiInfo.MaPhanCa) || await HasAttendanceAsync(caNhanInfo.MaPhanCa))
+            {
+                hopLeHienTai = false;
+                canhBaoRangBuoc = "Một trong hai ca đã phát sinh dữ liệu chấm công nên không thể hoán đổi.";
+            }
+            else
+            {
+                var check = await ValidateSwapAsync(caGuiInfo, caNhanInfo);
+                hopLeHienTai = check.IsValid;
+                canhBaoRangBuoc = check.ThongDiep;
+            }
+        }
+
+        var currentEmpId = GetCurrentEmployeeId();
+        var laCuaMinh = currentEmpId.HasValue && (currentEmpId.Value == yeuCau.MaNhanVienGui || currentEmpId.Value == yeuCau.MaNhanVienNhan);
+        var coTheXuLy = yeuCau.TrangThai == STATUS_CHO_DUYET && User.HasPermission(PermissionCodes.ApproveShiftSwaps) && !laCuaMinh;
+
+        string TrangThaiLabel(string s) => s switch
+        {
+            STATUS_CHO_NGUOI_NHAN => "Chờ đối tác xác nhận",
+            STATUS_CHO_DUYET => "Chờ Quản lý / HR duyệt",
+            STATUS_DA_DUYET => "Đã duyệt & Hoán đổi lịch",
+            STATUS_TU_CHOI => "Đã từ chối",
+            STATUS_DA_HUY => "Nhân viên đã rút",
+            _ => s
+        };
+
+        return Json(new
+        {
+            success = true,
+            data = new
+            {
+                maYeuCau = yeuCau.MaYeuCau,
+                trangThai = yeuCau.TrangThai,
+                trangThaiNhan = TrangThaiLabel(yeuCau.TrangThai),
+                benTuChoi = yeuCau.BenTuChoi,
+                lyDo = yeuCau.LyDo,
+                ngayGui = yeuCau.NgayGui.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy"),
+                phanHoiNguoiNhan = yeuCau.PhanHoiNguoiNhan,
+                ngayNguoiNhanPhanHoi = yeuCau.NgayNguoiNhanPhanHoi?.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy"),
+                tenNguoiDuyet = yeuCau.NguoiDuyet == null ? null : (yeuCau.NguoiDuyet.Ho + " " + yeuCau.NguoiDuyet.Ten).Trim(),
+                ngayDuyet = yeuCau.NgayDuyet?.ToOffset(vnOffset).ToString("HH:mm dd/MM/yyyy"),
+                phanHoiDuyet = yeuCau.PhanHoiDuyet,
+                laCuaMinh,
+                coTheXuLy,
+                hopLeHienTai,
+                canhBaoRangBuoc,
+                nguoiGui = new
+                {
+                    maNhanVienFormat = $"NV-{yeuCau.MaNhanVienGui}",
+                    hoTen = yeuCau.NhanVienGui == null ? $"NV #{yeuCau.MaNhanVienGui}" : (yeuCau.NhanVienGui.Ho + " " + yeuCau.NhanVienGui.Ten).Trim(),
+                    phongBan = yeuCau.NhanVienGui?.PhongBan?.TenPhongBan ?? "—",
+                    chucVu = yeuCau.NhanVienGui?.ChucVu?.TenChucVu ?? "—",
+                    tenCa = yeuCau.PhanCaGui?.CaLamViec?.TenCa ?? "—",
+                    ngayLamViec = yeuCau.PhanCaGui?.NgayLamViec.ToString("dd/MM/yyyy") ?? "—",
+                    gioCa = yeuCau.PhanCaGui?.CaLamViec == null ? "—" : $"{yeuCau.PhanCaGui.CaLamViec.GioBatDau:HH:mm} – {yeuCau.PhanCaGui.CaLamViec.GioKetThuc:HH:mm}",
+                    quaDem = yeuCau.PhanCaGui?.CaLamViec?.QuaDem ?? false,
+                    gioOtDuKien = yeuCau.PhanCaGui?.GioTangCaDuKien ?? 0m,
+                    suKien = MapEvent(yeuCau.MaPhanCaGui)
+                },
+                nguoiNhan = new
+                {
+                    maNhanVienFormat = $"NV-{yeuCau.MaNhanVienNhan}",
+                    hoTen = yeuCau.NhanVienNhan == null ? $"NV #{yeuCau.MaNhanVienNhan}" : (yeuCau.NhanVienNhan.Ho + " " + yeuCau.NhanVienNhan.Ten).Trim(),
+                    phongBan = yeuCau.NhanVienNhan?.PhongBan?.TenPhongBan ?? "—",
+                    chucVu = yeuCau.NhanVienNhan?.ChucVu?.TenChucVu ?? "—",
+                    tenCa = yeuCau.PhanCaNhan?.CaLamViec?.TenCa ?? "—",
+                    ngayLamViec = yeuCau.PhanCaNhan?.NgayLamViec.ToString("dd/MM/yyyy") ?? "—",
+                    gioCa = yeuCau.PhanCaNhan?.CaLamViec == null ? "—" : $"{yeuCau.PhanCaNhan.CaLamViec.GioBatDau:HH:mm} – {yeuCau.PhanCaNhan.CaLamViec.GioKetThuc:HH:mm}",
+                    quaDem = yeuCau.PhanCaNhan?.CaLamViec?.QuaDem ?? false,
+                    gioOtDuKien = yeuCau.PhanCaNhan?.GioTangCaDuKien ?? 0m,
+                    suKien = MapEvent(yeuCau.MaPhanCaNhan)
+                }
+            }
+        });
+    }
+
+    // Hàm AJAX đếm số đơn đổi ca đang chờ duyệt trong phạm vi phụ trách để hiển thị badge trên thanh menu.
     /// <summary>
     /// API trả về số lượng yêu cầu đổi ca đang chờ duyệt (CHO_DUYET) của user hiện tại (để cập nhật Badge).
     /// </summary>
@@ -793,7 +964,13 @@ public class YeuCauDoiCaController : Controller
     public async Task<IActionResult> PendingCount()
     {
         var scopeDept = GetManagerDepartmentScope();
+        var currentEmpId = GetCurrentEmployeeId();
         var query = _context.YeuCauDoiCas.AsNoTracking().Where(y => y.TrangThai == STATUS_CHO_DUYET);
+
+        if (currentEmpId.HasValue)
+        {
+            query = query.Where(y => y.MaNhanVienGui != currentEmpId.Value && y.MaNhanVienNhan != currentEmpId.Value);
+        }
 
         if (scopeDept.HasValue)
         {

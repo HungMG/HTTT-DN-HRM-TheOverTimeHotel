@@ -26,6 +26,10 @@ public class YeuCauDoiCaIndexViewModel
     /// <summary>Người đang đăng nhập có quyền bấm duyệt/từ chối — Manager bộ phận, HR và Admin.</summary>
     public bool CoQuyenDuyet { get; set; }
 
+    public int? CurrentEmployeeId { get; set; }
+    public bool BiGioiHanTheoBoPhan { get; set; }
+    public string? TenPhamViPhongBan { get; set; }
+
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;
     public int TotalPages { get; set; } = 1;
@@ -38,6 +42,8 @@ public class YeuCauDoiCaItemViewModel
 
     public int MaPhanCaGui { get; set; }
     public int MaPhanCaNhan { get; set; }
+    public int MaNhanVienGui { get; set; }
+    public int MaNhanVienNhan { get; set; }
 
     public string TenNguoiGui { get; set; } = string.Empty;
     public string MaNguoiGuiFormat { get; set; } = string.Empty;
@@ -95,6 +101,8 @@ public class YeuCauDoiCaCreateViewModel
 {
     public int MaPhanCaGui { get; set; }
     public int MaPhanCaNhan { get; set; }
+    public int MaNhanVienGui { get; set; }
+    public int MaNhanVienNhan { get; set; }
     public string LyDo { get; set; } = string.Empty;
 
     /// <summary>
@@ -150,6 +158,8 @@ public class GiaiTrinhIndexViewModel
     /// <summary>Người đang đăng nhập xác nhận được ở cấp HR.</summary>
     public bool CoQuyenHr { get; set; }
 
+    public int? CurrentEmployeeId { get; set; }
+
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;
     public int TotalPages { get; set; } = 1;
@@ -199,6 +209,9 @@ public class GiaiTrinhItemViewModel
 
     /// <summary>Kỳ lương tương ứng của ca trực này đã khóa sổ hoặc đã thanh toán.</summary>
     public bool KyLuongDaKhoa { get; set; }
+
+    /// <summary>Người gửi là Trưởng bộ phận / Quản lý nên HR được phép xác minh Cấp 1 thay thế khi hồ sơ đang chờ Quản lý.</summary>
+    public bool LaTruongBoPhan { get; set; }
 
     public DateTimeOffset NgayGui { get; set; }
 

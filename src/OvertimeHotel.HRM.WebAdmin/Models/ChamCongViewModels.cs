@@ -20,6 +20,10 @@ public class ChamCongIndexViewModel
     public string? TrangThai { get; set; }
     public string? Keyword { get; set; }
 
+    // Phạm vi phân quyền bộ phận (Quản lý bị khóa vào đúng bộ phận phụ trách)
+    public bool BiGioiHanTheoBoPhan { get; set; }
+    public string? TenPhamViPhongBan { get; set; }
+
     // Dropdowns
     public IReadOnlyList<SelectListItem> PhongBanOptions { get; set; } = [];
     public IReadOnlyList<SelectListItem> CaOptions { get; set; } = [];
@@ -31,6 +35,7 @@ public class ChamCongIndexViewModel
     public int SoDungGio { get; set; }
     public int SoDiTre { get; set; }
     public int SoVeSom { get; set; }
+    public int SoViPham { get; set; }
     public int SoVangMat { get; set; }
     public decimal TongGioLamThucTe { get; set; }
     public decimal TongGioOt { get; set; }

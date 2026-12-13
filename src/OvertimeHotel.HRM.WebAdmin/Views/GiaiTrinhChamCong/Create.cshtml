@@ -3,144 +3,135 @@
     ViewData["Title"] = "Lập Giải Trình Chấm Công";
 }
 
-<div class="container-fluid px-3 px-md-4 py-3" style="max-width: 880px;">
+<link rel="stylesheet" href="~/css/attendance-suite.css" asp-append-version="true" />
 
-    <div class="d-flex align-items-center gap-2 mb-3">
-        <a asp-action="Index" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
-            <i class="bi bi-arrow-left me-1"></i>Danh sách
-        </a>
-        <h1 class="h5 mb-0 fw-bold text-dark font-serif hotel-blur-text">Lập giải trình chấm công</h1>
+<div class="att-page att-page--narrow">
+    <div class="att-command-bar">
+        <div class="att-context-group">
+            <a asp-action="Index" class="att-btn-ghost">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                <span>Quay lại danh sách</span>
+            </a>
+            <span class="att-context-note">Gửi đề xuất điều chỉnh giờ công cho ca trực đã kết thúc</span>
+        </div>
     </div>
 
-    <div class="card border-0 shadow-sm rounded-4">
-        <div class="card-body p-4">
-
-            @if (!Model.CoCaDeChon)
-            {
-                <div class="alert alert-warning rounded-3 border-0 mb-0">
-                    <i class="bi bi-info-circle me-1"></i>
-                    Không có ca nào đã kết thúc trong thời hạn nhận giải trình. Ca chỉ được giải trình sau khi
-                    hết giờ trực và trong vòng 45 ngày.
+    <div class="att-panel att-form-card">
+        @if (!Model.CoCaDeChon)
+        {
+            <div class="att-empty py-4">
+                <div class="att-empty-icon"><i class="bi bi-journal-x" aria-hidden="true"></i></div>
+                <div class="att-empty-title">Không có ca trực hợp lệ để giải trình</div>
+                <div class="att-empty-sub">
+                    Chỉ tiếp nhận giải trình cho ca đã kết thúc trong vòng 45 ngày gần nhất và thuộc kỳ lương chưa khóa sổ tài chính.
                 </div>
-            }
-            else
-            {
-                <form asp-action="Create" method="post" novalidate>
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-3 border-0 py-2 px-3 small"></div>
+            </div>
+        }
+        else
+        {
+            <form asp-action="Create" method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-3 border-0 py-2 px-3 small"></div>
 
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold text-muted mb-1" asp-for="MaPhanCa">
-                            Ca trực cần giải trình <span class="text-danger">*</span>
-                        </label>
-                        <select asp-for="MaPhanCa" asp-items="Model.CaOptions" class="form-select rounded-3"
-                                id="shiftSelect">
-                            <option value="0">-- Chọn ca đã kết thúc --</option>
-                        </select>
-                        <span asp-validation-for="MaPhanCa" class="text-danger small"></span>
-                    </div>
+                <div class="mb-3">
+                    <label class="att-field-label mb-1 d-block" asp-for="MaPhanCa">
+                        Ca trực cần giải trình <span class="text-danger">*</span>
+                    </label>
+                    <select asp-for="MaPhanCa" asp-items="Model.CaOptions" class="att-control form-select" id="shiftSelect">
+                        <option value="0">-- Chọn ca đã kết thúc --</option>
+                    </select>
+                    <span asp-validation-for="MaPhanCa" class="text-danger small"></span>
+                </div>
 
-                    <div class="row g-3 mb-3" id="currentTimes">
-                        <div class="col-md-6">
-                            <div class="rounded-3 border bg-light p-3">
-                                <div class="small text-muted text-uppercase fw-bold" style="font-size: 0.68rem; letter-spacing: 0.5px;">
-                                    Giờ vào đang ghi nhận
-                                </div>
-                                <div class="fw-bold text-dark mt-1">@Model.GioVaoHienTai</div>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="rounded-3 border bg-light p-3">
-                                <div class="small text-muted text-uppercase fw-bold" style="font-size: 0.68rem; letter-spacing: 0.5px;">
-                                    Giờ ra đang ghi nhận
-                                </div>
-                                <div class="fw-bold text-dark mt-1">@Model.GioRaHienTai</div>
-                            </div>
+                <div class="row g-3 mb-3" id="currentTimes">
+                    <div class="col-md-6">
+                        <div class="p-3 rounded-3 bg-light border">
+                            <div class="att-field-label">Giờ vào đang ghi nhận</div>
+                            <div class="fw-bold text-dark font-monospace mt-1">@Model.GioVaoHienTai</div>
                         </div>
                     </div>
+                    <div class="col-md-6">
+                        <div class="p-3 rounded-3 bg-light border">
+                            <div class="att-field-label">Giờ ra đang ghi nhận</div>
+                            <div class="fw-bold text-dark font-monospace mt-1">@Model.GioRaHienTai</div>
+                        </div>
+                    </div>
+                </div>
 
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label class="form-label small fw-semibold text-muted mb-1" asp-for="GioDeXuatVao">
-                                Giờ vào đề xuất
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="att-field-label mb-1 d-block" asp-for="GioDeXuatVao">Giờ vào đề xuất</label>
+                        <input asp-for="GioDeXuatVao" type="datetime-local" class="att-control" />
+                        <span asp-validation-for="GioDeXuatVao" class="text-danger small"></span>
+                        <div class="form-text">Để trống nếu chỉ cần điều chỉnh giờ ra.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="att-field-label mb-1 d-block" asp-for="GioDeXuatRa">Giờ ra đề xuất</label>
+                        <input asp-for="GioDeXuatRa" type="datetime-local" class="att-control" />
+                        <span asp-validation-for="GioDeXuatRa" class="text-danger small"></span>
+                        <div class="form-text">Để trống nếu chỉ cần điều chỉnh giờ vào.</div>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <label class="att-field-label mb-0" asp-for="LyDo">
+                                Lý do giải trình <span class="text-danger">*</span>
                             </label>
-                            <input asp-for="GioDeXuatVao" type="datetime-local" class="form-control rounded-3" />
-                            <span asp-validation-for="GioDeXuatVao" class="text-danger small"></span>
-                            <div class="form-text">Để trống nếu chỉ cần điều chỉnh giờ ra.</div>
+                            <span class="small text-muted" style="font-size: 0.74rem;">Chọn nhanh mẫu lý do</span>
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label small fw-semibold text-muted mb-1" asp-for="GioDeXuatRa">
-                                Giờ ra đề xuất
-                            </label>
-                            <input asp-for="GioDeXuatRa" type="datetime-local" class="form-control rounded-3" />
-                            <span asp-validation-for="GioDeXuatRa" class="text-danger small"></span>
-                            <div class="form-text">Để trống nếu chỉ cần điều chỉnh giờ vào.</div>
+                        <div class="d-flex flex-wrap gap-1 mb-2" id="reasonSuggestionChips">
+                            <button type="button" class="att-reason-chip reason-chip" data-reason="Quên quẹt thẻ ra">
+                                <i class="bi bi-clock-history text-primary" aria-hidden="true"></i>Quên quẹt thẻ ra
+                            </button>
+                            <button type="button" class="att-reason-chip reason-chip" data-reason="Quên quẹt thẻ vào">
+                                <i class="bi bi-box-arrow-in-right text-primary" aria-hidden="true"></i>Quên quẹt thẻ vào
+                            </button>
+                            <button type="button" class="att-reason-chip reason-chip" data-reason="Máy vân tay lỗi">
+                                <i class="bi bi-fingerprint text-danger" aria-hidden="true"></i>Máy vân tay lỗi
+                            </button>
+                            <button type="button" class="att-reason-chip reason-chip" data-reason="Tăng ca theo lệnh điều phối">
+                                <i class="bi bi-lightning-charge-fill text-warning" aria-hidden="true"></i>Tăng ca theo lệnh
+                            </button>
+                            <button type="button" class="att-reason-chip reason-chip" data-reason="Đi công tác / Sự kiện ngoài">
+                                <i class="bi bi-briefcase-fill text-success" aria-hidden="true"></i>Đi công tác ngoài
+                            </button>
+                            <button type="button" class="att-reason-chip reason-chip" data-reason="Vào ca khẩn cấp bàn giao đột xuất">
+                                <i class="bi bi-shield-exclamation text-info" aria-hidden="true"></i>Vào ca khẩn cấp
+                            </button>
                         </div>
-
-                        <div class="col-12">
-                            <div class="d-flex align-items-center justify-content-between mb-1">
-                                <label class="form-label small fw-semibold text-muted mb-0" asp-for="LyDo">
-                                    Lý do giải trình <span class="text-danger">*</span>
-                                </label>
-                                <span class="small text-muted" style="font-size: 0.75rem;">Gợi ý chọn nhanh:</span>
-                            </div>
-                            <div class="d-flex flex-wrap gap-1 mb-2" id="reasonSuggestionChips">
-                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-0.5 reason-chip" style="font-size: 0.78rem;" data-reason="Quên quẹt thẻ ra">
-                                    <i class="bi bi-clock-history me-1 text-primary"></i>Quên quẹt thẻ ra
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-0.5 reason-chip" style="font-size: 0.78rem;" data-reason="Quên quẹt thẻ vào">
-                                    <i class="bi bi-box-arrow-in-right me-1 text-primary"></i>Quên quẹt thẻ vào
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-0.5 reason-chip" style="font-size: 0.78rem;" data-reason="Máy vân tay lỗi">
-                                    <i class="bi bi-fingerprint me-1 text-danger"></i>Máy vân tay lỗi
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-0.5 reason-chip" style="font-size: 0.78rem;" data-reason="Tăng ca theo lệnh điều phối">
-                                    <i class="bi bi-lightning-charge-fill me-1 text-warning"></i>Tăng ca theo lệnh
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-0.5 reason-chip" style="font-size: 0.78rem;" data-reason="Đi công tác / Sự kiện ngoài">
-                                    <i class="bi bi-briefcase-fill me-1 text-success"></i>Đi công tác ngoài
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-0.5 reason-chip" style="font-size: 0.78rem;" data-reason="Vào ca khẩn cấp bàn giao đột xuất">
-                                    <i class="bi bi-shield-exclamation me-1 text-info"></i>Vào ca khẩn cấp
-                                </button>
-                            </div>
-                            <textarea asp-for="LyDo" id="lyDoInput" class="form-control rounded-3" rows="4" maxlength="500"
-                                      placeholder="Chọn gợi ý trên hoặc tự nhập lý do (ví dụ: quên quẹt thẻ ra lúc 22:05 do bàn giao ca đột xuất, có xác nhận của tổ trưởng…)"></textarea>
-                            <span asp-validation-for="LyDo" class="text-danger small"></span>
-                        </div>
-
-                        <div class="col-12">
-                            <label class="form-label small fw-semibold text-muted mb-1" asp-for="MinhChung">
-                                Minh chứng (tuỳ chọn)
-                            </label>
-                            <input asp-for="MinhChung" class="form-control rounded-3" maxlength="500"
-                                   placeholder="Mã biên bản giao ca, số điện thoại tổ trưởng, đường dẫn ảnh…" />
-                            <span asp-validation-for="MinhChung" class="text-danger small"></span>
-                        </div>
+                        <textarea asp-for="LyDo" id="lyDoInput" class="form-control rounded-3" rows="4" maxlength="500"
+                                  placeholder="Chọn gợi ý trên hoặc nhập chi tiết lý do giải trình..."></textarea>
+                        <span asp-validation-for="LyDo" class="text-danger small"></span>
                     </div>
 
-                    <div class="alert alert-light border rounded-3 mt-4 mb-0 small text-muted">
-                        <i class="bi bi-diagram-3 text-primary me-1"></i>
-                        Hồ sơ đi qua <b>hai cấp</b>: Quản lý bộ phận xác minh có mặt, rồi Phòng HR xác nhận.
-                        Chỉ khi HR xác nhận thì giờ công và phút trễ/về sớm mới được ghi lại — mọi thay đổi
-                        đều lưu vào nhật ký quản trị.
+                    <div class="col-12">
+                        <label class="att-field-label mb-1 d-block" asp-for="MinhChung">Minh chứng (tùy chọn)</label>
+                        <input asp-for="MinhChung" class="att-control" maxlength="500"
+                               placeholder="Mã biên bản giao ca, xác nhận tổ trưởng, liên kết ảnh minh chứng..." />
+                        <span asp-validation-for="MinhChung" class="text-danger small"></span>
                     </div>
+                </div>
 
-                    <div class="d-flex justify-content-end gap-2 mt-4">
-                        <a asp-action="Index" class="btn btn-outline-secondary rounded-pill px-4">Huỷ</a>
-                        <button type="submit" class="btn btn-hotel-primary rounded-pill px-4 fw-bold">
-                            <i class="bi bi-send me-1"></i>Gửi giải trình
-                        </button>
-                    </div>
-                </form>
-            }
-        </div>
+                <div class="att-note-chip att-note-chip--manager mt-4">
+                    <i class="bi bi-diagram-3 text-primary flex-shrink-0 mt-1" aria-hidden="true"></i>
+                    <span>
+                        Hồ sơ đi qua <strong>hai cấp</strong>: Quản lý bộ phận xác minh hiện trường (Cấp 1), sau đó Phòng Nhân sự thẩm định quy chế và chốt công (Cấp 2). Chỉ khi HR xác nhận thì giờ công, phút đi trễ, về sớm, giờ OT và phiếu lương nháp mới được cập nhật; toàn bộ thay đổi được lưu vào nhật ký quản trị.
+                    </span>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a asp-action="Index" class="att-btn-ghost">Huỷ</a>
+                    <button type="submit" class="att-btn-primary">
+                        <i class="bi bi-send" aria-hidden="true"></i>
+                        <span>Gửi giải trình</span>
+                    </button>
+                </div>
+            </form>
+        }
     </div>
 </div>
 
 @section Scripts {
     <script>
-        // Đổi ca đang chọn thì nạp lại hai ô "giờ đang ghi nhận" tại chỗ, không
-        // tải lại trang — người lập cần thấy mốc cũ trước khi đề xuất mốc mới.
         (function () {
             const select = document.getElementById('shiftSelect');
             if (select) {
@@ -161,13 +152,14 @@
                 });
             }
 
-            // Gợi ý lý do giải trình chọn nhanh
             const chips = document.querySelectorAll('.reason-chip');
             const lyDoInput = document.getElementById('lyDoInput');
             if (chips && lyDoInput) {
                 chips.forEach(chip => {
                     chip.addEventListener('click', function () {
                         const reason = this.getAttribute('data-reason');
+                        chips.forEach(c => c.classList.remove('is-selected'));
+                        this.classList.add('is-selected');
                         if (reason) {
                             lyDoInput.value = reason;
                             lyDoInput.focus();

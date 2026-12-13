@@ -1,242 +1,288 @@
 @model OvertimeHotel.HRM.WebAdmin.Models.GiaiTrinhIndexViewModel
+@{
+    static (string Css, string Icon) ResolveShiftStyle(string tenCa)
+    {
+        var lower = (tenCa ?? string.Empty).ToLowerInvariant();
+        if (lower.Contains("đêm") || lower.Contains("night"))
+            return ("att-shift-chip--night", "bi-moon-stars-fill");
+        if (lower.Contains("hành chính") || lower.Contains("office"))
+            return ("att-shift-chip--office", "bi-briefcase-fill");
+        if (lower.Contains("chiều") || lower.Contains("afternoon"))
+            return ("att-shift-chip--afternoon", "bi-sunset-fill");
+        return ("att-shift-chip--morning", "bi-sunrise-fill");
+    }
+
+    static string ShortTime(string? fullDisplay, DateOnly shiftDate)
+    {
+        if (string.IsNullOrWhiteSpace(fullDisplay)) return "chưa quẹt";
+        var parts = fullDisplay.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 2)
+        {
+            if (parts[1] == shiftDate.ToString("dd/MM/yyyy"))
+                return parts[0];
+            var dm = parts[1].Length >= 5 ? parts[1][..5] : parts[1];
+            return $"{parts[0]} {dm}";
+        }
+        return fullDisplay;
+    }
+
+    static string ShortProposed(DateTimeOffset? value, DateOnly shiftDate)
+    {
+        if (!value.HasValue) return "giữ nguyên";
+        var local = value.Value.ToOffset(TimeSpan.FromHours(7));
+        return DateOnly.FromDateTime(local.DateTime) == shiftDate
+            ? local.ToString("HH:mm")
+            : local.ToString("HH:mm dd/MM");
+    }
+}
+
+<div id="giaiTrinhPartialMeta" class="d-none"
+     data-cho-quan-ly="@Model.ChoQuanLy"
+     data-cho-hr="@Model.ChoHr"
+     data-da-duyet="@Model.DaDuyet"
+     data-tu-choi="@Model.TuChoi"
+     data-da-huy="@Model.DaHuy"
+     data-tong="@Model.TongGiaiTrinh"
+     data-su-kien="@Model.SoLuongSuKien"
+     data-ca-thuong="@Model.SoLuongCaThuong"></div>
 
 @if (Model.Items.Count == 0)
 {
-    <div class="text-center py-5 text-muted">
-        <div class="mb-3">
-            <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-light border p-3" style="width: 72px; height: 72px;">
-                <i class="bi bi-journal-text text-secondary" style="font-size: 2rem; opacity: 0.5;"></i>
-            </span>
+    <div class="att-empty">
+        <div class="att-empty-icon">
+            <i class="bi bi-journal-text" aria-hidden="true"></i>
         </div>
-        <div class="fw-bold text-dark fs-6">Chưa có giải trình nào khớp bộ lọc</div>
-        <div class="small text-muted mt-1 max-w-md mx-auto">
-            Nhân viên gửi giải trình từ ứng dụng di động khi có sự cố quẹt thẻ trong ca làm việc hoặc sự kiện.
+        <div class="att-empty-title">Chưa có giải trình nào khớp bộ lọc</div>
+        <div class="att-empty-sub">
+            Nhân viên gửi giải trình từ ứng dụng di động khi phát sinh sự cố quẹt thẻ trong ca trực hoặc sự kiện.
         </div>
     </div>
 }
 else
 {
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
-            <thead class="table-light">
+        <table class="att-table">
+            <thead>
                 <tr>
-                    <th style="width: 75px;" class="text-center">Mã</th>
-                    <th style="min-width: 170px;">Bối cảnh & Nhân sự</th>
-                    <th style="min-width: 190px;">Đối chiếu giờ vào / ra</th>
-                    <th style="min-width: 190px;">Lý do & Minh chứng</th>
-                    <th style="min-width: 250px;">Quy trình duyệt 2 cấp</th>
-                    <th style="width: 160px;" class="text-end">Thao tác</th>
+                    <th class="text-center" style="width: 64px;">Mã</th>
+                    <th style="min-width: 175px;">Nhân sự &amp; Bối cảnh</th>
+                    <th style="min-width: 196px;">Đối chiếu giờ vào / ra</th>
+                    <th style="min-width: 170px;">Lý do &amp; Minh chứng</th>
+                    <th style="min-width: 220px;">Quy trình duyệt 2 cấp</th>
+                    <th class="att-col-actions">Thao tác</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var item in Model.Items)
                 {
+                    var (shiftCss, shiftIcon) = ResolveShiftStyle(item.TenCa);
+
                     <tr data-giai-trinh-row="@item.MaGiaiTrinh">
                         <td class="text-center align-top pt-3">
-                            <span class="font-monospace fw-bold text-primary">#@item.MaGiaiTrinh</span>
+                            <div class="font-monospace fw-bold text-primary">#@item.MaGiaiTrinh</div>
                             <div class="mt-1">
                                 @if (item.LaSuKien)
                                 {
-                                    <span class="badge bg-purple-subtle text-purple border border-purple-subtle rounded-pill px-2 py-0.5" style="font-size: 0.68rem;" title="Sự cố trong sự kiện theo giờ">
-                                        <i class="bi bi-stars me-0.5"></i>Sự kiện
+                                    <span class="att-kpi-pill att-kpi-pill--indigo" title="Sự cố trong sự kiện theo giờ">
+                                        <i class="bi bi-stars" aria-hidden="true"></i>Sự kiện
                                     </span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-light text-secondary border rounded-pill px-2 py-0.5" style="font-size: 0.68rem;" title="Sự cố trong ca thường 24/7">
-                                        <i class="bi bi-clock-history me-0.5"></i>Ca 24/7
+                                    <span class="att-tag att-tag--method" title="Sự cố trong ca làm việc 24/7">
+                                        Ca 24/7
                                     </span>
                                 }
                             </div>
                         </td>
                         <td class="align-top pt-3">
-                            <div class="fw-bold text-dark">@item.TenNhanVien</div>
-                            <div class="text-muted" style="font-size: 0.75rem;">
-                                <span class="font-monospace fw-semibold">@item.MaNhanVienFormat</span> · @item.TenPhongBan
+                            <div class="att-person-name">@item.TenNhanVien</div>
+                            <div class="att-person-meta mb-2">
+                                <span class="att-code-chip">@item.MaNhanVienFormat</span>
+                                <span>@item.TenPhongBan</span>
                             </div>
 
                             @if (item.LaSuKien)
                             {
-                                <div class="p-2 rounded-3 bg-purple-subtle bg-opacity-25 border border-purple-subtle mt-2" style="font-size: 0.75rem;">
-                                    <div class="fw-semibold text-purple text-truncate" title="@item.TenSuKien">
-                                        <i class="bi bi-calendar-event me-1"></i>@item.TenSuKien
+                                <div class="p-2 rounded-3" style="background: #eef2ff; border: 1px solid #c7d2fe; font-size: 0.74rem;">
+                                    <div class="fw-semibold text-truncate" style="color: #4338ca; max-width: 220px;" title="@item.TenSuKien">
+                                        <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>@item.TenSuKien
                                     </div>
-                                    <div class="text-muted mt-0.5">
-                                        <span class="badge bg-white text-purple border border-purple-subtle px-1.5 py-0.5">@item.VaiTroSuKien</span>
-                                        <span class="ms-1">@item.NgayLamViec.ToString("dd/MM/yyyy")</span>
+                                    <div class="text-muted mt-1">
+                                        <span class="badge bg-white border" style="color: #4338ca; border-color: #c7d2fe !important;">@item.VaiTroSuKien</span>
+                                        <span class="ms-1 font-monospace">@item.NgayLamViec.ToString("dd/MM/yyyy")</span>
                                     </div>
                                 </div>
                             }
                             else
                             {
-                                <div class="mt-2 text-muted" style="font-size: 0.75rem;">
-                                    <span class="badge bg-light text-dark border px-2 py-0.5"><i class="bi bi-calendar3 me-1"></i>@item.TenCa</span>
-                                    <div class="mt-1 text-muted">@item.NgayLamViec.ToString("dd/MM/yyyy") (@item.GioCa)</div>
+                                <div>
+                                    <span class="att-shift-chip @shiftCss">
+                                        <i class="bi @shiftIcon" aria-hidden="true"></i>@item.TenCa
+                                    </span>
+                                    <div class="att-shift-schedule">
+                                        <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>@item.NgayLamViec.ToString("dd/MM/yyyy") &bull; @item.GioCa
+                                    </div>
                                 </div>
                             }
                         </td>
                         <td class="align-top pt-3">
-                            <div class="p-2 rounded-3 bg-light border" style="font-size: 0.78rem;">
-                                <div class="d-flex align-items-center justify-content-between mb-1 pb-1 border-bottom border-light-subtle">
-                                    <span class="text-muted small">Check-in:</span>
-                                    <div>
-                                        <span class="text-secondary text-decoration-line-through me-1">@(item.GioVaoHienTai ?? "chưa quẹt")</span>
-                                        <i class="bi bi-arrow-right text-warning small"></i>
-                                        <span class="fw-bold text-primary ms-1">@(item.GioDeXuatVao.HasValue ? item.GioDeXuatVaoDisplay : "—")</span>
-                                    </div>
+                            <div class="att-time-diff">
+                                <div class="att-time-diff-row">
+                                    <span class="att-time-diff-label">Giờ vào</span>
+                                    <span class="att-time-diff-val">
+                                        <span class="att-time-old">@ShortTime(item.GioVaoHienTai, item.NgayLamViec)</span>
+                                        <i class="bi bi-arrow-right text-warning" aria-hidden="true"></i>
+                                        @if (item.GioDeXuatVao.HasValue)
+                                        {
+                                            <span class="att-time-new">@ShortProposed(item.GioDeXuatVao, item.NgayLamViec)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="att-time-unchanged">giữ nguyên</span>
+                                        }
+                                    </span>
                                 </div>
-                                <div class="d-flex align-items-center justify-content-between">
-                                    <span class="text-muted small">Check-out:</span>
-                                    <div>
-                                        <span class="text-secondary text-decoration-line-through me-1">@(item.GioRaHienTai ?? "chưa quẹt")</span>
-                                        <i class="bi bi-arrow-right text-warning small"></i>
-                                        <span class="fw-bold text-primary ms-1">@(item.GioDeXuatRa.HasValue ? item.GioDeXuatRaDisplay : "—")</span>
-                                    </div>
+                                <div class="att-time-diff-row">
+                                    <span class="att-time-diff-label">Giờ ra</span>
+                                    <span class="att-time-diff-val">
+                                        <span class="att-time-old">@ShortTime(item.GioRaHienTai, item.NgayLamViec)</span>
+                                        <i class="bi bi-arrow-right text-warning" aria-hidden="true"></i>
+                                        @if (item.GioDeXuatRa.HasValue)
+                                        {
+                                            <span class="att-time-new">@ShortProposed(item.GioDeXuatRa, item.NgayLamViec)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="att-time-unchanged">giữ nguyên</span>
+                                        }
+                                    </span>
                                 </div>
                             </div>
-                            <div class="text-muted mt-1" style="font-size: 0.72rem;">
-                                <i class="bi bi-send me-1"></i>Gửi lúc: @item.NgayGui.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy")
+                            <div class="text-muted mt-1 font-monospace" style="font-size: 0.71rem;">
+                                <i class="bi bi-send me-1" aria-hidden="true"></i>Gửi @item.NgayGui.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm · dd/MM/yyyy")
                             </div>
                         </td>
                         <td class="align-top pt-3">
-                            <div class="text-dark fw-normal" style="font-size: 0.82rem; line-height: 1.4;">
-                                @item.LyDo
-                            </div>
+                            <div class="text-dark" style="font-size: 0.82rem; line-height: 1.44;">@item.LyDo</div>
                             @if (!string.IsNullOrWhiteSpace(item.MinhChung))
                             {
-                                <div class="mt-2 p-1.5 px-2 bg-light rounded-2 border text-muted" style="font-size: 0.74rem;">
-                                    <i class="bi bi-paperclip me-1 text-primary"></i><span class="text-break">@item.MinhChung</span>
+                                <div class="att-evidence-chip">
+                                    <i class="bi bi-paperclip text-primary flex-shrink-0 mt-1" aria-hidden="true"></i>
+                                    <span class="text-break">@item.MinhChung</span>
                                 </div>
                             }
                         </td>
                         <td class="align-top pt-3">
-                            <div class="timeline-stepper p-2 rounded-3 bg-white border shadow-xs" style="font-size: 0.76rem;">
+                            <div class="att-stepper">
                                 <!-- CẤP 1: QUẢN LÝ BỘ PHẬN -->
-                                <div class="d-flex align-items-start gap-2 mb-1.5">
+                                <div class="att-step">
                                     @if (item.ChoQuanLy)
                                     {
-                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-circle p-1" style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;">
-                                            <i class="bi bi-hourglass-split"></i>
-                                        </span>
-                                        <div>
-                                            <div class="fw-bold text-warning-emphasis">Cấp 1: Chờ Quản lý xác minh</div>
-                                            <div class="text-muted small">Kiểm tra thực tế hiện trường ca / sự kiện</div>
+                                        <span class="att-step-dot att-step-dot--wait"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
+                                        <div class="att-step-body">
+                                            <div class="att-step-title text-warning-emphasis">Cấp 1: Chờ Quản lý xác minh</div>
+                                            <div class="att-step-sub">Kiểm tra thực tế hiện trường ca / sự kiện</div>
                                         </div>
                                     }
                                     else if (!string.IsNullOrWhiteSpace(item.TenQuanLyXacMinh))
                                     {
                                         var isRejectedByManager = item.TrangThai == "TU_CHOI" && string.IsNullOrWhiteSpace(item.TenHrXacNhan);
-                                        <span class="badge @(isRejectedByManager ? "bg-danger-subtle text-danger border-danger-subtle" : "bg-success-subtle text-success border-success-subtle") border rounded-circle p-1" style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;">
-                                            <i class="bi @(isRejectedByManager ? "bi-x-lg" : "bi-check-lg")"></i>
+                                        <span class="att-step-dot @(isRejectedByManager ? "att-step-dot--reject" : "att-step-dot--done")">
+                                            <i class="bi @(isRejectedByManager ? "bi-x-lg" : "bi-check-lg")" aria-hidden="true"></i>
                                         </span>
-                                        <div>
-                                            <div class="fw-bold @(isRejectedByManager ? "text-danger" : "text-success")">
+                                        <div class="att-step-body">
+                                            <div class="att-step-title @(isRejectedByManager ? "text-danger" : "text-success")">
                                                 Cấp 1: @(isRejectedByManager ? "Quản lý từ chối" : "Quản lý đã xác minh")
                                             </div>
-                                            <div class="text-dark small">
-                                                <i class="bi bi-person-check me-1"></i>@item.TenQuanLyXacMinh
+                                            <div class="att-step-sub">
+                                                <span class="text-dark fw-semibold">@item.TenQuanLyXacMinh</span>
                                                 @if (item.NgayQuanLyXacMinh.HasValue)
                                                 {
-                                                    <span class="text-muted">· @item.NgayQuanLyXacMinh.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM HH:mm")</span>
+                                                    <span class="font-monospace"> &bull; @item.NgayQuanLyXacMinh.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM HH:mm")</span>
                                                 }
                                             </div>
                                             @if (!string.IsNullOrWhiteSpace(item.YKienQuanLy))
                                             {
-                                                <div class="text-muted fst-italic small bg-light p-1 rounded mt-0.5">“@item.YKienQuanLy”</div>
+                                                <div class="att-step-quote">“@item.YKienQuanLy”</div>
                                             }
                                         </div>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-light text-secondary border rounded-circle p-1" style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;">
-                                            <i class="bi bi-dash"></i>
-                                        </span>
-                                        <div>
-                                            <div class="text-muted">Cấp 1: Bỏ qua / Trực tiếp</div>
+                                        <span class="att-step-dot att-step-dot--idle"><i class="bi bi-dash" aria-hidden="true"></i></span>
+                                        <div class="att-step-body">
+                                            <div class="att-step-title text-muted">Cấp 1: Không ghi nhận</div>
                                         </div>
                                     }
                                 </div>
 
-                                <div class="ms-2 ps-1 border-start border-2 border-secondary-subtle" style="height: 10px; margin-top: -4px; margin-bottom: 2px;"></div>
-
                                 <!-- CẤP 2: PHÒNG NHÂN SỰ -->
-                                <div class="d-flex align-items-start gap-2">
+                                <div class="att-step">
                                     @if (item.ChoQuanLy)
                                     {
-                                        <span class="badge bg-light text-muted border rounded-circle p-1" style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;">
-                                            <i class="bi bi-circle"></i>
-                                        </span>
-                                        <div>
-                                            <div class="text-muted">Cấp 2: Chờ Quản lý xác minh xong</div>
-                                            <div class="text-muted small">Thẩm định quy chế & ghi đè bảng công</div>
+                                        <span class="att-step-dot att-step-dot--idle"><i class="bi bi-circle" aria-hidden="true"></i></span>
+                                        <div class="att-step-body">
+                                            <div class="att-step-title text-muted">Cấp 2: Chờ Quản lý xong</div>
+                                            <div class="att-step-sub">Thẩm định quy chế &amp; ghi nhận bảng công</div>
                                         </div>
                                     }
                                     else if (item.ChoHr)
                                     {
-                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-circle p-1" style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;">
-                                            <i class="bi bi-hourglass-top"></i>
-                                        </span>
-                                        <div>
-                                            <div class="fw-bold text-info-emphasis">Cấp 2: Chờ HR phê duyệt</div>
-                                            <div class="text-muted small">Thẩm định quy chế & đối soát kỳ lương</div>
+                                        <span class="att-step-dot att-step-dot--hr"><i class="bi bi-hourglass-top" aria-hidden="true"></i></span>
+                                        <div class="att-step-body">
+                                            <div class="att-step-title text-primary">Cấp 2: Chờ HR phê duyệt</div>
+                                            <div class="att-step-sub">Thẩm định quy chế &amp; đối soát kỳ lương</div>
                                         </div>
                                     }
                                     else if (item.TrangThai == "DA_DUYET")
                                     {
-                                        <span class="badge bg-hotel-primary text-white rounded-circle p-1" style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;">
-                                            <i class="bi bi-patch-check-fill"></i>
-                                        </span>
-                                        <div>
-                                            <div class="fw-bold text-hotel-primary">Cấp 2: HR đã duyệt & Cập nhật công</div>
-                                            <div class="text-dark small">
-                                                <i class="bi bi-shield-check me-1"></i>@item.TenHrXacNhan
+                                        <span class="att-step-dot att-step-dot--final"><i class="bi bi-patch-check-fill" aria-hidden="true"></i></span>
+                                        <div class="att-step-body">
+                                            <div class="att-step-title text-primary">Cấp 2: HR đã duyệt &amp; Chốt công</div>
+                                            <div class="att-step-sub">
+                                                <span class="text-dark fw-semibold">@item.TenHrXacNhan</span>
                                                 @if (item.NgayHrXacNhan.HasValue)
                                                 {
-                                                    <span class="text-muted">· @item.NgayHrXacNhan.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM HH:mm")</span>
+                                                    <span class="font-monospace"> &bull; @item.NgayHrXacNhan.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM HH:mm")</span>
                                                 }
                                             </div>
                                             @if (!string.IsNullOrWhiteSpace(item.YKienHr))
                                             {
-                                                <div class="text-muted fst-italic small bg-light p-1 rounded mt-0.5">“@item.YKienHr”</div>
+                                                <div class="att-step-quote">“@item.YKienHr”</div>
                                             }
                                         </div>
                                     }
                                     else if (item.TrangThai == "TU_CHOI" && !string.IsNullOrWhiteSpace(item.TenHrXacNhan))
                                     {
-                                        <span class="badge bg-danger-subtle text-danger border-danger-subtle border rounded-circle p-1" style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;">
-                                            <i class="bi bi-x-lg"></i>
-                                        </span>
-                                        <div>
-                                            <div class="fw-bold text-danger">Cấp 2: HR từ chối hồ sơ</div>
-                                            <div class="text-dark small">
-                                                <i class="bi bi-shield-x me-1"></i>@item.TenHrXacNhan
+                                        <span class="att-step-dot att-step-dot--reject"><i class="bi bi-x-lg" aria-hidden="true"></i></span>
+                                        <div class="att-step-body">
+                                            <div class="att-step-title text-danger">Cấp 2: HR từ chối hồ sơ</div>
+                                            <div class="att-step-sub">
+                                                <span class="text-dark fw-semibold">@item.TenHrXacNhan</span>
                                                 @if (item.NgayHrXacNhan.HasValue)
                                                 {
-                                                    <span class="text-muted">· @item.NgayHrXacNhan.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM HH:mm")</span>
+                                                    <span class="font-monospace"> &bull; @item.NgayHrXacNhan.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM HH:mm")</span>
                                                 }
                                             </div>
                                             @if (!string.IsNullOrWhiteSpace(item.YKienHr))
                                             {
-                                                <div class="text-muted fst-italic small bg-light p-1 rounded mt-0.5">“@item.YKienHr”</div>
+                                                <div class="att-step-quote">“@item.YKienHr”</div>
                                             }
                                         </div>
                                     }
                                     else if (item.TrangThai == "DA_HUY")
                                     {
-                                        <span class="badge bg-secondary-subtle text-secondary rounded-circle p-1" style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;">
-                                            <i class="bi bi-slash-circle"></i>
-                                        </span>
-                                        <div>
-                                            <div class="text-secondary fw-semibold">Đã rút bởi nhân viên</div>
+                                        <span class="att-step-dot att-step-dot--idle"><i class="bi bi-slash-circle" aria-hidden="true"></i></span>
+                                        <div class="att-step-body">
+                                            <div class="att-step-title text-secondary">Nhân viên đã rút hồ sơ</div>
                                         </div>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-light text-muted border rounded-circle p-1" style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;">
-                                            <i class="bi bi-dash"></i>
-                                        </span>
-                                        <div>
-                                            <div class="text-muted">Chưa xử lý</div>
+                                        <span class="att-step-dot att-step-dot--idle"><i class="bi bi-dash" aria-hidden="true"></i></span>
+                                        <div class="att-step-body">
+                                            <div class="att-step-title text-muted">Chưa chuyển bước</div>
                                         </div>
                                     }
                                 </div>
@@ -244,105 +290,117 @@ else
 
                             @if (item.KyLuongDaKhoa)
                             {
-                                <div class="mt-1">
-                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-0.5" style="font-size: 0.7rem;">
-                                        <i class="bi bi-lock-fill me-1"></i>Kỳ lương đã khóa sổ
+                                <div class="mt-2">
+                                    <span class="att-status att-status--danger" style="font-size: 0.69rem; padding: 0.16rem 0.55rem;">
+                                        <i class="bi bi-lock-fill" aria-hidden="true"></i>Kỳ lương đã khóa sổ
                                     </span>
                                 </div>
                             }
                         </td>
-                        <td class="text-end align-top pt-3">
-                            @if (item.ChoQuanLy && Model.CoQuyenQuanLy)
-                            {
-                                <div class="d-flex flex-column gap-1.5">
-                                    <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold shadow-xs"
+                        <td class="att-col-actions align-top pt-3">
+                            @{
+                                var laCuaMinh = Model.CurrentEmployeeId.HasValue && Model.CurrentEmployeeId.Value == item.MaNhanVien;
+                                var coTheXacMinhC1 = item.ChoQuanLy && !laCuaMinh && (Model.CoQuyenQuanLy || (Model.CoQuyenHr && item.LaTruongBoPhan));
+                                var coTheDuyetC2 = item.ChoHr && !laCuaMinh && Model.CoQuyenHr;
+                            }
+                            <div class="att-action-stack">
+                                <button type="button" class="att-row-btn att-row-btn--outline"
+                                        data-giai-trinh-detail="@item.MaGiaiTrinh"
+                                        title="Xem chi tiết ca trực, sự kiện gắn kèm và lịch sử 2 cấp">
+                                    <i class="bi bi-eye" aria-hidden="true"></i>
+                                    <span>Chi tiết</span>
+                                </button>
+                                @if (coTheXacMinhC1)
+                                {
+                                    <button type="button" class="att-row-btn att-row-btn--approve"
                                             data-giai-trinh-verify="@item.MaGiaiTrinh"
                                             data-giai-trinh-label="#@item.MaGiaiTrinh"
                                             data-giai-trinh-staff="@item.TenNhanVien"
                                             data-giai-trinh-context="@(item.LaSuKien ? $"Sự kiện: {item.TenSuKien}" : $"Ca: {item.TenCa}")">
-                                        <i class="bi bi-check2-circle me-1"></i>Xác minh (C1)
+                                        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                                        <span>Xác minh (C1)</span>
                                     </button>
-                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold"
+                                    <button type="button" class="att-row-btn att-row-btn--danger"
                                             data-giai-trinh-reject="@item.MaGiaiTrinh"
                                             data-giai-trinh-label="#@item.MaGiaiTrinh"
+                                            data-giai-trinh-staff="@item.TenNhanVien"
                                             data-giai-trinh-level="ManagerVerify">
-                                        <i class="bi bi-x-lg me-1"></i>Từ chối
+                                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                        <span>Từ chối</span>
                                     </button>
-                                </div>
-                            }
-                            else if (item.ChoHr && Model.CoQuyenHr)
-                            {
-                                @if (item.KyLuongDaKhoa)
+                                }
+                                else if (coTheDuyetC2)
                                 {
-                                    <div class="d-flex flex-column gap-1.5">
-                                        <button type="button" class="btn btn-sm btn-warning text-dark rounded-pill px-3 fw-semibold shadow-xs"
+                                    @if (item.KyLuongDaKhoa)
+                                    {
+                                        <button type="button" class="att-row-btn att-row-btn--warn"
                                                 data-giai-trinh-confirm="@item.MaGiaiTrinh"
                                                 data-giai-trinh-label="#@item.MaGiaiTrinh"
                                                 data-giai-trinh-staff="@item.TenNhanVien"
                                                 data-giai-trinh-context="@(item.LaSuKien ? $"Sự kiện: {item.TenSuKien}" : $"Ca: {item.TenCa}")"
                                                 data-giai-trinh-locked="true"
-                                                title="Kỳ lương đã khóa sổ, số tiền chênh lệch sẽ được tự động kết chuyển truy lĩnh">
-                                            <i class="bi bi-arrow-repeat me-1"></i>Duyệt &amp; Truy lĩnh
+                                                title="Kỳ lương đã khóa sổ, chênh lệch sẽ tự động kết chuyển truy lĩnh">
+                                            <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                                            <span>Duyệt &amp; Truy lĩnh</span>
                                         </button>
-                                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold"
-                                                data-giai-trinh-reject="@item.MaGiaiTrinh"
-                                                data-giai-trinh-label="#@item.MaGiaiTrinh"
-                                                data-giai-trinh-level="HrConfirm">
-                                            <i class="bi bi-x-lg me-1"></i>Từ chối
-                                        </button>
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="d-flex flex-column gap-1.5">
-                                        <button type="button" class="btn btn-sm btn-hotel-primary rounded-pill px-3 fw-semibold shadow-xs"
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="att-row-btn att-row-btn--navy"
                                                 data-giai-trinh-confirm="@item.MaGiaiTrinh"
                                                 data-giai-trinh-label="#@item.MaGiaiTrinh"
                                                 data-giai-trinh-staff="@item.TenNhanVien"
                                                 data-giai-trinh-context="@(item.LaSuKien ? $"Sự kiện: {item.TenSuKien}" : $"Ca: {item.TenCa}")">
-                                            <i class="bi bi-check2-circle me-1"></i>HR Duyệt công (C2)
+                                            <i class="bi bi-patch-check-fill" aria-hidden="true"></i>
+                                            <span>Duyệt &amp; Chốt công</span>
                                         </button>
-                                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold"
-                                                data-giai-trinh-reject="@item.MaGiaiTrinh"
-                                                data-giai-trinh-label="#@item.MaGiaiTrinh"
-                                                data-giai-trinh-level="HrConfirm">
-                                            <i class="bi bi-x-lg me-1"></i>Từ chối
-                                        </button>
-                                    </div>
+                                    }
+                                    <button type="button" class="att-row-btn att-row-btn--danger"
+                                            data-giai-trinh-reject="@item.MaGiaiTrinh"
+                                            data-giai-trinh-label="#@item.MaGiaiTrinh"
+                                            data-giai-trinh-staff="@item.TenNhanVien"
+                                            data-giai-trinh-level="HrConfirm">
+                                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                        <span>Từ chối</span>
+                                    </button>
                                 }
-                            }
-                            else if (item.ChoQuanLy)
-                            {
-                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1 small">
-                                    <i class="bi bi-hourglass-split me-1"></i>Chờ QL duyệt
-                                </span>
-                            }
-                            else if (item.ChoHr)
-                            {
-                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-2.5 py-1 small">
-                                    <i class="bi bi-hourglass-top me-1"></i>Chờ HR duyệt
-                                </span>
-                            }
-                            else if (item.TrangThai == "DA_DUYET")
-                            {
-                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 small">
-                                    <i class="bi bi-check2-all me-1"></i>Đã chốt công
-                                </span>
-                            }
-                            else if (item.TrangThai == "TU_CHOI")
-                            {
-                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1 small">
-                                    <i class="bi bi-x-circle me-1"></i>Đã từ chối
-                                </span>
-                            }
-                            else if (item.TrangThai == "DA_HUY")
-                            {
-                                <span class="text-secondary small"><i class="bi bi-slash-circle me-1"></i>Đã rút</span>
-                            }
-                            else
-                            {
-                                <span class="text-muted small">—</span>
-                            }
+                                else if (laCuaMinh && (item.ChoQuanLy || item.ChoHr))
+                                {
+                                    <span class="att-status att-status--muted justify-content-center" title="Bạn không thể tự duyệt hồ sơ của chính mình">
+                                        Hồ sơ của bạn
+                                    </span>
+                                }
+                                else if (item.ChoQuanLy)
+                                {
+                                    <span class="att-status att-status--warning justify-content-center">
+                                        <i class="bi bi-hourglass-split" aria-hidden="true"></i>Chờ QL duyệt
+                                    </span>
+                                }
+                                else if (item.ChoHr)
+                                {
+                                    <span class="att-status att-status--info justify-content-center">
+                                        <i class="bi bi-hourglass-top" aria-hidden="true"></i>Chờ HR duyệt
+                                    </span>
+                                }
+                                else if (item.TrangThai == "DA_DUYET")
+                                {
+                                    <span class="att-status att-status--success justify-content-center">
+                                        <i class="bi bi-check2-all" aria-hidden="true"></i>Đã chốt công
+                                    </span>
+                                }
+                                else if (item.TrangThai == "TU_CHOI")
+                                {
+                                    <span class="att-status att-status--danger justify-content-center">
+                                        <i class="bi bi-x-circle" aria-hidden="true"></i>Đã từ chối
+                                    </span>
+                                }
+                                else if (item.TrangThai == "DA_HUY")
+                                {
+                                    <span class="att-status att-status--muted justify-content-center">
+                                        <i class="bi bi-slash-circle" aria-hidden="true"></i>Đã rút
+                                    </span>
+                                }
+                            </div>
                         </td>
                     </tr>
                 }
@@ -350,30 +408,37 @@ else
         </table>
     </div>
 
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-top">
-        <div class="text-muted" style="font-size: 0.78rem;">
-            Hiển thị @(((Model.PageNumber - 1) * Model.PageSize) + 1)–@(Math.Min(Model.PageNumber * Model.PageSize, Model.TotalFilteredItems))
-            trên @Model.TotalFilteredItems giải trình
+    <div class="att-table-footer">
+        <div>
+            Hiển thị <strong>@(((Model.PageNumber - 1) * Model.PageSize) + 1)</strong> –
+            <strong>@(Math.Min(Model.PageNumber * Model.PageSize, Model.TotalFilteredItems))</strong>
+            trên tổng số <strong>@Model.TotalFilteredItems</strong> giải trình
         </div>
-        <nav aria-label="Phân trang giải trình">
-            <ul class="pagination pagination-sm mb-0">
-                <li class="page-item @(Model.PageNumber <= 1 ? "disabled" : "")">
-                    <a class="page-link" href="#" data-giai-trinh-page="@(Model.PageNumber - 1)" aria-label="Trang trước">
-                        <i class="bi bi-chevron-left"></i>
-                    </a>
-                </li>
-                @for (var p = 1; p <= Model.TotalPages; p++)
-                {
-                    <li class="page-item @(p == Model.PageNumber ? "active" : "")">
-                        <a class="page-link" href="#" data-giai-trinh-page="@p">@p</a>
+        @if (Model.TotalPages > 1)
+        {
+            <nav aria-label="Phân trang giải trình">
+                <ul class="att-pagination">
+                    <li>
+                        <a class="att-page-btn @(Model.PageNumber <= 1 ? "is-disabled" : "")"
+                           href="#" data-giai-trinh-page="@(Model.PageNumber - 1)" aria-label="Trang trước">
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                        </a>
                     </li>
-                }
-                <li class="page-item @(Model.PageNumber >= Model.TotalPages ? "disabled" : "")">
-                    <a class="page-link" href="#" data-giai-trinh-page="@(Model.PageNumber + 1)" aria-label="Trang sau">
-                        <i class="bi bi-chevron-right"></i>
-                    </a>
-                </li>
-            </ul>
-        </nav>
+                    @for (var p = 1; p <= Model.TotalPages; p++)
+                    {
+                        <li>
+                            <a class="att-page-btn @(p == Model.PageNumber ? "is-active" : "")"
+                               href="#" data-giai-trinh-page="@p">@p</a>
+                        </li>
+                    }
+                    <li>
+                        <a class="att-page-btn @(Model.PageNumber >= Model.TotalPages ? "is-disabled" : "")"
+                           href="#" data-giai-trinh-page="@(Model.PageNumber + 1)" aria-label="Trang sau">
+                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        }
     </div>
 }

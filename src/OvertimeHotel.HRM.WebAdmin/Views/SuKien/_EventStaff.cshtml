@@ -5,7 +5,9 @@
     var item = Model.Event;
     var active = item.PhanCongs.Where(p => p.TrangThaiThamGia != "HUY_PHAN_CONG" && p.TrangThaiThamGia != "DA_HUY").ToList();
     var distinctEmployees = HotelEventRules.CountEffectiveStaff(item.PhanCongs);
-    var closed = item.TrangThai is "HOAN_THANH" or "HUY";
+    var nowStaffUtc = DateTimeOffset.UtcNow;
+    var staffingLocked = HotelEventRules.IsEventLockedForStaffing(item, nowStaffUtc);
+    var staffingLockReason = HotelEventRules.GetStaffingLockReason(item, nowStaffUtc);
     var summary = Model.StaffingSummary;
 
     // Lấy danh sách các phòng ban (chuẩn hóa theo sự kiện + các phòng ban có phân công)
@@ -64,9 +66,18 @@
         <h3 class="mb-0">@(Model.StaffLoadFailed ? "Danh sách nhân sự" : $"{distinctEmployees} nhân sự tham gia · {departments.Count(d => d.Assignments.Any(p => p.TrangThaiThamGia != "HUY_PHAN_CONG" && p.TrangThaiThamGia != "DA_HUY"))} phòng ban đã bố trí")</h3>
     </div>
     <div>
-        <a asp-controller="PhanCa" asp-action="Index" asp-route-week="@DateOnly.FromDateTime(HotelEventRules.Local(item.NgayBatDau)).ToString("yyyy-MM-dd")" class="event-secondary-button">
-            <i class="bi bi-calendar3" aria-hidden="true"></i> Mở Lịch làm việc
-        </a>
+        @if (staffingLocked)
+        {
+            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-3 py-2 fw-semibold" title="@staffingLockReason">
+                <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>Đã khóa phân công ca
+            </span>
+        }
+        else
+        {
+            <a asp-controller="PhanCa" asp-action="Index" asp-route-week="@DateOnly.FromDateTime(HotelEventRules.Local(item.NgayBatDau)).ToString("yyyy-MM-dd")" class="event-secondary-button">
+                <i class="bi bi-calendar3" aria-hidden="true"></i> Mở Lịch làm việc
+            </a>
+        }
     </div>
 </div>
 
@@ -81,22 +92,32 @@ else
 {
     @if (active.Count == 0)
     {
-        <div class="alert alert-info" role="status">
-            <strong>Chưa sắp xếp sự kiện.</strong>
-            <a asp-controller="PhanCa" asp-action="Index" asp-route-week="@DateOnly.FromDateTime(HotelEventRules.Local(item.NgayBatDau)).ToString("yyyy-MM-dd")">Bố trí ca bên Lịch làm việc</a>
+        <div class="alert @(staffingLocked ? "alert-secondary" : "alert-info")" role="status">
+            <strong>@(staffingLocked ? "Không có nhân sự tham gia." : "Chưa sắp xếp sự kiện.")</strong>
+            @if (staffingLocked)
+            {
+                <span> @staffingLockReason</span>
+            }
+            else
+            {
+                <a asp-controller="PhanCa" asp-action="Index" asp-route-week="@DateOnly.FromDateTime(HotelEventRules.Local(item.NgayBatDau)).ToString("yyyy-MM-dd")">Bố trí ca bên Lịch làm việc</a>
+            }
         </div>
     }
-    @if (!string.IsNullOrWhiteSpace(summary.SummaryText))
+    @if (!string.IsNullOrWhiteSpace(summary.SummaryText) || staffingLocked)
     {
-        <div class="alert @(closed || summary.IsFullyStaffed ? "alert-success" : "alert-warning") d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3" role="status">
+        <div class="alert @(staffingLocked ? "alert-secondary" : summary.IsFullyStaffed ? "alert-success" : "alert-warning") d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3" role="status">
             <div>
-                <i class="bi @(closed || summary.IsFullyStaffed ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill") me-2" aria-hidden="true"></i>
-                <strong>@(closed ? "Đã khóa nhân sự sự kiện" : summary.IsFullyStaffed ? "Đã bố trí đủ phòng ban" : "Kế hoạch nhân sự")</strong>:
-                @(closed ? "Dữ liệu sự kiện đã được khóa; giữ nguyên vai trò và phụ cấp đã ghi nhận." : summary.SummaryText)
+                <i class="bi @(staffingLocked ? "bi-lock-fill" : summary.IsFullyStaffed ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill") me-2" aria-hidden="true"></i>
+                <strong>@(staffingLocked ? "Đã khóa nhân sự sự kiện" : summary.IsFullyStaffed ? "Đã bố trí đủ phòng ban" : "Kế hoạch nhân sự")</strong>:
+                @(staffingLocked ? staffingLockReason : summary.SummaryText)
             </div>
-            <a asp-controller="PhanCa" asp-action="Index" asp-route-week="@DateOnly.FromDateTime(HotelEventRules.Local(item.NgayBatDau)).ToString("yyyy-MM-dd")" class="btn btn-sm btn-outline-dark">
-                <i class="bi bi-calendar3 me-1"></i> Điều phối trên Lịch làm việc
-            </a>
+            @if (!staffingLocked)
+            {
+                <a asp-controller="PhanCa" asp-action="Index" asp-route-week="@DateOnly.FromDateTime(HotelEventRules.Local(item.NgayBatDau)).ToString("yyyy-MM-dd")" class="btn btn-sm btn-outline-dark">
+                    <i class="bi bi-calendar3 me-1"></i> Điều phối trên Lịch làm việc
+                </a>
+            }
         </div>
     }
 
@@ -153,9 +174,18 @@ else
                         </div>
                     </div>
                     <div class="d-flex align-items-center gap-2">
-                        <a asp-controller="PhanCa" asp-action="Index" asp-route-week="@DateOnly.FromDateTime(HotelEventRules.Local(item.NgayBatDau)).ToString("yyyy-MM-dd")" class="btn btn-sm btn-outline-primary" title="Bố trí ca trong Lịch làm việc">
-                            <i class="bi bi-calendar-plus me-1"></i> Bố trí ca
-                        </a>
+                        @if (staffingLocked)
+                        {
+                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2.5 py-1 small" title="@staffingLockReason">
+                                <i class="bi bi-lock-fill me-1"></i>Đã khóa
+                            </span>
+                        }
+                        else
+                        {
+                            <a asp-controller="PhanCa" asp-action="Index" asp-route-week="@DateOnly.FromDateTime(HotelEventRules.Local(item.NgayBatDau)).ToString("yyyy-MM-dd")" class="btn btn-sm btn-outline-primary" title="Bố trí ca trong Lịch làm việc">
+                                <i class="bi bi-calendar-plus me-1"></i> Bố trí ca
+                            </a>
+                        }
                         <i class="bi bi-chevron-down event-department-chevron" aria-hidden="true"></i>
                     </div>
                 </summary>
@@ -225,9 +255,12 @@ else
                             <i class="bi bi-info-circle text-secondary"></i>
                             <span>Chưa có nhân sự nào từ bộ phận này được phân công vào sự kiện.</span>
                         </div>
-                        <a asp-controller="PhanCa" asp-action="Index" asp-route-week="@DateOnly.FromDateTime(HotelEventRules.Local(item.NgayBatDau)).ToString("yyyy-MM-dd")" class="btn btn-sm btn-outline-secondary">
-                            <i class="bi bi-calendar-plus me-1"></i> Bố trí ca
-                        </a>
+                        @if (!staffingLocked)
+                        {
+                            <a asp-controller="PhanCa" asp-action="Index" asp-route-week="@DateOnly.FromDateTime(HotelEventRules.Local(item.NgayBatDau)).ToString("yyyy-MM-dd")" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-calendar-plus me-1"></i> Bố trí ca
+                            </a>
+                        }
                     </div>
                 }
             </details>

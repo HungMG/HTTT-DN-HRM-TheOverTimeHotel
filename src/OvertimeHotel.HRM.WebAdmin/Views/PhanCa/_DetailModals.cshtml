@@ -1,0 +1,476 @@
+@model OvertimeHotel.HRM.WebAdmin.Models.PhanCaIndexViewModel
+<!-- MODAL: SỔ NHẬT KÝ CHẤM CÔNG & LỊCH CA CÁ NHÂN (MỞ NGAY KHI CLICK VÀO NHÂN VIÊN TRÊN MA TRẬN) -->
+<div class="modal fade" id="modalEmployeeSchedule" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden modal-luxury-card">
+            <div class="modal-header bg-white border-bottom py-3 px-4">
+                <div class="d-flex align-items-center gap-3">
+                    <div id="empModalAvatar" class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold shadow-sm"
+                         style="width: 44px; height: 44px; font-size: 1.1rem; background: #1e3a8a;">
+                        N
+                    </div>
+                    <div>
+                        <div class="text-uppercase small fw-bold" style="font-size: 0.72rem; letter-spacing: 0.8px; color: #b45309;">
+                            <i class="bi bi-journal-check me-1 text-warning"></i>Sổ Nhật Ký Chấm Công &amp; Lịch Trực Cá Nhân
+                        </div>
+                        <h3 class="modal-title h5 mb-0 font-serif fw-bold text-dark" id="empModalName">
+                            Họ Tên Nhân Viên
+                        </h3>
+                        <div class="small text-muted" id="empModalDeptRole">Phòng ban &bull; Chức vụ</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-4 bg-light bg-opacity-50">
+                <!-- BỘ CHỌN KHOẢNG THỜI GIAN NHANH -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="btn-group btn-group-sm rounded-pill p-0.5 bg-white border shadow-2xs" role="group" id="empJournalRangeGroup">
+                        <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold btn-primary emp-journal-range-btn"
+                                data-range="week" onclick="switchEmpJournalRange('week', this)">
+                            <i class="bi bi-calendar-week me-1"></i>Tuần đang xem (@Model.WeekStart.ToString("dd/MM") – @Model.WeekEnd.ToString("dd/MM"))
+                        </button>
+                        <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold btn-light emp-journal-range-btn"
+                                data-range="month" onclick="switchEmpJournalRange('month', this)">
+                            <i class="bi bi-calendar-month me-1"></i>Tháng này
+                        </button>
+                        <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold btn-light emp-journal-range-btn"
+                                data-range="30d" onclick="switchEmpJournalRange('30d', this)">
+                            <i class="bi bi-clock-history me-1"></i>30 ngày qua
+                        </button>
+                    </div>
+                    <span class="badge bg-white text-secondary border rounded-pill px-3 py-1.5 fw-semibold" id="empJournalRangeLabel" style="font-size: 0.74rem;">
+                        @Model.WeekStart.ToString("dd/MM/yyyy") – @Model.WeekEnd.ToString("dd/MM/yyyy")
+                    </span>
+                </div>
+
+                <!-- 6 THẺ KPI NHANH (BAO GỒM DỮ LIỆU TRỰC SỰ KIỆN) -->
+                <div class="row g-2 mb-3 text-center" id="empJournalKpiRow">
+                    <div class="col-6 col-md-2">
+                        <div class="p-2.5 rounded-3 bg-white border shadow-2xs h-100">
+                            <div class="small text-muted" style="font-size: 0.7rem;">Tổng ca phân</div>
+                            <div class="fw-bold text-dark fs-5 font-serif" id="empKpiTongCa">0</div>
+                            <div class="small fw-semibold d-none" style="font-size: 0.67rem; color: #0284c7;" id="empKpiDoiCaSub"></div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <div class="p-2.5 rounded-3 bg-white border shadow-2xs h-100">
+                            <div class="small text-muted" style="font-size: 0.7rem;">Đúng giờ</div>
+                            <div class="fw-bold text-success fs-5 font-serif" id="empKpiDungGio">0</div>
+                        </div>
+                    </div>
+                    <div class="col-4 col-md-2">
+                        <div class="p-2.5 rounded-3 bg-white border shadow-2xs h-100">
+                            <div class="small text-muted" style="font-size: 0.7rem;">Trễ / Sớm</div>
+                            <div class="fw-bold text-warning fs-5 font-serif" id="empKpiViPham">0</div>
+                        </div>
+                    </div>
+                    <div class="col-4 col-md-2">
+                        <div class="p-2.5 rounded-3 bg-white border shadow-2xs h-100">
+                            <div class="small text-muted" style="font-size: 0.7rem;">Vắng mặt</div>
+                            <div class="fw-bold text-danger fs-5 font-serif" id="empKpiVangMat">0</div>
+                        </div>
+                    </div>
+                    <div class="col-4 col-md-2">
+                        <div class="p-2.5 rounded-3 bg-white border shadow-2xs h-100">
+                            <div class="small text-muted" style="font-size: 0.7rem;">Giờ làm / OT</div>
+                            <div class="fw-bold text-primary font-serif" style="font-size: 0.92rem;" id="empKpiGioOt">0h · +0h OT</div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-2">
+                        <div class="p-2.5 rounded-3 bg-white shadow-2xs h-100" style="border: 1px solid #ddd6fe; background: #faf5ff !important;">
+                            <div class="small fw-semibold" style="font-size: 0.7rem; color: #6d28d9;"><i class="bi bi-stars me-1"></i>Trực sự kiện</div>
+                            <div class="fw-bold font-serif" style="font-size: 0.92rem; color: #5b21b6;" id="empKpiSuKien">0 SK</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BẢNG SỔ NHẬT KÝ CHẤM CÔNG -->
+                <div class="card border-0 rounded-4 shadow-sm bg-white overflow-hidden border">
+                    <div class="table-responsive" style="max-height: 390px;">
+                        <table class="table table-hover align-middle mb-0" style="font-size: 0.8rem;">
+                            <thead class="table-light sticky-top" style="z-index: 2;">
+                                <tr class="text-uppercase text-secondary" style="font-size: 0.69rem; letter-spacing: 0.4px;">
+                                    <th class="ps-3">Ngày trực</th>
+                                    <th>Ca làm việc</th>
+                                    <th>Sự kiện khách sạn</th>
+                                    <th class="text-center">Check-in &rarr; Check-out</th>
+                                    <th class="text-center">Trễ / Sớm / OT</th>
+                                    <th class="pe-3 text-end">Trạng thái &amp; Giải trình</th>
+                                </tr>
+                            </thead>
+                            <tbody id="empJournalTableBody">
+                                <tr>
+                                    <td colspan="6" class="text-center py-4 text-muted">
+                                        <span class="spinner-border spinner-border-sm me-2 text-primary"></span>Đang tải sổ nhật ký chấm công...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-white border-top py-2.5 px-4 d-flex justify-content-between align-items-center">
+                <a id="empJournalFullLink" href="/ChamCong" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-box-arrow-up-right me-1"></i> Mở trang Nhật ký chấm công đầy đủ
+                </a>
+                <button type="button" class="btn btn-sm btn-secondary rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">
+                    Đóng
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: XEM DANH SÁCH NHÂN SỰ TRỰC THEO NGÀY (DAY ROSTER MODAL) -->
+<div class="modal fade" id="modalDayRoster" tabindex="-1" aria-labelledby="modalDayRosterTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden modal-luxury-card">
+            <div class="modal-header bg-white border-bottom py-3 px-4">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold shadow-sm"
+                         style="width: 44px; height: 44px; font-size: 1.1rem; background: #1e3a8a;">
+                        <i class="bi bi-calendar2-day text-warning"></i>
+                    </div>
+                    <div>
+                        <div class="text-uppercase small fw-bold" style="font-size: 0.72rem; letter-spacing: 0.8px; color: #b45309;">
+                            <i class="bi bi-stars text-warning me-1"></i>Điều hành ca trực 24/7 · Danh sách nhân sự đi làm
+                        </div>
+                        <h3 class="modal-title h5 mb-0 font-serif fw-bold text-dark" id="modalDayRosterTitle">
+                            Nhân Sự Trực Ngày
+                        </h3>
+                        <div class="small text-muted" id="modalDayRosterSubtitle">Ngày làm việc chi tiết</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-4 bg-light bg-opacity-50">
+                <!-- Thống kê nhanh: một thẻ cho mỗi ca trong danh mục. Trước đây
+                     gắn cứng ba thẻ Sáng/Chiều/Đêm nên ca Hành Chính không có
+                     thẻ đếm nào, dù bảng bên dưới có hiển thị nó. -->
+                <div class="row g-2 mb-3" id="dayRosterStatsRow">
+                    @foreach (var caStat in Model.DanhSachCa)
+                    {
+                        var statName = caStat.TenCa.Contains('(')
+                            ? caStat.TenCa[..caStat.TenCa.IndexOf('(')].Trim()
+                            : caStat.TenCa;
+                        var statKind = caStat.SacThaiCa;
+                        var statColor = statKind == "office" ? "#0f766e"
+                            : statKind == "night" ? "#b91c1c"
+                            : statKind == "afternoon" ? "#b45309" : "#1d4ed8";
+                        var statCol = Model.DanhSachCa.Count <= 3 ? "col-4" : "col-6 col-md-3";
+
+                        <div class="@statCol day-roster-stat" data-ca-id="@caStat.MaCa">
+                            <div class="p-2 rounded-3 bg-white border text-center shadow-sm">
+                                <div class="small text-muted" style="font-size: 0.72rem;">@statName (@caStat.GioBatDau.ToString("HH")-@caStat.GioKetThuc.ToString("HH")h)</div>
+                                <div class="fw-bold fs-6 font-serif" style="color:@statColor;">0 NV</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <!-- Danh sách chi tiết nhân sự theo từng ca -->
+                <div id="dayRosterShiftsList" class="d-flex flex-column gap-3">
+                    <!-- Populated dynamically via JS -->
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-top py-2 px-4 d-flex justify-content-between align-items-center">
+                <span class="small text-muted" id="dayRosterTotalSummary">
+                    <i class="bi bi-info-circle text-primary me-1"></i>Tổng số ca trực trong ngày
+                </span>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">
+                        Đóng
+                    </button>
+                    <button type="button" class="btn btn-hotel-primary rounded-pill px-4 fw-bold shadow-sm" id="btnDayRosterAddShift" onclick="openCreateShiftForDate()">
+                        <i class="bi bi-plus-lg me-1"></i> + Phân Ca Thêm Ngày Này
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: XEM NHANH CHI TIẾT ĐỔI CA TRỰC TIẾP TRÊN MA TRẬN TUẦN -->
+<div class="modal fade" id="modalMatrixSwapDetail" tabindex="-1" aria-labelledby="modalMatrixSwapDetailLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden modal-luxury-card">
+            <div class="modal-header bg-white border-bottom py-3 px-4">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold shadow-sm"
+                         style="width: 42px; height: 42px; background: linear-gradient(135deg, #0284c7, #1e3a8a);">
+                        <i class="bi bi-arrow-left-right fs-5"></i>
+                    </div>
+                    <div>
+                        <div class="text-uppercase small fw-bold" style="font-size: 0.7rem; letter-spacing: 0.8px; color: #0284c7;">
+                            Tra cứu nhanh tại Ma trận phân ca
+                        </div>
+                        <h3 class="modal-title h5 mb-0 font-serif fw-bold text-dark" id="modalMatrixSwapDetailLabel">
+                            Chi Tiết Giao Dịch Đổi Ca
+                        </h3>
+                        <div class="small text-muted" id="modalMatrixSwapSubtitle"></div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-4 bg-light bg-opacity-50" id="modalMatrixSwapBody">
+            </div>
+            <div class="modal-footer bg-white border-top py-2.5 px-4 d-flex justify-content-between align-items-center">
+                <a asp-controller="YeuCauDoiCa" asp-action="Index" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-box-arrow-up-right me-1"></i> Mở quản lý Yêu cầu đổi ca
+                </a>
+                <button type="button" class="btn btn-sm btn-secondary rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">
+                    Đóng
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: XEM NHANH CHI TIẾT SỰ KIỆN KHÁCH SẠN GẮN VỚI CA TRỰC -->
+<div class="modal fade" id="modalMatrixEventDetail" tabindex="-1" aria-labelledby="modalMatrixEventDetailLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden modal-luxury-card">
+            <div class="modal-header bg-white border-bottom py-3 px-4">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold shadow-sm"
+                         style="width: 42px; height: 42px; background: linear-gradient(135deg, #7c3aed, #4c1d95);">
+                        <i class="bi bi-stars fs-5"></i>
+                    </div>
+                    <div>
+                        <div class="text-uppercase small fw-bold" style="font-size: 0.7rem; letter-spacing: 0.8px; color: #7c3aed;">
+                            Điều động sự kiện khách sạn
+                        </div>
+                        <h3 class="modal-title h5 mb-0 font-serif fw-bold text-dark" id="modalMatrixEventDetailLabel">
+                            Chi Tiết Trực Sự Kiện Trong Ca
+                        </h3>
+                        <div class="small text-muted" id="modalMatrixEventSubtitle"></div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-4 bg-light bg-opacity-50" id="modalMatrixEventBody">
+            </div>
+            <div class="modal-footer bg-white border-top py-2.5 px-4 d-flex justify-content-between align-items-center">
+                @if (Model.CanViewEventDemand)
+                {
+                    <a asp-controller="SuKien" asp-action="Index" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                        <i class="bi bi-box-arrow-up-right me-1"></i> Mở quản lý Sự kiện
+                    </a>
+                }
+                else
+                {
+                    <span class="small text-muted"><i class="bi bi-info-circle me-1"></i>Thông tin sự kiện đồng bộ từ phòng Nhân sự</span>
+                }
+                <button type="button" class="btn btn-sm btn-secondary rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">
+                    Đóng
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: CÔNG BỐ LỊCH TUẦN CHÍNH THỨC (HR & ADMIN ONLY) -->
+<div class="modal fade" id="modalPublishWeek" tabindex="-1" aria-labelledby="modalPublishWeekLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden modal-luxury-card">
+            <form asp-controller="PhanCa" asp-action="PublishWeek" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="weekStart" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="version" value="@(Model.PublishedWeek?.Version ?? 0)" />
+
+                <div class="modal-header bg-white border-bottom py-3 px-4">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold shadow-sm"
+                             style="width: 44px; height: 44px; font-size: 1.1rem; background: linear-gradient(135deg, #16a34a, #15803d);">
+                            <i class="bi bi-send-check-fill text-white"></i>
+                        </div>
+                        <div>
+                            <div class="text-uppercase small fw-bold" style="font-size: 0.72rem; letter-spacing: 0.8px; color: #16a34a;">
+                                <i class="bi bi-shield-check me-1"></i>Quyền Hạn Phòng Nhân Sự & Quản Trị Viên
+                            </div>
+                            <h3 class="modal-title h5 mb-0 font-serif fw-bold text-dark" id="modalPublishWeekLabel">
+                                @(Model.PublishedWeek != null ? "Cập Nhật Công Bố Lịch Tuần" : "Công Bố Lịch Tuần Chính Thức")
+                            </h3>
+                            <div class="small text-muted">
+                                Tuần: @Model.WeekStart.ToString("dd/MM/yyyy") &mdash; @Model.WeekEnd.ToString("dd/MM/yyyy")
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+
+                <div class="modal-body p-4 bg-light bg-opacity-50">
+                    @if (Model.PublishedWeek != null)
+                    {
+                        <div class="alert alert-info border-0 rounded-3 p-3 mb-3 d-flex align-items-start gap-2 shadow-xs" style="font-size: 0.82rem;">
+                            <i class="bi bi-info-circle-fill text-primary fs-6 mt-0.5"></i>
+                            <div>
+                                <div>Tuần này đã được công bố <strong>Phiên bản @Model.PublishedWeek.Version</strong> vào lúc <strong>@Model.PublishedWeek.NgayCongBo.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy")</strong>.</div>
+                                <div class="mt-1 text-muted">Công bố lại sẽ nâng lên <strong>Phiên bản @((Model.PublishedWeek.Version) + 1)</strong> và ghi nhận vào nhật ký điều hành ca trực.</div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-success border-0 rounded-3 p-3 mb-3 d-flex align-items-start gap-2 shadow-xs" style="font-size: 0.82rem;">
+                            <i class="bi bi-check-circle-fill text-success fs-6 mt-0.5"></i>
+                            <div>
+                                <div>Lịch phân ca tuần sẽ được chốt và công bố chính thức tới toàn thể nhân viên và các bộ phận trên ứng dụng Mobile & Web Portal.</div>
+                                <div class="mt-1 text-muted">Theo quy định, HR đối chiếu định biên (15:00–17:00 Thứ Bảy) và công bố lịch tuần vào <strong>Thứ Bảy lúc 17:00</strong>.</div>
+                            </div>
+                        </div>
+                    }
+
+                    @{
+                        var isPublishBlocked = Model.TongViTriThieuDinhBienTuan > 0 || Model.DanhSachSuKienThieuCaTuan.Count > 0;
+                    }
+                    <!-- THỐNG KÊ NHANH LỊCH TUẦN -->
+                    <div class="row g-2 mb-3 text-center">
+                        <div class="col-3">
+                            <div class="p-2 rounded-3 bg-white border shadow-xs">
+                                <div class="small text-muted" style="font-size: 0.68rem;">Tổng ca trực</div>
+                                <div class="fw-bold text-dark fs-5 font-serif" id="publishModalTotalShifts">@Model.TongSoCa</div>
+                            </div>
+                        </div>
+                        <div class="col-3">
+                            <div class="p-2 rounded-3 bg-white border shadow-xs">
+                                <div class="small text-muted" style="font-size: 0.68rem;">Nhân sự</div>
+                                <div class="fw-bold text-primary fs-5 font-serif">@Model.SoNhanVienDuocPhan/@Model.TongNhanVien</div>
+                            </div>
+                        </div>
+                        <div class="col-3">
+                            <div class="p-2 rounded-3 bg-white border shadow-xs">
+                                <div class="small text-muted" style="font-size: 0.68rem;">Thiếu định biên</div>
+                                <div class="fw-bold @(Model.TongViTriThieuDinhBienTuan > 0 ? "text-danger" : "text-success") fs-5 font-serif" id="publishModalShortageCount">
+                                    @Model.TongViTriThieuDinhBienTuan
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-3">
+                            <div class="p-2 rounded-3 bg-white border shadow-xs">
+                                <div class="small text-muted" style="font-size: 0.68rem;">SK chưa đủ ca</div>
+                                <div class="fw-bold @(Model.DanhSachSuKienThieuCaTuan.Count > 0 ? "text-danger" : "text-success") fs-5 font-serif" id="publishModalEventGapCount" data-event-gap-count="@Model.DanhSachSuKienThieuCaTuan.Count">
+                                    @Model.DanhSachSuKienThieuCaTuan.Count
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="publishModalShortageBox">
+                    @if (Model.TongViTriThieuDinhBienTuan > 0)
+                    {
+                        <div class="alert alert-danger border-0 rounded-3 p-3 mb-3 shadow-xs" style="font-size: 0.8rem;">
+                            <div class="d-flex align-items-start gap-2">
+                                <i class="bi bi-shield-exclamation text-danger fs-5 flex-shrink-0 mt-0.5"></i>
+                                <div>
+                                    <div class="fw-bold text-danger mb-1">
+                                        Không thể công bố lịch tuần: còn @Model.TongViTriThieuDinhBienTuan vị trí chưa đạt định biên tối thiểu!
+                                    </div>
+                                    <div class="text-dark mb-1.5">Vui lòng phân bổ thêm nhân sự hoặc điều chỉnh định biên trước khi công bố lịch:</div>
+                                    <ul class="mb-0 ps-3 small text-secondary">
+                                        @foreach (var item in Model.DanhSachThieuDinhBienTuan.Take(5))
+                                        {
+                                            <li>@item</li>
+                                        }
+                                        @if (Model.DanhSachThieuDinhBienTuan.Count > 5)
+                                        {
+                                            <li class="fw-semibold">...và @(Model.DanhSachThieuDinhBienTuan.Count - 5) vị trí khác trong tuần.</li>
+                                        }
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    </div>
+
+                    @if (Model.DanhSachSuKienThieuCaTuan.Count > 0)
+                    {
+                        <div class="alert alert-danger border-0 rounded-3 p-3 mb-3 shadow-xs" style="font-size: 0.8rem; background: #fdf2f8; border-left: 4px solid #be185d !important;">
+                            <div class="d-flex align-items-start gap-2">
+                                <i class="bi bi-calendar-event-fill fs-5 flex-shrink-0 mt-0.5" style="color: #be185d;"></i>
+                                <div>
+                                    <div class="fw-bold mb-1" style="color: #9d174d;">
+                                        Không thể công bố lịch tuần: còn @Model.DanhSachSuKienThieuCaTuan.Count sự kiện chưa xếp đủ ca/nhân sự!
+                                    </div>
+                                    <div class="text-dark mb-1.5">Vui lòng xếp ca &amp; phân công đủ nhân sự cho các sự kiện sau trước khi công bố:</div>
+                                    <ul class="mb-0 ps-3 small">
+                                        @foreach (var evGap in Model.DanhSachSuKienThieuCaTuan)
+                                        {
+                                            <li class="mb-1">
+                                                <button type="button" onclick="jumpToEventDemandTab(@evGap.MaDuAn)"
+                                                        class="btn btn-link p-0 fw-semibold text-decoration-none text-start"
+                                                        style="color: #9d174d; font-size: 0.8rem;">
+                                                    @evGap.ThongDiep <i class="bi bi-arrow-right-circle ms-1"></i>
+                                                </button>
+                                            </li>
+                                        }
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-dark small">
+                            Ghi chú / Lý do công bố:
+                            @(Model.PublishedWeek != null ? Html.Raw("<span class=\"text-danger\">*</span>") : Html.Raw("<span class=\"text-muted fw-normal\">(bắt buộc nếu công bố ngoài Thứ Bảy 17:00)</span>"))
+                        </label>
+                        <textarea name="reason" id="publishModalReasonInput" class="form-control" rows="3"
+                                  placeholder="@(Model.PublishedWeek != null ? "Nhập lý do điều chỉnh hoặc tái công bố lịch tuần..." : "Ví dụ: Công bố lịch trực tuần định kỳ...")"
+                                  style="font-size: 0.85rem;" @(Model.PublishedWeek != null ? "required" : "") @(isPublishBlocked ? "disabled" : "")></textarea>
+                    </div>
+                </div>
+
+                <div class="modal-footer bg-light border-top py-2 px-4 d-flex justify-content-between align-items-center">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg me-1"></i> Hủy
+                    </button>
+                    <button type="submit" id="btnConfirmPublishWeek" class="btn btn-success rounded-pill px-4 fw-bold shadow-sm"
+                            style="background: linear-gradient(135deg, #16a34a, #15803d); border-color: #15803d;"
+                            @(isPublishBlocked ? "disabled" : "")
+                            title="@(isPublishBlocked ? "Chưa đủ định biên hoặc còn sự kiện chưa xếp đủ ca nên không thể công bố lịch tuần" : "")">
+                        <i class="bi bi-send-check-fill me-1"></i> @(Model.PublishedWeek != null ? "Xác Nhận Tái Công Bố" : "Xác Nhận Công Bố Lịch Tuần")
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL NHẬP LÝ DO HỦY / ĐỔI CA LỊCH SỰ (CHỈ HIỆN KHI CA GẮN SỰ KIỆN HOẶC CẦN XÁC NHẬN LÝ DO) -->
+<div class="modal fade" id="modalShiftChangeReason" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-bottom py-3 px-4" style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="rounded-circle bg-warning bg-opacity-25 text-warning-emphasis d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                    </span>
+                    <div>
+                        <h6 class="modal-title fw-bold text-dark mb-0" id="shiftReasonModalTitle">Xác nhận lý do hủy / đổi ca</h6>
+                        <div class="small text-muted" id="shiftReasonModalSubtitle" style="font-size: 0.74rem;">Ca trực gắn phân công sự kiện cần ghi nhận lý do thay đổi.</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="small text-secondary mb-2 fw-semibold">Chọn nhanh lý do:</div>
+                <div class="d-flex flex-wrap gap-1.5 mb-3">
+                    <button type="button" class="btn btn-outline-secondary btn-xs rounded-pill px-2.5 py-1" style="font-size: 0.73rem;" onclick="fillQuickShiftReason('Điều phối lại nhân sự theo định biên')">Điều phối lại định biên</button>
+                    <button type="button" class="btn btn-outline-secondary btn-xs rounded-pill px-2.5 py-1" style="font-size: 0.73rem;" onclick="fillQuickShiftReason('Nhân sự có việc đột xuất')">Nhân sự bận đột xuất</button>
+                    <button type="button" class="btn btn-outline-secondary btn-xs rounded-pill px-2.5 py-1" style="font-size: 0.73rem;" onclick="fillQuickShiftReason('Thay đổi khung ca cho sự kiện')">Thay đổi ca sự kiện</button>
+                </div>
+                <label for="inputShiftChangeReason" class="form-label small fw-bold text-dark">Lý do chi tiết <span class="text-danger">*</span></label>
+                <textarea id="inputShiftChangeReason" class="form-control" rows="3" maxlength="500"
+                          placeholder="Nhập lý do hủy hoặc thay đổi ca trực..." style="font-size: 0.85rem;"></textarea>
+                <div class="text-danger small mt-1 d-none" id="shiftReasonError">Vui lòng nhập lý do hủy / đổi ca (tối đa 500 ký tự).</div>
+            </div>
+            <div class="modal-footer bg-light border-top py-2.5 px-4 d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Hủy bỏ</button>
+                <button type="button" class="btn btn-warning btn-sm rounded-pill px-4 fw-bold text-dark shadow-xs" id="btnConfirmShiftChangeReason">
+                    <i class="bi bi-check2-circle me-1"></i> Xác nhận thực hiện
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

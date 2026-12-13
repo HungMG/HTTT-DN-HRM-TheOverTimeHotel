@@ -1,101 +1,191 @@
 @model OvertimeHotel.HRM.WebAdmin.Models.YeuCauDoiCaIndexViewModel
+@{
+    static (string Css, string Icon) ResolveShiftStyle(string tenCa)
+    {
+        var lower = (tenCa ?? string.Empty).ToLowerInvariant();
+        if (lower.Contains("đêm") || lower.Contains("night"))
+            return ("att-shift-chip--night", "bi-moon-stars-fill");
+        if (lower.Contains("hành chính") || lower.Contains("office"))
+            return ("att-shift-chip--office", "bi-briefcase-fill");
+        if (lower.Contains("chiều") || lower.Contains("afternoon"))
+            return ("att-shift-chip--afternoon", "bi-sunset-fill");
+        return ("att-shift-chip--morning", "bi-sunrise-fill");
+    }
+
+    static string ResolveStatusCss(string status) => status switch
+    {
+        "CHO_NGUOI_NHAN" => "att-status--info",
+        "CHO_DUYET" => "att-status--warning",
+        "DA_DUYET" => "att-status--success",
+        "TU_CHOI" => "att-status--danger",
+        _ => "att-status--muted"
+    };
+
+    static string ResolveStatusIcon(string status) => status switch
+    {
+        "CHO_NGUOI_NHAN" => "bi-person-check",
+        "CHO_DUYET" => "bi-hourglass-split",
+        "DA_DUYET" => "bi-check-circle-fill",
+        "TU_CHOI" => "bi-x-circle-fill",
+        "DA_HUY" => "bi-slash-circle",
+        _ => "bi-circle"
+    };
+}
+
+<div id="swapPartialMeta" class="d-none"
+     data-cho-nguoi-nhan="@Model.ChoNguoiNhan"
+     data-cho-duyet="@Model.ChoDuyet"
+     data-da-duyet="@Model.DaDuyet"
+     data-tu-choi="@Model.TuChoi"
+     data-da-huy="@Model.DaHuy"
+     data-tong="@Model.TongYeuCau"></div>
 
 @if (Model.Items.Count == 0)
 {
-    <div class="text-center py-5 text-muted">
-        <i class="bi bi-arrow-left-right d-block mb-3" style="font-size: 2.4rem; opacity: 0.35;"></i>
-        <div class="fw-semibold">Chưa có yêu cầu đổi ca nào khớp bộ lọc</div>
-        <div class="small mt-1">Thử đổi trạng thái hoặc xoá từ khoá tìm kiếm.</div>
+    <div class="att-empty">
+        <div class="att-empty-icon">
+            <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+        </div>
+        <div class="att-empty-title">Chưa có yêu cầu đổi ca nào khớp bộ lọc</div>
+        <div class="att-empty-sub">Thử đổi trạng thái hoặc xoá từ khóa tìm kiếm để xem các yêu cầu khác.</div>
     </div>
 }
 else
 {
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
-            <thead class="table-light">
+        <table class="att-table">
+            <thead>
                 <tr>
-                    <th style="width: 60px;">Mã</th>
-                    <th>Người nhường → Người nhận</th>
-                    <th>Ca nhường</th>
-                    <th>Ca nhận thay</th>
-                    <th style="min-width: 180px;">Lý do</th>
-                    <th style="width: 130px;">Trạng thái</th>
-                    <th style="width: 150px;" class="text-end">Xử lý</th>
+                    <th class="text-center" style="width: 68px;">Mã</th>
+                    <th style="min-width: 245px;">Người nhường &amp; Người nhận</th>
+                    <th style="min-width: 172px;">Ca nhường đi</th>
+                    <th style="min-width: 172px;">Ca nhận thay</th>
+                    <th style="min-width: 240px;">Lý do &amp; Phản hồi</th>
+                    <th style="min-width: 150px;">Trạng thái</th>
+                    <th class="att-col-actions">Xử lý</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var item in Model.Items)
                 {
+                    var (guiCss, guiIcon) = ResolveShiftStyle(item.TenCaGui);
+                    var (nhanCss, nhanIcon) = ResolveShiftStyle(item.TenCaNhan);
+
                     <tr data-request-row="@item.MaYeuCau">
-                        <td class="font-monospace fw-bold text-primary">#@item.MaYeuCau</td>
+                        <td class="text-center">
+                            <span class="font-monospace fw-bold text-primary">#@item.MaYeuCau</span>
+                        </td>
                         <td>
-                            <div class="fw-semibold text-dark">
-                                @item.TenNguoiGui
-                                <i class="bi bi-arrow-right mx-1 text-warning"></i>
-                                @item.TenNguoiNhan
+                            <div class="att-swap-pair">
+                                <div class="att-swap-party">
+                                    <span class="att-swap-dir att-swap-dir--out" title="Người nhường ca">
+                                        <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="att-person-name">@item.TenNguoiGui</div>
+                                        <div class="att-person-meta">
+                                            <span class="att-code-chip">@item.MaNguoiGuiFormat</span>
+                                            <span class="text-truncate" style="max-width: 175px;" title="@item.TenPhongBanNguoiGui">@item.TenPhongBanNguoiGui</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="att-swap-party">
+                                    <span class="att-swap-dir att-swap-dir--in" title="Người nhận ca">
+                                        <i class="bi bi-arrow-down-left" aria-hidden="true"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="att-person-name">@item.TenNguoiNhan</div>
+                                        <div class="att-person-meta">
+                                            <span class="att-code-chip">@item.MaNguoiNhanFormat</span>
+                                            <span class="text-truncate" style="max-width: 175px;" title="@item.TenPhongBanNguoiNhan">@item.TenPhongBanNguoiNhan</span>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="text-muted" style="font-size: 0.75rem;">
-                                <span class="font-monospace">@item.MaNguoiGuiFormat</span> · @item.TenPhongBanNguoiGui
-                                <span class="mx-1">/</span>
-                                <span class="font-monospace">@item.MaNguoiNhanFormat</span> · @item.TenPhongBanNguoiNhan
+                        </td>
+                        <td>
+                            <span class="att-shift-chip @guiCss">
+                                <i class="bi @guiIcon" aria-hidden="true"></i>@item.TenCaGui
+                            </span>
+                            <div class="att-shift-schedule">
+                                <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>@item.NgayCaGui.ToString("dd/MM/yyyy") &bull; @item.GioCaGui
                             </div>
                         </td>
                         <td>
-                            <div class="fw-semibold">@item.TenCaGui</div>
-                            <div class="text-muted" style="font-size: 0.75rem;">@item.NgayCaGui.ToString("dd/MM/yyyy") · @item.GioCaGui</div>
+                            <span class="att-shift-chip @nhanCss">
+                                <i class="bi @nhanIcon" aria-hidden="true"></i>@item.TenCaNhan
+                            </span>
+                            <div class="att-shift-schedule">
+                                <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>@item.NgayCaNhan.ToString("dd/MM/yyyy") &bull; @item.GioCaNhan
+                            </div>
                         </td>
                         <td>
-                            <div class="fw-semibold">@item.TenCaNhan</div>
-                            <div class="text-muted" style="font-size: 0.75rem;">@item.NgayCaNhan.ToString("dd/MM/yyyy") · @item.GioCaNhan</div>
-                        </td>
-                        <td>
-                            <div class="text-dark">@item.LyDo</div>
+                            <div class="text-dark" style="font-size: 0.82rem; line-height: 1.42;">@item.LyDo</div>
                             @if (!string.IsNullOrWhiteSpace(item.PhanHoiNguoiNhan))
                             {
-                                <div class="text-info mt-1" style="font-size: 0.75rem;">
-                                    <i class="bi bi-chat-dots me-1"></i>Đối tác: @item.PhanHoiNguoiNhan
+                                <div class="att-note-chip att-note-chip--partner">
+                                    <i class="bi bi-chat-dots flex-shrink-0 mt-1" aria-hidden="true"></i>
+                                    <span><strong>Đối tác:</strong> @item.PhanHoiNguoiNhan</span>
                                 </div>
                             }
                             @if (!string.IsNullOrWhiteSpace(item.PhanHoiDuyet))
                             {
-                                <div class="text-muted mt-1" style="font-size: 0.75rem;">
-                                    <i class="bi bi-chat-left-quote me-1"></i>@(item.BenTuChoi == "NGUOI_NHAN" ? "Đối tác: " : "Quản lý: ")@item.PhanHoiDuyet
+                                <div class="att-note-chip att-note-chip--manager">
+                                    <i class="bi bi-chat-left-quote flex-shrink-0 mt-1" aria-hidden="true"></i>
+                                    <span><strong>@(item.BenTuChoi == "NGUOI_NHAN" ? "Đối tác:" : "Quản lý:")</strong> @item.PhanHoiDuyet</span>
                                 </div>
                             }
                         </td>
                         <td>
-                            <span class="badge @item.TrangThaiCss rounded-pill px-2.5 py-1">@item.TrangThaiNhan</span>
+                            <span class="att-status @ResolveStatusCss(item.TrangThai)">
+                                <i class="bi @ResolveStatusIcon(item.TrangThai)" aria-hidden="true"></i>@item.TrangThaiNhan
+                            </span>
                             @if (item.NgayDuyet.HasValue)
                             {
-                                <div class="text-muted mt-1" style="font-size: 0.72rem;">
-                                    @(item.TenNguoiDuyet ?? "—") · @item.NgayDuyet.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM HH:mm")
+                                <div class="text-muted mt-1" style="font-size: 0.72rem; line-height: 1.35;">
+                                    <div class="fw-semibold text-dark">@(item.TenNguoiDuyet ?? "—")</div>
+                                    <div class="font-monospace">@item.NgayDuyet.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm")</div>
                                 </div>
-                            }
-                        </td>
-                        <td class="text-end">
-                            @if (item.CoTheXuLy && Model.CoQuyenDuyet)
-                            {
-                                <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold"
-                                        data-request-approve="@item.MaYeuCau" data-request-label="#@item.MaYeuCau">
-                                    <i class="bi bi-check2 me-1"></i>Duyệt
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold ms-1"
-                                        data-request-reject="@item.MaYeuCau" data-request-label="#@item.MaYeuCau">
-                                    <i class="bi bi-x-lg me-1"></i>Từ chối
-                                </button>
-                            }
-                            else if (item.TrangThai == "CHO_NGUOI_NHAN")
-                            {
-                                <span class="text-info small"><i class="bi bi-hourglass-split me-1"></i>Chờ đối tác</span>
-                            }
-                            else if (item.TrangThai == "DA_HUY")
-                            {
-                                <span class="text-secondary small"><i class="bi bi-slash-circle me-1"></i>Đã rút</span>
                             }
                             else
                             {
-                                <span class="text-muted small">Đã xử lý</span>
+                                <div class="text-muted mt-1 font-monospace" style="font-size: 0.71rem;">
+                                    Gửi @item.NgayGui.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM HH:mm")
+                                </div>
                             }
+                        </td>
+                        <td class="att-col-actions">
+                            @{
+                                var laCuaMinh = Model.CurrentEmployeeId.HasValue &&
+                                    (Model.CurrentEmployeeId.Value == item.MaNhanVienGui || Model.CurrentEmployeeId.Value == item.MaNhanVienNhan);
+                            }
+                            <div class="att-action-inline">
+                                <button type="button" class="att-row-btn att-row-btn--outline"
+                                        data-request-detail="@item.MaYeuCau"
+                                        title="Xem đầy đủ thông tin hai ca, sự kiện liên quan và đối soát ràng buộc">
+                                    <i class="bi bi-eye" aria-hidden="true"></i>
+                                    <span>Chi tiết</span>
+                                </button>
+                                @if (item.CoTheXuLy && Model.CoQuyenDuyet && !laCuaMinh)
+                                {
+                                    <button type="button" class="att-row-btn att-row-btn--approve"
+                                            data-request-approve="@item.MaYeuCau" data-request-label="#@item.MaYeuCau">
+                                        <i class="bi bi-check2" aria-hidden="true"></i>
+                                        <span>Duyệt</span>
+                                    </button>
+                                    <button type="button" class="att-row-btn att-row-btn--danger"
+                                            data-request-reject="@item.MaYeuCau" data-request-label="#@item.MaYeuCau">
+                                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                        <span>Từ chối</span>
+                                    </button>
+                                }
+                                else if (item.CoTheXuLy && laCuaMinh)
+                                {
+                                    <span class="att-status att-status--muted" title="Yêu cầu của chính bạn sẽ do HR / cấp trên xử lý">
+                                        Của bạn
+                                    </span>
+                                }
+                            </div>
                         </td>
                     </tr>
                 }
@@ -103,30 +193,37 @@ else
         </table>
     </div>
 
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-top">
-        <div class="text-muted" style="font-size: 0.78rem;">
-            Hiển thị @(((Model.PageNumber - 1) * Model.PageSize) + 1)–@(Math.Min(Model.PageNumber * Model.PageSize, Model.TotalFilteredItems))
-            trên @Model.TotalFilteredItems yêu cầu
+    <div class="att-table-footer">
+        <div>
+            Hiển thị <strong>@(((Model.PageNumber - 1) * Model.PageSize) + 1)</strong> –
+            <strong>@(Math.Min(Model.PageNumber * Model.PageSize, Model.TotalFilteredItems))</strong>
+            trên tổng số <strong>@Model.TotalFilteredItems</strong> yêu cầu đổi ca
         </div>
-        <nav aria-label="Phân trang yêu cầu đổi ca">
-            <ul class="pagination pagination-sm mb-0">
-                <li class="page-item @(Model.PageNumber <= 1 ? "disabled" : "")">
-                    <a class="page-link" href="#" data-request-page="@(Model.PageNumber - 1)" aria-label="Trang trước">
-                        <i class="bi bi-chevron-left"></i>
-                    </a>
-                </li>
-                @for (var p = 1; p <= Model.TotalPages; p++)
-                {
-                    <li class="page-item @(p == Model.PageNumber ? "active" : "")">
-                        <a class="page-link" href="#" data-request-page="@p">@p</a>
+        @if (Model.TotalPages > 1)
+        {
+            <nav aria-label="Phân trang yêu cầu đổi ca">
+                <ul class="att-pagination">
+                    <li>
+                        <a class="att-page-btn @(Model.PageNumber <= 1 ? "is-disabled" : "")"
+                           href="#" data-request-page="@(Model.PageNumber - 1)" aria-label="Trang trước">
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                        </a>
                     </li>
-                }
-                <li class="page-item @(Model.PageNumber >= Model.TotalPages ? "disabled" : "")">
-                    <a class="page-link" href="#" data-request-page="@(Model.PageNumber + 1)" aria-label="Trang sau">
-                        <i class="bi bi-chevron-right"></i>
-                    </a>
-                </li>
-            </ul>
-        </nav>
+                    @for (var p = 1; p <= Model.TotalPages; p++)
+                    {
+                        <li>
+                            <a class="att-page-btn @(p == Model.PageNumber ? "is-active" : "")"
+                               href="#" data-request-page="@p">@p</a>
+                        </li>
+                    }
+                    <li>
+                        <a class="att-page-btn @(Model.PageNumber >= Model.TotalPages ? "is-disabled" : "")"
+                           href="#" data-request-page="@(Model.PageNumber + 1)" aria-label="Trang sau">
+                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        }
     </div>
 }
