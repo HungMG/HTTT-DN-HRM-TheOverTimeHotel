@@ -44,6 +44,7 @@ public class BangLuongIndexViewModel
 
     public string? SuccessMessage { get; set; }
     public IReadOnlyList<OvertimeHotel.HRM.WebAdmin.Services.UnacceptedEventReminderItem> UnacceptedEvents { get; set; } = [];
+    public bool HasUnacceptedEvents => UnacceptedEvents.Count > 0;
     public string? ErrorMessage { get; set; }
 }
 
@@ -172,6 +173,7 @@ public class PayslipPeriodOptionViewModel
 public class ChiTietKhoanItemViewModel
 {
     public int MaChiTiet { get; set; }
+    public int? MaDuAn { get; set; }
     public string LoaiKhoan { get; set; } = string.Empty;
     public string TenKhoan { get; set; } = string.Empty;
     public decimal SoTien { get; set; }

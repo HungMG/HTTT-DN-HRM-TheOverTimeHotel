@@ -701,6 +701,239 @@
         });
     }
 
+    // ------------------------------------------------------------------
+    // POPUP CON: CHI TIẾT SỰ KIỆN & NHẬT KÝ CHẤM CÔNG TRONG PHIẾU LƯƠNG
+    // ------------------------------------------------------------------
+    function initSubModals() {
+        var eventModalEl = document.getElementById("payslipEventDetailModal");
+        var attModalEl = document.getElementById("payslipAttendanceLogModal");
+
+        function bumpBackdropZIndex() {
+            var backdrops = document.querySelectorAll(".modal-backdrop");
+            if (backdrops.length > 1) {
+                backdrops[backdrops.length - 1].style.zIndex = "1065";
+            }
+        }
+
+        [eventModalEl, attModalEl].forEach(function (el) {
+            if (!el) return;
+            el.addEventListener("shown.bs.modal", bumpBackdropZIndex);
+        });
+
+        // 1. Popup chi tiết sự kiện
+        if (eventModalEl && window.bootstrap && window.bootstrap.Modal) {
+            var eventModal = window.bootstrap.Modal.getOrCreateInstance(eventModalEl);
+            var evTitle = document.getElementById("payslipEventDetailTitle");
+            var evPageLink = document.getElementById("payslipEventDetailPageLink");
+            var evLoading = document.getElementById("payslipEventDetailLoading");
+            var evError = document.getElementById("payslipEventDetailError");
+            var evBody = document.getElementById("payslipEventDetailBody");
+            var evController = null;
+
+            function selectEventSection(root, section) {
+                if (!root) return;
+                root.dataset.activeSection = section;
+                root.querySelectorAll("[data-details-pane]").forEach(function (pane) {
+                    pane.hidden = pane.dataset.detailsPane !== section;
+                });
+                root.querySelectorAll("[data-details-section]").forEach(function (btn) {
+                    btn.setAttribute("aria-pressed", String(btn.dataset.detailsSection === section));
+                });
+            }
+
+            evBody.addEventListener("click", function (e) {
+                var secBtn = e.target.closest("[data-details-section]");
+                if (!secBtn) return;
+                var root = evBody.querySelector("[data-event-details]");
+                selectEventSection(root, secBtn.dataset.detailsSection);
+            });
+
+            document.addEventListener("click", function (e) {
+                var trigger = e.target.closest("[data-payslip-event-url]");
+                if (!trigger) return;
+                e.preventDefault();
+
+                var url = trigger.getAttribute("data-payslip-event-url");
+                var pageUrl = trigger.getAttribute("data-payslip-event-page");
+                var title = trigger.getAttribute("data-payslip-event-title") || "Chi tiết sự kiện";
+
+                if (evTitle) evTitle.textContent = title;
+                if (evPageLink) {
+                    if (pageUrl) {
+                        evPageLink.href = pageUrl;
+                        evPageLink.classList.remove("d-none");
+                    } else {
+                        evPageLink.classList.add("d-none");
+                    }
+                }
+
+                evBody.innerHTML = "";
+                evError.classList.add("d-none");
+                evLoading.hidden = false;
+                eventModal.show();
+
+                if (evController) evController.abort();
+                evController = new AbortController();
+
+                fetch(url, {
+                    headers: { "X-Requested-With": "XMLHttpRequest" },
+                    credentials: "same-origin",
+                    signal: evController.signal
+                })
+                    .then(function (r) {
+                        if (!r.ok) throw new Error("HTTP " + r.status);
+                        return r.text();
+                    })
+                    .then(function (html) {
+                        evBody.innerHTML = html;
+                        evLoading.hidden = true;
+                        evController = null;
+                        var root = evBody.querySelector("[data-event-details]");
+                        if (root) {
+                            var name = root.getAttribute("data-event-name");
+                            if (name && evTitle) evTitle.textContent = name;
+                            selectEventSection(root, root.dataset.activeSection || "overview");
+                        }
+                    })
+                    .catch(function (err) {
+                        if (err && err.name === "AbortError") return;
+                        evLoading.hidden = true;
+                        evError.textContent = "Không tải được chi tiết sự kiện. Vui lòng thử lại.";
+                        evError.classList.remove("d-none");
+                        evController = null;
+                    });
+            });
+
+            eventModalEl.addEventListener("hidden.bs.modal", function () {
+                if (evController) {
+                    evController.abort();
+                    evController = null;
+                }
+                evBody.innerHTML = "";
+                evError.classList.add("d-none");
+                evLoading.hidden = true;
+            });
+        }
+
+        // 2. Popup nhật ký chấm công tháng của nhân viên
+        if (attModalEl && window.bootstrap && window.bootstrap.Modal) {
+            var attModal = window.bootstrap.Modal.getOrCreateInstance(attModalEl);
+            var attTitle = document.getElementById("payslipAttendanceLogTitle");
+            var attSubtitle = document.getElementById("payslipAttendanceLogSubtitle");
+            var attPageLink = document.getElementById("payslipAttendanceLogPageLink");
+            var attSummary = document.getElementById("payslipAttendanceLogSummary");
+            var attLoading = document.getElementById("payslipAttendanceLogLoading");
+            var attError = document.getElementById("payslipAttendanceLogError");
+            var attBody = document.getElementById("payslipAttendanceLogBody");
+            var attController = null;
+            var currentAttBaseUrl = null;
+            var prevChangePage = window.changeAttendancePage;
+
+            function renderAttendanceSummary(scope) {
+                if (!attSummary) return;
+                var meta = scope.querySelector("#attendancePartialMeta");
+                if (!meta) {
+                    attSummary.classList.add("d-none");
+                    attSummary.innerHTML = "";
+                    return;
+                }
+                var badges = [
+                    { label: "Tổng ca", val: meta.dataset.total || "0", cls: "bg-light text-dark border" },
+                    { label: "Đã quẹt thẻ", val: meta.dataset.checkedIn || "0", cls: "bg-primary bg-opacity-10 text-primary border border-primary-subtle" },
+                    { label: "Đúng giờ", val: meta.dataset.onTime || "0", cls: "bg-success bg-opacity-10 text-success border border-success-subtle" },
+                    { label: "Đi trễ", val: meta.dataset.late || "0", cls: "bg-warning bg-opacity-10 text-warning-emphasis border border-warning-subtle" },
+                    { label: "Về sớm", val: meta.dataset.early || "0", cls: "bg-danger bg-opacity-10 text-danger border border-danger-subtle" },
+                    { label: "Tổng giờ làm", val: (meta.dataset.hours || "0") + "h", cls: "bg-light text-dark border font-monospace" },
+                    { label: "OT", val: (meta.dataset.ot || "0") + "h", cls: "bg-info bg-opacity-10 text-info-emphasis border border-info-subtle font-monospace" }
+                ];
+                attSummary.innerHTML = badges.map(function (b) {
+                    return '<span class="badge rounded-pill px-3 py-2 ' + b.cls + '">' + b.label + ': <strong>' + b.val + '</strong></span>';
+                }).join("");
+                attSummary.classList.remove("d-none");
+            }
+
+            function loadAttendancePage(url) {
+                attBody.innerHTML = "";
+                attError.classList.add("d-none");
+                if (attSummary) attSummary.classList.add("d-none");
+                attLoading.hidden = false;
+
+                if (attController) attController.abort();
+                attController = new AbortController();
+
+                fetch(url, {
+                    headers: { "X-Requested-With": "XMLHttpRequest" },
+                    credentials: "same-origin",
+                    signal: attController.signal
+                })
+                    .then(function (r) {
+                        if (!r.ok) throw new Error("HTTP " + r.status);
+                        return r.text();
+                    })
+                    .then(function (html) {
+                        attBody.innerHTML = html;
+                        attLoading.hidden = true;
+                        attController = null;
+                        renderAttendanceSummary(attBody);
+                    })
+                    .catch(function (err) {
+                        if (err && err.name === "AbortError") return;
+                        attLoading.hidden = true;
+                        attError.textContent = "Không tải được nhật ký chấm công. Vui lòng thử lại.";
+                        attError.classList.remove("d-none");
+                        attController = null;
+                    });
+            }
+
+            document.addEventListener("click", function (e) {
+                var trigger = e.target.closest("[data-payslip-attendance-url]");
+                if (!trigger) return;
+                e.preventDefault();
+
+                currentAttBaseUrl = trigger.getAttribute("data-payslip-attendance-url");
+                var fullUrl = trigger.getAttribute("data-payslip-attendance-full-url");
+                var title = trigger.getAttribute("data-payslip-attendance-title") || "Nhật ký chấm công";
+                var subtitle = trigger.getAttribute("data-payslip-attendance-subtitle") || "";
+
+                if (attTitle) attTitle.textContent = title;
+                if (attSubtitle) attSubtitle.textContent = subtitle;
+                if (attPageLink) {
+                    if (fullUrl) {
+                        attPageLink.href = fullUrl;
+                        attPageLink.classList.remove("d-none");
+                    } else {
+                        attPageLink.classList.add("d-none");
+                    }
+                }
+
+                window.changeAttendancePage = function (p) {
+                    if (!currentAttBaseUrl) return;
+                    var sep = currentAttBaseUrl.indexOf("?") >= 0 ? "&" : "?";
+                    loadAttendancePage(currentAttBaseUrl + sep + "page=" + encodeURIComponent(p));
+                };
+
+                attModal.show();
+                loadAttendancePage(currentAttBaseUrl);
+            });
+
+            attModalEl.addEventListener("hidden.bs.modal", function () {
+                if (attController) {
+                    attController.abort();
+                    attController = null;
+                }
+                attBody.innerHTML = "";
+                if (attSummary) {
+                    attSummary.innerHTML = "";
+                    attSummary.classList.add("d-none");
+                }
+                attError.classList.add("d-none");
+                attLoading.hidden = true;
+                currentAttBaseUrl = null;
+                window.changeAttendancePage = prevChangePage;
+            });
+        }
+    }
+
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", function () {
             initPayrollToasts();
@@ -709,6 +942,7 @@
             initTabSwitching();
             initPeriodSwitching();
             initModal();
+            initSubModals();
         });
     } else {
         initPayrollToasts();
@@ -717,5 +951,6 @@
         initTabSwitching();
         initPeriodSwitching();
         initModal();
+        initSubModals();
     }
 })();

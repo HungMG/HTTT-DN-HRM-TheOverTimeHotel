@@ -155,13 +155,13 @@ public class BangLuongController(
             SearchKeyword = keyword,
             DepartmentFilter = department,
             Departments = departments,
-            CanCalculate = IsHR && !isLocked && !isPendingApproval && !isApproved,
-            CanPublishDraft = IsHR && !isLocked && !isPendingApproval && !isApproved && query.Any(),
+            CanCalculate = IsHR && !isLocked && !isPendingApproval && !isApproved && unacceptedEvents.Count == 0,
+            CanPublishDraft = IsHR && !isLocked && !isPendingApproval && !isApproved && query.Any() && unacceptedEvents.Count == 0,
             IsReviewingDraft = isDraftReview,
             HanPhanHoi = currentPeriod?.HanPhanHoiNhap,
             NgayPhatHanhNhap = currentPeriod?.NgayPhatHanhNhap,
             NguoiPhatHanhNhap = currentPeriod?.NguoiPhatHanhNhap,
-            CanSubmitApproval = IsHR && isOpenOrDraft && currentPeriod?.NgayPhatHanhNhap != null && query.Any(),
+            CanSubmitApproval = IsHR && isOpenOrDraft && currentPeriod?.NgayPhatHanhNhap != null && query.Any() && unacceptedEvents.Count == 0,
             CanApprove = IsBoss && isPendingApproval,
             CanLock = IsHR && isApproved,
             CanPublishAndExport = IsHR && isLocked,
@@ -187,11 +187,15 @@ public class BangLuongController(
 
         try
         {
-            await _payrollService.CalculatePayrollAsync(thang, nam, CurrentUserName, CurrentUserId);
             var unaccepted = await _eventReminderService.GetUnacceptedForMonthAsync(nam, thang);
-            TempData["Success"] = unaccepted.Count > 0
-                ? $"Đã chạy tính toán bảng lương tháng {thang:D2}/{nam}. Lưu ý: vẫn còn {unaccepted.Count} sự kiện chưa nghiệm thu trong tháng — vui lòng nghiệm thu và tính lại trước khi chốt lương."
-                : $"Đã chạy tính toán tự động bảng lương tháng {thang:D2}/{nam} thành công!";
+            if (unaccepted.Count > 0)
+            {
+                TempData["Error"] = $"Không thể tính lương tháng {thang:D2}/{nam} vì còn {unaccepted.Count} sự kiện chưa nghiệm thu. Vui lòng nghiệm thu đầy đủ trước khi tính lương.";
+                return RedirectToAction(nameof(Index), new { thang, nam });
+            }
+
+            await _payrollService.CalculatePayrollAsync(thang, nam, CurrentUserName, CurrentUserId);
+            TempData["Success"] = $"Đã chạy tính toán tự động bảng lương tháng {thang:D2}/{nam} thành công!";
         }
         catch (Exception ex)
         {
@@ -267,6 +271,35 @@ public class BangLuongController(
         var holidayItem = details.FirstOrDefault(d =>
             d.LoaiKhoan == "PHU_CAP" && (d.MaLoaiOt == 3 || d.TenKhoanLuu.StartsWith("Phụ cấp đi làm ngày Lễ")));
 
+        var eventDetailIds = details.Select(d => d.MaChiTiet).Where(idVal => idVal > 0).ToList();
+        var eventIdByDetailId = new Dictionary<int, int>();
+        if (eventDetailIds.Count > 0)
+        {
+            var settlementEvents = await _context.QuyetToanSuKiens.AsNoTracking()
+                .Where(q => q.MaChiTiet.HasValue && eventDetailIds.Contains(q.MaChiTiet.Value))
+                .Select(q => new { MaChiTiet = q.MaChiTiet!.Value, q.MaDuAn })
+                .ToListAsync();
+            foreach (var s in settlementEvents)
+                eventIdByDetailId.TryAdd(s.MaChiTiet, s.MaDuAn);
+
+            var assignmentEvents = await _context.PhanCongDuAns.AsNoTracking()
+                .Where(p => p.MaChiTiet.HasValue && eventDetailIds.Contains(p.MaChiTiet.Value))
+                .Select(p => new { MaChiTiet = p.MaChiTiet!.Value, p.MaDuAn })
+                .ToListAsync();
+            foreach (var a in assignmentEvents)
+                eventIdByDetailId.TryAdd(a.MaChiTiet, a.MaDuAn);
+        }
+
+        static int? ResolveEventId(ChiTietPhieuLuong d, IReadOnlyDictionary<int, int> map)
+        {
+            if (map.TryGetValue(d.MaChiTiet, out var id)) return id;
+            var match = System.Text.RegularExpressions.Regex.Match(
+                $"{d.TenKhoanLuu} {d.GhiChu}",
+                @"SK-(\d+)",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return match.Success && int.TryParse(match.Groups[1].Value, out var parsed) ? parsed : null;
+        }
+
         var eventItems = details
             .Where(d => (d.LoaiKhoan == "PHU_CAP" && d.TenKhoanLuu.StartsWith("Phụ cấp sự kiện"))
                      || (d.LoaiKhoan == "THUONG" && (d.TenKhoanLuu.StartsWith("Thưởng sự kiện")
@@ -282,6 +315,7 @@ public class BangLuongController(
             .Select(d => new ChiTietKhoanItemViewModel
             {
                 MaChiTiet = d.MaChiTiet,
+                MaDuAn = ResolveEventId(d, eventIdByDetailId),
                 LoaiKhoan = d.LoaiKhoan ?? d.LoaiKhoanLuu,
                 TenKhoan = d.TenKhoanLuu,
                 SoTien = d.SoTien,

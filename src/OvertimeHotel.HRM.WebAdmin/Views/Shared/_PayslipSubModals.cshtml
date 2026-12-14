@@ -1,0 +1,88 @@
+@* Hai popup con mở chồng lên phiếu lương: chi tiết sự kiện & nhật ký chấm công theo tháng *@
+<style>
+    .payslip-stacked-modal {
+        z-index: 1070;
+    }
+
+    #payslipAttendanceLogBody .att-col-actions,
+    #payslipAttendanceLogBody .att-table thead th:last-child,
+    #payslipAttendanceLogBody .att-table tbody tr td:last-child {
+        display: none;
+    }
+
+    #payslipEventDetailBody .event-details-hero-actions a[data-event-edit-link],
+    #payslipEventDetailBody .event-details-hero-actions button[data-risk-toggle] {
+        display: none;
+    }
+</style>
+
+<!-- POPUP CHI TIẾT SỰ KIỆN TỪ PHIẾU LƯƠNG -->
+<div class="modal fade payslip-stacked-modal" id="payslipEventDetailModal" tabindex="-1" aria-labelledby="payslipEventDetailTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-light border-bottom px-4 py-3">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <span class="rounded-circle bg-warning bg-opacity-20 text-warning-emphasis d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 34px; height: 34px;">
+                        <i class="bi bi-calendar2-event-fill"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h5 class="modal-title fw-bold text-dark mb-0 text-truncate" id="payslipEventDetailTitle">Chi tiết sự kiện</h5>
+                        <div class="small text-muted text-truncate" id="payslipEventDetailSubtitle">Thông tin sự kiện, nhân sự tham gia và nghiệm thu</div>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <a href="#" id="payslipEventDetailPageLink" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-pill px-3 d-none">
+                        <i class="bi bi-box-arrow-up-right me-1"></i> Mở trang sự kiện
+                    </a>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+            </div>
+            <div class="modal-body p-3 p-md-4 bg-light">
+                <div id="payslipEventDetailLoading" class="text-center py-5" hidden>
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Đang tải chi tiết sự kiện...</span>
+                    </div>
+                    <div class="small text-muted mt-2">Đang tải thông tin sự kiện...</div>
+                </div>
+                <div id="payslipEventDetailError" class="alert alert-danger d-none" role="alert"></div>
+                <div id="payslipEventDetailBody"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- POPUP NHẬT KÝ CHẤM CÔNG THÁNG CỦA NHÂN VIÊN -->
+<div class="modal fade payslip-stacked-modal" id="payslipAttendanceLogModal" tabindex="-1" aria-labelledby="payslipAttendanceLogTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-light border-bottom px-4 py-3">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <span class="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 34px; height: 34px;">
+                        <i class="bi bi-calendar2-check-fill"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h5 class="modal-title fw-bold text-dark mb-0 text-truncate" id="payslipAttendanceLogTitle">Nhật ký chấm công</h5>
+                        <div class="small text-muted text-truncate" id="payslipAttendanceLogSubtitle"></div>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <a href="#" id="payslipAttendanceLogPageLink" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-pill px-3 d-none">
+                        <i class="bi bi-box-arrow-up-right me-1"></i> Mở trang chấm công
+                    </a>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+            </div>
+            <div class="modal-body p-3 p-md-4 bg-white">
+                <div id="payslipAttendanceLogSummary" class="d-flex flex-wrap gap-2 mb-3 d-none"></div>
+                <div id="payslipAttendanceLogLoading" class="text-center py-5" hidden>
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Đang tải nhật ký chấm công...</span>
+                    </div>
+                    <div class="small text-muted mt-2">Đang tải dữ liệu chấm công...</div>
+                </div>
+                <div id="payslipAttendanceLogError" class="alert alert-danger d-none" role="alert"></div>
+                <div id="payslipAttendanceLogBody"></div>
+            </div>
+        </div>
+    </div>
+</div>

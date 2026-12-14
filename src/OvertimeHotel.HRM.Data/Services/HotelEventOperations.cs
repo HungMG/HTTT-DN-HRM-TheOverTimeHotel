@@ -432,8 +432,16 @@ public sealed partial class HotelEventService
 
     private static IReadOnlyList<EventPaySlice> ReadFrozenBasis(string json)
     {
+        if (string.IsNullOrWhiteSpace(json)) return [];
         using var document = JsonDocument.Parse(json);
         if (document.RootElement.ValueKind == JsonValueKind.Null) return [];
+        if (document.RootElement.ValueKind == JsonValueKind.Object)
+        {
+            var single = document.RootElement.Deserialize<EventPaySlice>();
+            if (single == null) return [];
+            return [document.RootElement.TryGetProperty(nameof(EventPaySlice.Rate), out _) ? single : single with { Rate = 1m }];
+        }
+        if (document.RootElement.ValueKind != JsonValueKind.Array) return [];
         return document.RootElement.EnumerateArray().Select(node =>
         {
             var slice = node.Deserialize<EventPaySlice>()!;

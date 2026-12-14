@@ -74,21 +74,32 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
             throw new InvalidOperationException("Bảng lương đang chờ Ban Giám Đốc duyệt, không thể tính lại hoặc chỉnh sửa.");
     }
 
+    private async Task EnsureAllMonthEventsAcceptedAsync(KyLuong period, CancellationToken cancellationToken)
+    {
+        var monthStartUtc = HotelEventRules.ToUtc(period.TuNgay.ToDateTime(TimeOnly.MinValue));
+        var nextMonthStartUtc = HotelEventRules.ToUtc(period.TuNgay.AddMonths(1).ToDateTime(TimeOnly.MinValue));
+        var unacceptedEventCount = await _context.DuAns.AsNoTracking()
+            .CountAsync(d => d.TrangThai != "HOAN_THANH" && d.TrangThai != "HUY"
+                          && d.NgayBatDau < nextMonthStartUtc && d.NgayKetThuc > monthStartUtc, cancellationToken);
+        if (unacceptedEventCount > 0)
+            throw new InvalidOperationException($"Còn {unacceptedEventCount} sự kiện trong tháng {period.Thang:D2}/{period.Nam} chưa nghiệm thu. Vui lòng nghiệm thu đầy đủ trước khi thực hiện.");
+    }
+
+//lấy những quyết đoán sự kiện chưa được chi trả vào kỳ này, chưa được gắn vào phiếu lương
     private IQueryable<QuyetToanSuKien> OutstandingSettlements(int periodId) =>
         _context.QuyetToanSuKiens.Where(q => q.MaKyChiTra == periodId && q.MaChiTiet == null &&
             q.DuAn != null && q.DuAn.TrangThai == "HOAN_THANH");
-
+//nó chỉ bỏ liên kết với dòng lương cũ vì khi tính lại, các dòng cũ sẽ bị xóa rồi tạo lại với ID mới.
     private Task ResetSettlementLinksAsync(List<int> detailIds, CancellationToken cancellationToken) =>
         _context.QuyetToanSuKiens.Where(q => q.MaChiTiet.HasValue && detailIds.Contains(q.MaChiTiet.Value))
             .ExecuteUpdateAsync(s => s.SetProperty(q => q.MaChiTiet, (int?)null), cancellationToken);
-
     private async Task EnsureNoHistoricalLegacyLinksAsync(List<int> detailIds, CancellationToken cancellationToken)
     {
         if (await _context.PhanCongDuAns.AnyAsync(p => p.MaChiTiet.HasValue && detailIds.Contains(p.MaChiTiet.Value) &&
                 p.DuAn != null && !p.DuAn.TinhTheoGio, cancellationToken))
             throw new InvalidOperationException("Phiếu lương có khoản sự kiện cũ đã kết chuyển. HR cần đối soát; không được tự động thay đổi khoản tiền đã chốt.");
     }
-
+//kiểm tra có tồn tại  bản ghi PhanCongDuAn kiểu cũ nào  (!DuAn.TinhTheoGio) đã "HOAN_THANH", nhân viên đạt "HOAN_THANH" / "XUAT_SAC", chưa hủy, "CHUA_CHI_TRA", MaChiTiet == null mà lại chưa có bản ghi đối soát trong QuyetToanSuKien hay không.
     private async Task EnsureLegacyReconciledAsync(int? employeeId, CancellationToken cancellationToken)
     {
         if (await _context.PhanCongDuAns.AnyAsync(p => (!employeeId.HasValue || p.MaNhanVien == employeeId) &&
@@ -139,9 +150,10 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
         };
     }
 
+//Tạo hoặc lấy kỳ lương theo tháng/năm, nếu chưa có thì tạo mới với trạng thái "NHAP" và ngày bắt đầu/kết thúc tương ứng.
     public Task<KyLuong> GetOrCreatePeriodAsync(int thang, int nam, CancellationToken cancellationToken = default) =>
         ExecutePayrollWriteAsync(() => GetOrCreatePeriodCoreAsync(thang, nam, cancellationToken), cancellationToken);
-
+//kiểm tra kỳ lương có tồn tại chưa, nếu chưa thì tạo mới với trạng thái "NHAP" và ngày bắt đầu/kết thúc tương ứng.
     private async Task<KyLuong> GetOrCreatePeriodCoreAsync(int thang, int nam, CancellationToken cancellationToken)
     {
         await DatabaseSchemaInitializer.EnsurePayrollWorkflowSchemaAsync(_context, cancellationToken);
@@ -167,7 +179,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
         await _context.SaveChangesAsync(cancellationToken);
         return period;
     }
-
+//lấy kỳ lương theo tháng/năm, kèm theo các phiếu lương và chi tiết phiếu lương, nhân viên, phòng ban, chức vụ.
     public Task<KyLuong?> GetPeriodWithDetailsAsync(int thang, int nam, CancellationToken cancellationToken = default) =>
         GetPeriodWithDetailsCoreAsync(thang, nam, cancellationToken);
 
@@ -184,10 +196,10 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
                 .ThenInclude(p => p.ChiTietPhieuLuongs)
             .FirstOrDefaultAsync(k => k.Thang == thang && k.Nam == nam, cancellationToken);
     }
-
+//lấy tất cả các kỳ lương, sắp xếp theo năm giảm dần, tháng giảm dần.
     public Task<List<KyLuong>> GetAllPeriodsAsync(CancellationToken cancellationToken = default) =>
         GetAllPeriodsCoreAsync(cancellationToken);
-
+//lấy tất cả các kỳ lương, sắp xếp theo năm giảm dần, tháng giảm dần.
     private async Task<List<KyLuong>> GetAllPeriodsCoreAsync(CancellationToken cancellationToken)
     {
         return await _context.KyLuongs.AsNoTracking()
@@ -195,7 +207,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
             .ThenByDescending(k => k.Thang)
             .ToListAsync(cancellationToken);
     }
-
+//lấy chi tiết phiếu lương theo mã phiếu lương, kèm theo kỳ lương, nhân viên, phòng ban, chức vụ, hợp đồng, chi tiết trừ bảo hiểm, chi tiết trừ thuế TNCN, chi tiết trừ vi phạm tạm ứng.
     public async Task<PhieuLuong?> GetPayslipDetailAsync(int maPhieuLuong, CancellationToken cancellationToken = default)
     {
         return await _context.PhieuLuongs
@@ -214,7 +226,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
                 .ThenInclude(c => c.ChiTietTruViPhamTamUngs)
             .FirstOrDefaultAsync(p => p.MaPhieuLuong == maPhieuLuong, cancellationToken);
     }
-
+// Lấy cấu hình lương
     private sealed class PayrollConfigContext
     {
         public decimal OtNormalRate { get; set; } = SalaryConstants.OVERTIME_NORMAL_RATE;
@@ -240,7 +252,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
         public Dictionary<int, string> DepartmentNames { get; set; } = [];
         public Dictionary<DateOnly, ResolvedHolidayInfo>? Holidays { get; set; }
     }
-
+// Lấy cấu hình lương từ cơ sở dữ liệu, bao gồm hệ số tăng ca, phụ cấp, khấu trừ bảo hiểm, thuế TNCN, và các thông tin liên quan đến vị trí và phòng ban.
     private async Task<PayrollConfigContext> LoadPayrollConfigAsync(CancellationToken cancellationToken)
     {
         var config = new PayrollConfigContext();
@@ -286,7 +298,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
             .ToDictionaryAsync(x => x.MaPhongBan, x => x.TenPhongBan, cancellationToken);
         return config;
     }
-
+// Tạo phiếu lương cho nhân viên trong kỳ lương, tính toán các khoản phụ cấp, tăng ca, khấu trừ và tổng hợp thông tin chi tiết. 
     private PhieuLuong BuildEmployeePayslip(
         NhanVien nv,
         IReadOnlyList<SalarySegment> salarySegments,
@@ -787,21 +799,23 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
 
     private async Task<KyLuong> CalculatePayrollCoreAsync(int thang, int nam, string? nguoiThucHien, int? maTaiKhoan, CancellationToken cancellationToken)
     {
+// lấy hoặc tạo kỳ lương        
         var period = await GetOrCreatePeriodCoreAsync(thang, nam, cancellationToken);
+//kiểm tra là kỳ lương chưa khóa, chưa chốt, chưa kết chuyển        
         EnsureWritablePeriod(period);
+        await EnsureAllMonthEventsAcceptedAsync(period, cancellationToken);
 
-        // 1. Rollback các bản ghi phân công dự án đã kết chuyển ở kỳ lương này
+// 1. Rollback các bản ghi phân công dự án đã kết chuyển ở kỳ lương này
         var oldPayslipIds = await _context.PhieuLuongs
             .Where(p => p.MaKyLuong == period.MaKyLuong)
             .Select(p => p.MaPhieuLuong)
             .ToListAsync(cancellationToken);
-
-        // Lưu lại các khoản điều chỉnh thủ công của HR trước đó (theo từng nhân viên) để bảo toàn khi tính lại bảng lương
+// Lưu lại các khoản điều chỉnh thủ công của HR trước đó (theo từng nhân viên) để bảo toàn khi tính lại bảng lương
         var existingSettlementDetailIds = await _context.QuyetToanSuKiens
             .Where(q => q.MaChiTiet.HasValue && q.MaKyChiTra == period.MaKyLuong)
             .Select(q => q.MaChiTiet!.Value)
             .ToListAsync(cancellationToken);
-
+// Lấy các chi tiết lương cũ để xác định các khoản điều chỉnh thủ công của HR trước đó
         var oldDetails = oldPayslipIds.Count > 0
             ? await _context.ChiTietPhieuLuongs
                 .AsNoTracking()
@@ -822,7 +836,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
                 })
                 .ToListAsync(cancellationToken)
             : [];
-
+// Nhóm các khoản điều chỉnh thủ công của HR theo nhân viên để tái sử dụng khi tính lại bảng lương
         var manualAdjustmentsByEmployee = oldDetails
             .Where(c => c.MaKhoan == null
                      && c.MaPhuCap == null
@@ -841,6 +855,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
 
         if (oldPayslipIds.Count > 0)
         {
+// Xóa các chi tiết phiếu lương cũ và các liên kết đến quyết toán sự kiện (nếu có)            
             var oldDetailIds = await _context.ChiTietPhieuLuongs
                 .Where(c => oldPayslipIds.Contains(c.MaPhieuLuong))
                 .Select(c => c.MaChiTiet)
@@ -856,7 +871,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
                         .SetProperty(p => p.TrangThaiChiTra, "CHUA_CHI_TRA")
                         .SetProperty(p => p.MaChiTiet, (int?)null), cancellationToken);
 
-                // Xóa chi tiết con
+ // Xóa chi tiết con
                 await _context.ChiTietTruBaoHiems.Where(b => oldDetailIds.Contains(b.MaChiTiet)).ExecuteDeleteAsync(cancellationToken);
                 await _context.ChiTietTruThueTncns.Where(t => oldDetailIds.Contains(t.MaChiTiet)).ExecuteDeleteAsync(cancellationToken);
                 await _context.ChiTietTruViPhamTamUngs.Where(v => oldDetailIds.Contains(v.MaChiTiet)).ExecuteDeleteAsync(cancellationToken);
@@ -866,17 +881,17 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
             await _context.PhieuLuongs.Where(p => p.MaKyLuong == period.MaKyLuong).ExecuteDeleteAsync(cancellationToken);
         }
 
-        // 2. Tải trước toàn bộ phân ca, chấm công và đơn từ trong kỳ
+// 2. Tải trước toàn bộ phân ca, chấm công và đơn từ trong kỳ
         var allShifts = await _context.PhanCas
             .AsNoTracking()
             .Where(s => s.TrangThai != "DA_HUY" && s.NgayLamViec >= period.TuNgay && s.NgayLamViec <= period.DenNgay)
             .Include(s => s.ChamCong)
             .Include(s => s.CaLamViec)
             .ToListAsync(cancellationToken);
-
+// Lấy danh sách nhân viên có ca làm việc trong kỳ
         var activeEmployeeIdsWithShifts = allShifts.Select(s => s.MaNhanVien).Distinct().ToList();
 
-        // 3. Lấy danh sách nhân viên: đang làm việc HOẶC đã thôi việc nhưng thôi việc trong/sau kỳ, HOẶC có ca làm việc trong kỳ
+// 3. Lấy danh sách nhân viên: đang làm việc HOẶC đã thôi việc nhưng thôi việc trong/sau kỳ, HOẶC có ca làm việc trong kỳ
         var employees = await _context.NhanViens
             .AsNoTracking()
             .Where(e => e.IsProfileComplete && (e.TrangThai == "DANG_LAM" ||
@@ -886,24 +901,28 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
             .Include(e => e.ChucVu)
             .Include(e => e.HopDongs).ThenInclude(h => h.PhuLucLuongs)
             .ToListAsync(cancellationToken);
-
+// 4. Lấy danh sách đơn từ đã duyệt trong kỳ (nghỉ phép, nghỉ không lương, nghỉ thai sản, nghỉ ốm đau, nghỉ bù, v.v.)
         var allLeaves = await _context.DonTus
             .AsNoTracking()
             .Where(r => r.TrangThai == "DA_DUYET" &&
                         r.TuNgay <= period.DenNgay && r.DenNgay >= period.TuNgay)
             .Include(r => r.LoaiDon)
             .ToListAsync(cancellationToken);
-
+// 5. Đảm bảo các quyết toán sự kiện (thưởng, phạt, điều chỉnh) trong kỳ đã được đối soát với bảng lương trước khi tính lại
         await EnsureLegacyReconciledAsync(null, cancellationToken);
+// Lấy danh sách quyết toán sự kiện (thưởng, phạt, điều chỉnh) trong kỳ
         var settlements = await OutstandingSettlements(period.MaKyLuong).ToListAsync(cancellationToken);
-
+// 6. Tải cấu hình tính lương (ngày lễ, phụ cấp, làm thêm giờ, bảo hiểm, thuế TNCN, v.v.)
         var config = await LoadPayrollConfigAsync(cancellationToken);
+//Nạp danh mục ngày lễ tự động từ VietnamLunarCalendar.GetResolvedHolidaysInRange(start, end).
         config.Holidays = await _holidayService.GetHolidaysInRangeAsync(period.TuNgay, period.DenNgay, includeDisabled: false, cancellationToken);
         var newPayslips = new List<PhieuLuong>();
+// Danh sách các quyết toán sự kiện cần liên kết với chi tiết phiếu lương mới
         var settlementsToLink = new List<(QuyetToanSuKien Settlement, ChiTietPhieuLuong Detail)>();
 
         foreach (var nv in employees)
         {
+// để phục vụ tính lương chính xác khi nhân viên đổi lương/hợp đồng giữa tháng.
             var salarySegments = EffectiveSalaryResolver.BuildSegments(nv.HopDongs, period.TuNgay, period.DenNgay);
             if (salarySegments.Count == 0)
             {
@@ -915,12 +934,12 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
             var empShifts = allShifts.Where(s => s.MaNhanVien == nv.MaNhanVien).ToList();
             var empLeaves = allLeaves.Where(r => r.MaNhanVien == nv.MaNhanVien).ToList();
             var empSettlements = settlements.Where(q => q.MaNhanVien == nv.MaNhanVien).ToList();
-
+// Tính toán bảng lương cho nhân viên này
             var payslip = BuildEmployeePayslip(
                 nv, salarySegments, period, empShifts, empLeaves, empSettlements, config,
                 out var empSettlementsToLink);
 
-            // Bảo toàn các khoản điều chỉnh thủ công của HR trước đó cho nhân viên này
+// Bảo toàn các khoản điều chỉnh thủ công của HR trước đó cho nhân viên này
             if (manualAdjustmentsByEmployee.TryGetValue(nv.MaNhanVien, out var adjustments))
             {
                 foreach (var adj in adjustments)
@@ -934,6 +953,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
                         GhiChu = adj.GhiChu
                     });
                 }
+ // Cập nhật lại tổng cộng sau khi thêm các khoản điều chỉnh thủ công
                 RecalculateTotals(payslip, config);
             }
 
@@ -961,6 +981,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
                         GhiChu = adj.GhiChu
                     });
                 }
+ // Cập nhật lại tổng cộng sau khi thêm các khoản điều chỉnh thủ công
                 RecalculateTotals(bonusSlip, config);
             }
 
@@ -977,14 +998,14 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
         period.NguoiPhatHanhNhap = null;
         period.HanPhanHoiNhap = null;
 
-        // Lưu trước để có ID chi tiết phiếu lương
+// Lưu trước để có ID chi tiết phiếu lương
         await _context.SaveChangesAsync(cancellationToken);
 
-        // Cập nhật ngược lại mã chi tiết cho phân công dự án
+// Cập nhật ngược lại mã chi tiết cho phân công dự án
         foreach (var (settlement, detail) in settlementsToLink)
             settlement.MaChiTiet = detail.MaChiTiet;
 
-        // Ghi nhật ký quản trị
+// Ghi nhật ký quản trị
         _context.NhatKyQuanTris.Add(new NhatKyQuanTri
         {
             MaTaiKhoanThucHien = maTaiKhoan,
@@ -1010,6 +1031,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
 
         if (payslip == null || payslip.KyLuong == null) return false;
         EnsureWritablePeriod(payslip.KyLuong);
+        await EnsureAllMonthEventsAcceptedAsync(payslip.KyLuong, cancellationToken);
 
         var period = payslip.KyLuong;
         var employeeId = payslip.MaNhanVien;
@@ -1086,6 +1108,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
             .Where(q => q.MaNhanVien == employeeId).ToListAsync(cancellationToken);
 
         var config = await LoadPayrollConfigAsync(cancellationToken);
+        //Nạp danh mục ngày lễ tự động từ VietnamLunarCalendar.GetResolvedHolidaysInRange(start, end).
         config.Holidays = await _holidayService.GetHolidaysInRangeAsync(period.TuNgay, period.DenNgay, includeDisabled: false, cancellationToken);
 
         if (salarySegments.Count == 0 || !isEligibleEmployee)
@@ -1187,10 +1210,10 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
         await _context.SaveChangesAsync(cancellationToken);
         return true;
     }
-
+// Điều chỉnh khoản lương
     public Task<bool> AdjustSalaryItemAsync(int maPhieuLuong, string loaiKhoan, string tenKhoan, decimal soTien, string? ghiChu, string? nguoiThucHien, int? maTaiKhoan, CancellationToken cancellationToken = default) =>
         ExecutePayrollWriteAsync(() => AdjustSalaryItemCoreAsync(maPhieuLuong, loaiKhoan, tenKhoan, soTien, ghiChu, nguoiThucHien, maTaiKhoan, cancellationToken), cancellationToken);
-
+ 
     private async Task<bool> AdjustSalaryItemCoreAsync(int maPhieuLuong, string loaiKhoan, string tenKhoan, decimal soTien, string? ghiChu, string? nguoiThucHien, int? maTaiKhoan, CancellationToken cancellationToken)
     {
         var payslip = await _context.PhieuLuongs
@@ -1201,6 +1224,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
 
         if (payslip == null || payslip.KyLuong == null) return false;
         EnsureWritablePeriod(payslip.KyLuong);
+        await EnsureAllMonthEventsAcceptedAsync(payslip.KyLuong, cancellationToken);
 
         var normalizedType = loaiKhoan.Trim().ToUpperInvariant();
         if (normalizedType is not ("PHU_CAP" or "THUONG" or "KHAU_TRU"))
@@ -1360,6 +1384,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
 
         if (period == null) return false;
         EnsureWritablePeriod(period);
+        await EnsureAllMonthEventsAcceptedAsync(period, cancellationToken);
 
         if (period.PhieuLuongs.Count == 0)
         {
@@ -1401,6 +1426,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
 
         if (period == null) return false;
         EnsureWritablePeriod(period);
+        await EnsureAllMonthEventsAcceptedAsync(period, cancellationToken);
         if (!period.NgayPhatHanhNhap.HasValue)
             throw new InvalidOperationException("Cần phát hành phiếu lương nháp cho nhân viên trước khi gửi duyệt.");
         if (await OutstandingSettlements(period.MaKyLuong).AnyAsync(cancellationToken))

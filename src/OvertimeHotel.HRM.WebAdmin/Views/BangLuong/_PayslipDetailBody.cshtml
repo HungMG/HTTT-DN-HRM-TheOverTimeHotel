@@ -19,7 +19,17 @@
         keyword = Model.HoTen,
         pageSize = 35
     });
+    var attendancePartialUrl = Url.Action("Index", "ChamCong", new
+    {
+        rangeType = "custom",
+        fromDate = attendanceFrom.ToString("yyyy-MM-dd"),
+        toDate = attendanceTo.ToString("yyyy-MM-dd"),
+        nhanVienId = Model.MaNhanVien,
+        pageSize = 50,
+        isPartial = true
+    });
     var canViewAttendanceLog = User.HasPermission(PermissionCodes.ViewDepartmentAttendance);
+    var canViewEventDetails = User.HasPermission(PermissionCodes.ManageHotelEvents);
 }
 
 <!-- THÔNG BÁO FLASH MESSAGE CHO TOAST POPUP -->
@@ -309,11 +319,15 @@
             <div class="p-3 p-md-4">
                 <!-- 1. Lương ngày công thực tế -->
                 <div class="py-2 border-bottom">
-                    @if (canViewAttendanceLog && !string.IsNullOrEmpty(attendanceLogUrl))
+                    @if (canViewAttendanceLog && !string.IsNullOrEmpty(attendancePartialUrl))
                     {
-                        <a href="@attendanceLogUrl"
-                           class="d-flex justify-content-between align-items-center text-decoration-none text-reset payslip-expandable-item"
-                           title="Mở nhật ký chấm công của @Model.HoTen trong tháng @Model.Thang.ToString("D2")/@Model.Nam">
+                        <button type="button"
+                                class="w-100 text-start border-0 bg-transparent p-0 d-flex justify-content-between align-items-center text-reset payslip-expandable-item"
+                                data-payslip-attendance-url="@attendancePartialUrl"
+                                data-payslip-attendance-full-url="@attendanceLogUrl"
+                                data-payslip-attendance-title="Nhật ký chấm công tháng @Model.Thang.ToString("D2")/@Model.Nam · @Model.HoTen"
+                                data-payslip-attendance-subtitle="@Model.MaNvFormatted · @Model.PhongBan · @attendanceFrom.ToString("dd/MM/yyyy") – @attendanceTo.ToString("dd/MM/yyyy")"
+                                title="Xem popup nhật ký chấm công của @Model.HoTen trong tháng @Model.Thang.ToString("D2")/@Model.Nam">
                             <div>
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
                                     <span class="fw-semibold text-dark">1. Lương ngày công thực tế</span>
@@ -329,15 +343,14 @@
                                     <span class="text-primary fs-7 d-inline-flex align-items-center gap-1 fw-medium">
                                         <i class="bi bi-calendar2-check"></i>
                                         <span>Xem nhật ký chấm công tháng @Model.Thang.ToString("D2")/@Model.Nam</span>
-                                        <i class="bi bi-arrow-up-right" style="font-size: 0.72rem;"></i>
                                     </span>
                                 </div>
                             </div>
                             <div class="d-flex align-items-center gap-2">
                                 <span class="font-monospace fw-bold fs-6 text-dark">@Model.TienLuongCong.ToString("N0") đ</span>
-                                <i class="bi bi-box-arrow-up-right text-primary small"></i>
+                                <i class="bi bi-chevron-right text-primary small"></i>
                             </div>
-                        </a>
+                        </button>
                     }
                     else
                     {
@@ -854,21 +867,58 @@
                         <div class="bg-light rounded-3 p-2.5 mt-2 small border border-slate-subtle">
                             @foreach (var ev in Model.EventAllowances)
                             {
-                                <div class="d-flex justify-content-between align-items-center py-1.5 border-bottom border-light-subtle last-border-0">
-                                    <div class="d-flex align-items-start gap-2">
-                                        <div class="rounded-circle bg-warning bg-opacity-15 text-warning-emphasis d-flex align-items-center justify-content-center p-1 mt-0.5" style="width: 22px; height: 22px; font-size: 0.75rem;">
-                                            <i class="bi bi-calendar2-event-fill"></i>
+                                if (canViewEventDetails && ev.MaDuAn.HasValue)
+                                {
+                                    var eventPopupUrl = Url.Action("Details", "SuKien", new { id = ev.MaDuAn.Value, popup = true });
+                                    var eventPageUrl = Url.Action("Details", "SuKien", new { id = ev.MaDuAn.Value });
+                                    <button type="button"
+                                            class="w-100 text-start border-0 bg-transparent d-flex justify-content-between align-items-center py-1.5 px-2 rounded-3 payslip-expandable-item border-bottom border-light-subtle last-border-0"
+                                            data-payslip-event-id="@ev.MaDuAn.Value"
+                                            data-payslip-event-url="@eventPopupUrl"
+                                            data-payslip-event-page="@eventPageUrl"
+                                            data-payslip-event-title="@ev.TenKhoan"
+                                            title="Bấm để xem chi tiết sự kiện SK-@ev.MaDuAn.Value">
+                                        <div class="d-flex align-items-start gap-2">
+                                            <div class="rounded-circle bg-warning bg-opacity-15 text-warning-emphasis d-flex align-items-center justify-content-center p-1 mt-0.5" style="width: 22px; height: 22px; font-size: 0.75rem;">
+                                                <i class="bi bi-calendar2-event-fill"></i>
+                                            </div>
+                                            <div>
+                                                <div class="fw-semibold text-dark d-flex align-items-center gap-2 flex-wrap">
+                                                    <span>@ev.TenKhoan</span>
+                                                    <span class="text-primary fw-medium" style="font-size: 0.76rem;">
+                                                        <i class="bi bi-eye me-1"></i>Xem chi tiết sự kiện
+                                                    </span>
+                                                </div>
+                                                <div class="small text-muted">@(string.IsNullOrWhiteSpace(ev.GhiChu) ? "Quyết toán thù lao sự kiện hoàn thành" : ev.GhiChu)</div>
+                                            </div>
                                         </div>
-                                        <div>
-                                            <div class="fw-semibold text-dark">@ev.TenKhoan</div>
-                                            <div class="small text-muted">@(string.IsNullOrWhiteSpace(ev.GhiChu) ? "Quyết toán thù lao sự kiện hoàn thành" : ev.GhiChu)</div>
+                                        <div class="d-flex align-items-center gap-2 ps-2">
+                                            <div class="text-end">
+                                                <span class="font-monospace fw-bold text-dark">@ev.SoTien.ToString("N0") đ</span>
+                                                <div class="small text-gold-dark fw-semibold" style="font-size: 0.7rem;">Đã lưu khi quyết toán</div>
+                                            </div>
+                                            <i class="bi bi-chevron-right text-primary small"></i>
+                                        </div>
+                                    </button>
+                                }
+                                else
+                                {
+                                    <div class="d-flex justify-content-between align-items-center py-1.5 border-bottom border-light-subtle last-border-0">
+                                        <div class="d-flex align-items-start gap-2">
+                                            <div class="rounded-circle bg-warning bg-opacity-15 text-warning-emphasis d-flex align-items-center justify-content-center p-1 mt-0.5" style="width: 22px; height: 22px; font-size: 0.75rem;">
+                                                <i class="bi bi-calendar2-event-fill"></i>
+                                            </div>
+                                            <div>
+                                                <div class="fw-semibold text-dark">@ev.TenKhoan</div>
+                                                <div class="small text-muted">@(string.IsNullOrWhiteSpace(ev.GhiChu) ? "Quyết toán thù lao sự kiện hoàn thành" : ev.GhiChu)</div>
+                                            </div>
+                                        </div>
+                                        <div class="text-end ps-2">
+                                            <span class="font-monospace fw-bold text-dark">@ev.SoTien.ToString("N0") đ</span>
+                                            <div class="small text-gold-dark fw-semibold" style="font-size: 0.7rem;">Đã lưu khi quyết toán</div>
                                         </div>
                                     </div>
-                                    <div class="text-end ps-2">
-                                        <span class="font-monospace fw-bold text-dark">@ev.SoTien.ToString("N0") đ</span>
-                                        <div class="small text-gold-dark fw-semibold" style="font-size: 0.7rem;">Đã lưu khi quyết toán</div>
-                                    </div>
-                                </div>
+                                }
                             }
                         </div>
                     }
