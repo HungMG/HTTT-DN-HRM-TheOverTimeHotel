@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+using OvertimeHotel.HRM.WebAdmin.Models;
 using OvertimeHotel.HRM.WebAdmin.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -33,26 +36,11 @@ public class ChucVuController : Controller
 
         try
         {
-            var allPositions = await this.SearchDataAsync("positions:list", () => _context.ChucVus.AsNoTracking()
-                .Include(x => x.PhongBan)
-                .Include(x => x.NhanViens).ToListAsync());
-            var query = allPositions.AsQueryable();
-
-            if (departmentId is > 0)
-            {
-                query = query.Where(x => x.MaPhongBan == departmentId.Value || x.MaPhongBan == null);
-            }
-
-            if (!string.IsNullOrWhiteSpace(keyword))
-            {
-                var value = keyword.ToLower();
-                query = query.Where(x => x.TenChucVu.ToLower().Contains(value) ||
-                    (x.MoTa != null && x.MoTa.ToLower().Contains(value)) ||
-                    (x.PhongBan != null && x.PhongBan.TenPhongBan.ToLower().Contains(value)));
-            }
+            var allPositions = await LoadAllPositionsAsync();
+            var filteredPositions = FilterPositions(allPositions, keyword, departmentId);
 
             ViewBag.Total = allPositions.Count;
-            return View(query.OrderBy(x => x.TenChucVu).ToList());
+            return View(filteredPositions);
         }
         catch (Exception ex)
         {
@@ -71,6 +59,125 @@ public class ChucVuController : Controller
             ViewBag.IsDemoData = true;
             return View(fallbackItems);
         }
+    }
+
+    [HttpGet]
+    [Authorize(Policy = PermissionCodes.ManageCatalog)]
+    public async Task<IActionResult> ExportCsv(string? keyword, int? departmentId)
+    {
+        try
+        {
+            var allPositions = await LoadAllPositionsAsync();
+            var positions = FilterPositions(allPositions, keyword, departmentId);
+
+            var sb = new StringBuilder();
+            sb.Append("Mã chức vụ,Tên chức vụ,Phòng ban trực thuộc,Số nhân sự,Chế độ làm việc,Mô tả trách nhiệm")
+              .Append("\r\n");
+
+            foreach (var position in positions)
+            {
+                var workModeText = position.CheDoLamViec == ShiftWorkModes.HANH_CHINH
+                    ? "Giờ hành chính"
+                    : "Ca xoay 24/7";
+
+                sb.Append(string.Join(',',
+                        position.MaChucVu.ToString(CultureInfo.InvariantCulture),
+                        NhanVienController.EscapeCsvCell(position.TenChucVu),
+                        NhanVienController.EscapeCsvCell(position.PhongBan?.TenPhongBan ?? "Toàn khách sạn"),
+                        (position.NhanViens?.Count ?? 0).ToString(CultureInfo.InvariantCulture),
+                        NhanVienController.EscapeCsvCell(workModeText),
+                        NhanVienController.EscapeCsvCell(position.MoTa)))
+                  .Append("\r\n");
+            }
+
+            return File(
+                NhanVienController.BuildCsvBytes(sb),
+                "text/csv; charset=utf-8",
+                $"TheOverTimeHotel_ChucVu_{DateOnly.FromDateTime(DateTime.Today):yyyy-MM-dd}.csv");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Không thể xuất CSV danh sách chức vụ.");
+            TempData["Error"] = "Không thể xuất danh sách chức vụ. Vui lòng kiểm tra kết nối CSDL.";
+            return RedirectToAction(nameof(Index), new { keyword, departmentId });
+        }
+    }
+
+    [HttpGet]
+    [Authorize(Policy = PermissionCodes.ManageCatalog)]
+    public async Task<IActionResult> Print(string? keyword, int? departmentId)
+    {
+        keyword = keyword?.Trim();
+        try
+        {
+            var allPositions = await LoadAllPositionsAsync();
+            var positions = FilterPositions(allPositions, keyword, departmentId);
+
+            string filterSummary;
+            if (departmentId is not > 0 && string.IsNullOrWhiteSpace(keyword))
+            {
+                filterSummary = "Phạm vi: Toàn bộ danh mục chức vụ";
+            }
+            else
+            {
+                var summaryParts = new List<string>();
+                if (departmentId is > 0)
+                {
+                    var depts = await this.SearchDataAsync("positions:departments", () => _context.PhongBans.AsNoTracking().OrderBy(x => x.TenPhongBan).ToListAsync());
+                    var deptName = depts.FirstOrDefault(x => x.MaPhongBan == departmentId.Value)?.TenPhongBan;
+                    summaryParts.Add(!string.IsNullOrWhiteSpace(deptName)
+                        ? $"Phòng ban: {deptName} (gồm chức vụ dùng chung)"
+                        : $"Phòng ban: #{departmentId.Value}");
+                }
+                else
+                {
+                    summaryParts.Add("Phòng ban: Tất cả");
+                }
+
+                if (!string.IsNullOrWhiteSpace(keyword))
+                    summaryParts.Add($"Từ khóa: \"{keyword}\"");
+
+                filterSummary = "Phạm vi lọc: " + string.Join(" · ", summaryParts);
+            }
+
+            return View("Print", new ChucVuPrintViewModel(
+                positions,
+                filterSummary,
+                positions.Sum(x => x.NhanViens?.Count ?? 0),
+                DateTime.Now));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Không thể mở trang in danh sách chức vụ.");
+            TempData["Error"] = "Không thể mở trang in danh sách chức vụ. Vui lòng kiểm tra kết nối CSDL.";
+            return RedirectToAction(nameof(Index), new { keyword, departmentId });
+        }
+    }
+
+    private Task<List<ChucVu>> LoadAllPositionsAsync() =>
+        this.SearchDataAsync("positions:list", () => _context.ChucVus.AsNoTracking()
+            .Include(x => x.PhongBan)
+            .Include(x => x.NhanViens).ToListAsync());
+
+    private static List<ChucVu> FilterPositions(IReadOnlyList<ChucVu> allPositions, string? keyword, int? departmentId)
+    {
+        keyword = keyword?.Trim();
+        var query = allPositions.AsEnumerable();
+
+        if (departmentId is > 0)
+        {
+            query = query.Where(x => x.MaPhongBan == departmentId.Value || x.MaPhongBan == null);
+        }
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.ToLower();
+            query = query.Where(x => x.TenChucVu.ToLower().Contains(value) ||
+                (x.MoTa != null && x.MoTa.ToLower().Contains(value)) ||
+                (x.PhongBan != null && x.PhongBan.TenPhongBan.ToLower().Contains(value)));
+        }
+
+        return query.OrderBy(x => x.TenChucVu).ToList();
     }
 
     [HttpGet]

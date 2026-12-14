@@ -31,6 +31,30 @@
 
   bindWorkspaceRefs();
 
+  const buildFilterUrl = () => {
+    const basePath =
+      filterForm?.getAttribute("action") || window.location.pathname;
+    const url = new URL(basePath, window.location.origin);
+    if (!filterForm) return url;
+    new FormData(filterForm).forEach((value, key) => {
+      const normalized = String(value).trim();
+      if (normalized) url.searchParams.set(key, normalized);
+    });
+    return url;
+  };
+
+  const syncFilterLinks = () => {
+    const query = buildFilterUrl().search;
+    page.querySelectorAll("a[data-catalog-filter-link]").forEach((link) => {
+      const base = link.dataset.baseHref || link.getAttribute("href")?.split("?")[0];
+      if (!base) return;
+      link.dataset.baseHref = base;
+      link.setAttribute("href", query ? `${base}${query}` : base);
+    });
+  };
+
+  syncFilterLinks();
+
   const animateCountUp = (element, startValue, targetValue, duration = 420) => {
     if (!element || reduceMotion || startValue === targetValue) {
       if (element) element.textContent = targetValue;
@@ -119,18 +143,6 @@
     window.setTimeout(dismiss, 4600);
   };
 
-  const buildFilterUrl = () => {
-    const basePath =
-      filterForm?.getAttribute("action") || window.location.pathname;
-    const url = new URL(basePath, window.location.origin);
-    if (!filterForm) return url;
-    new FormData(filterForm).forEach((value, key) => {
-      const normalized = String(value).trim();
-      if (normalized) url.searchParams.set(key, normalized);
-    });
-    return url;
-  };
-
   const refreshResults = async (url = buildFilterUrl()) => {
     if (!tableContainer) {
       window.location.href = url.toString();
@@ -167,6 +179,7 @@
       updateCountBadge(currentBadge, nextBadge);
 
       window.history.replaceState({}, "", url);
+      syncFilterLinks();
       tableContainer.classList.remove("catalog-results-enter");
       void tableContainer.offsetWidth;
       tableContainer.classList.add("catalog-results-enter");
@@ -222,6 +235,12 @@
     window.clearTimeout(searchTimer);
     toggleResetButtons();
     void refreshResults();
+  });
+
+  page.addEventListener("click", (event) => {
+    if (event.target.closest("a[data-catalog-filter-link]")) {
+      syncFilterLinks();
+    }
   });
 
   // Không chặn isComposing vì bộ gõ Tiếng Việt (Telex/VNI trên Windows) giữ trạng thái composition
@@ -391,12 +410,37 @@
       syncCategoryTabs(activeTab);
       syncPageTitle(nextPanel.dataset.payrollPageTitle);
       bindWorkspaceRefs();
+
+  const buildFilterUrl = () => {
+    const basePath =
+      filterForm?.getAttribute("action") || window.location.pathname;
+    const url = new URL(basePath, window.location.origin);
+    if (!filterForm) return url;
+    new FormData(filterForm).forEach((value, key) => {
+      const normalized = String(value).trim();
+      if (normalized) url.searchParams.set(key, normalized);
+    });
+    return url;
+  };
+
+  const syncFilterLinks = () => {
+    const query = buildFilterUrl().search;
+    page.querySelectorAll("a[data-catalog-filter-link]").forEach((link) => {
+      const base = link.dataset.baseHref || link.getAttribute("href")?.split("?")[0];
+      if (!base) return;
+      link.dataset.baseHref = base;
+      link.setAttribute("href", query ? `${base}${query}` : base);
+    });
+  };
+
+  syncFilterLinks();
       toggleResetButtons();
 
       if (usePushState) {
         window.history.pushState({}, "", url);
       } else {
         window.history.replaceState({}, "", url);
+      syncFilterLinks();
       }
 
       categoryPanel.classList.remove("catalog-results-enter");
@@ -863,6 +907,7 @@
     document.body.appendChild(link);
     link.click();
     link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     showToast(`Đã xuất danh sách ${type} ra file Excel/CSV thành công!`, "success");
   };
 

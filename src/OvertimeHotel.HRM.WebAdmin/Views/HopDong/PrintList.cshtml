@@ -1,0 +1,131 @@
+@model OvertimeHotel.HRM.WebAdmin.Models.HopDongPrintListViewModel
+@using OvertimeHotel.HRM.Core.Constants
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Danh sách hợp đồng lao động · The OverTime Hotel</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 24px; color: #172554; background: #f1f5f9; font: 14px/1.5 Arial, sans-serif; }
+        main { max-width: 1180px; margin: auto; padding: 32px; background: white; }
+        h1 { font-size: 24px; margin: 4px 0 8px; }
+        p { margin: 4px 0; }
+        .muted { color: #475569; }
+        .toolbar { max-width: 1180px; margin: 0 auto 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+        button { padding: 10px 20px; border: 0; border-radius: 6px; background: #1e3a8a; color: white; font: inherit; cursor: pointer; }
+        button:hover { background: #172554; }
+        button:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+        .table-scroll { overflow-x: auto; margin-top: 16px; }
+        table { width: 100%; min-width: 900px; border-collapse: collapse; color: #0f172a; font-size: 13px; }
+        th, td { border: 1px solid #94a3b8; padding: 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+        th { background: #e2e8f0; font-weight: bold; }
+        .number { text-align: center; white-space: nowrap; }
+        .money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 600; white-space: nowrap; }
+        .sub { color: #475569; font-size: 12px; margin-top: 2px; }
+        .total { margin-top: 24px; padding-top: 12px; border-top: 2px solid #1e3a8a; font-weight: bold; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+        @@page { size: A4 landscape; margin: 12mm; }
+        @@media print {
+            body { padding: 0; background: white; font-size: 10pt; }
+            main { max-width: none; padding: 0; }
+            .toolbar { display: none; }
+            .table-scroll { overflow: visible; }
+            table { min-width: 0; font-size: 9pt; }
+            thead { display: table-header-group; }
+            tr { break-inside: avoid; }
+            .total { break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <button type="button" onclick="window.print()">In danh sách / Lưu PDF</button>
+        <span class="muted">Khổ A4 ngang · Toàn bộ hợp đồng theo bộ lọc hiện tại, không giới hạn phân trang</span>
+    </div>
+    <main>
+        <header>
+            <strong>THE OVERTIME HOTEL</strong>
+            <h1>Danh sách hợp đồng lao động</h1>
+            <p>@Model.Contracts.Count hợp đồng · Lập lúc @Model.PrintedAt.ToString("HH:mm dd/MM/yyyy")</p>
+            <p class="muted">@Model.FilterSummary</p>
+        </header>
+
+        @if (Model.Contracts.Count == 0)
+        {
+            <p class="muted" style="margin-top: 20px;">Không có hợp đồng lao động phù hợp với điều kiện lọc hiện tại.</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="number">STT</th>
+                            <th scope="col">Số hợp đồng</th>
+                            <th scope="col">Nhân sự</th>
+                            <th scope="col">Phòng ban / Chức vụ</th>
+                            <th scope="col">Loại &amp; Giai đoạn</th>
+                            <th scope="col">Thời hạn</th>
+                            <th scope="col" class="money">Lương cơ bản</th>
+                            <th scope="col">Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Contracts.Count; i++)
+                        {
+                            var item = Model.Contracts[i];
+                            var contract = item.Contract;
+                            var stageText = contract.HinhThucHopDong == "THU_VIEC" ? "Thử việc" : "Chính thức";
+                            var stateText = item.State switch
+                            {
+                                "DA_CHAM_DUT" => "Đã chấm dứt",
+                                "DA_HET_HAN" => "Hết hạn",
+                                "SAP_HET_HAN" => "Sắp hết hạn",
+                                "CHUA_HIEU_LUC" => "Chưa hiệu lực",
+                                _ => "Đang hiệu lực"
+                            };
+                            <tr>
+                                <td class="number">@(i + 1)</td>
+                                <td class="mono">@contract.SoHopDong</td>
+                                <td>
+                                    <strong>@item.EmployeeName</strong>
+                                    <div class="sub">NV-@contract.MaNhanVien.ToString("D3")</div>
+                                </td>
+                                <td>
+                                    @item.DepartmentName
+                                    <div class="sub">@item.PositionName</div>
+                                </td>
+                                <td>
+                                    @ContractTypes.ToDisplayName(contract.LoaiHopDong)
+                                    <div class="sub">@stageText</div>
+                                </td>
+                                <td style="white-space: nowrap;">
+                                    @contract.NgayBatDau.ToString("dd/MM/yyyy") &rarr; @(contract.NgayKetThuc?.ToString("dd/MM/yyyy") ?? "Không thời hạn")
+                                </td>
+                                <td class="money">@contract.LuongCoBan.ToString("N0") đ</td>
+                                <td>
+                                    @stateText
+                                    @if (item.IsRenewed)
+                                    {
+                                        <div class="sub">(Đã gia hạn)</div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="total">
+            <span>Tổng cộng: @Model.Contracts.Count hợp đồng</span>
+            <span>Tổng lương cơ bản: @Model.TotalBaseSalary.ToString("N0") đ</span>
+        </div>
+    </main>
+</body>
+</html>

@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using OvertimeHotel.HRM.WebAdmin.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -29,20 +31,11 @@ public class PhongBanController : Controller
 
         try
         {
-            var allDepartments = await this.SearchDataAsync("departments:list", () =>
-                _context.PhongBans.AsNoTracking().Include(p => p.NhanViens).ToListAsync());
-            var query = allDepartments.AsQueryable();
-
-            if (!string.IsNullOrWhiteSpace(keyword))
-            {
-                var normalizedKeyword = keyword.ToLower();
-                query = query.Where(item =>
-                    item.TenPhongBan.ToLower().Contains(normalizedKeyword) ||
-                    (item.MoTa != null && item.MoTa.ToLower().Contains(normalizedKeyword)));
-            }
+            var allDepartments = await LoadAllDepartmentsAsync();
+            var filteredDepartments = FilterDepartments(allDepartments, keyword);
 
             ViewBag.Total = allDepartments.Count;
-            var departments = query.OrderBy(item => item.TenPhongBan)
+            var departments = filteredDepartments
                 .Select(item => new
                 {
                     Department = item,
@@ -69,6 +62,95 @@ public class PhongBanController : Controller
             ViewBag.IsDemoData = true;
             return View(fallbackItems);
         }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportCsv(string? keyword)
+    {
+        try
+        {
+            var allDepartments = await LoadAllDepartmentsAsync();
+            var departments = FilterDepartments(allDepartments, keyword);
+
+            var sb = new StringBuilder();
+            sb.Append("Mã phòng ban,Tên phòng ban,Nhân sự đang làm,Tổng hồ sơ gán,Chức năng & Nhiệm vụ")
+              .Append("\r\n");
+
+            foreach (var item in departments)
+            {
+                var workingCount = item.NhanViens.Count(employee => employee.IsProfileComplete && employee.TrangThai == "DANG_LAM");
+                sb.Append(string.Join(',',
+                        item.MaPhongBan.ToString(CultureInfo.InvariantCulture),
+                        NhanVienController.EscapeCsvCell(item.TenPhongBan),
+                        workingCount.ToString(CultureInfo.InvariantCulture),
+                        item.NhanViens.Count.ToString(CultureInfo.InvariantCulture),
+                        NhanVienController.EscapeCsvCell(item.MoTa)))
+                  .Append("\r\n");
+            }
+
+            return File(
+                NhanVienController.BuildCsvBytes(sb),
+                "text/csv; charset=utf-8",
+                $"TheOverTimeHotel_PhongBan_{DateOnly.FromDateTime(DateTime.Today):yyyy-MM-dd}.csv");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Không thể xuất CSV danh sách phòng ban.");
+            TempData["Error"] = "Không thể xuất danh sách phòng ban. Vui lòng kiểm tra kết nối CSDL.";
+            return RedirectToAction(nameof(Index), new { keyword });
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Print(string? keyword)
+    {
+        keyword = keyword?.Trim();
+        try
+        {
+            var allDepartments = await LoadAllDepartmentsAsync();
+            var filteredDepartments = FilterDepartments(allDepartments, keyword);
+            var rows = filteredDepartments.Select(item => new PhongBanPrintRow(
+                item,
+                item.NhanViens.Count(employee => employee.IsProfileComplete && employee.TrangThai == "DANG_LAM"),
+                item.NhanViens.Count)).ToList();
+
+            var filterSummary = !string.IsNullOrWhiteSpace(keyword)
+                ? $"Phạm vi lọc: Từ khóa \"{keyword}\""
+                : "Phạm vi: Toàn bộ danh mục phòng ban";
+
+            return View("Print", new PhongBanPrintViewModel(
+                rows,
+                filterSummary,
+                rows.Sum(r => r.WorkingCount),
+                rows.Sum(r => r.AssignedCount),
+                DateTime.Now));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Không thể mở trang in danh sách phòng ban.");
+            TempData["Error"] = "Không thể mở trang in danh sách phòng ban. Vui lòng kiểm tra kết nối CSDL.";
+            return RedirectToAction(nameof(Index), new { keyword });
+        }
+    }
+
+    private Task<List<PhongBan>> LoadAllDepartmentsAsync() =>
+        this.SearchDataAsync("departments:list", () =>
+            _context.PhongBans.AsNoTracking().Include(p => p.NhanViens).ToListAsync());
+
+    private static List<PhongBan> FilterDepartments(IReadOnlyList<PhongBan> allDepartments, string? keyword)
+    {
+        keyword = keyword?.Trim();
+        var query = allDepartments.AsEnumerable();
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var normalizedKeyword = keyword.ToLower();
+            query = query.Where(item =>
+                item.TenPhongBan.ToLower().Contains(normalizedKeyword) ||
+                (item.MoTa != null && item.MoTa.ToLower().Contains(normalizedKeyword)));
+        }
+
+        return query.OrderBy(item => item.TenPhongBan).ToList();
     }
 
     [HttpGet]

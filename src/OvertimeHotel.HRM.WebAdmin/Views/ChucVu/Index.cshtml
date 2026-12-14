@@ -7,20 +7,6 @@
 <div class="catalog-page organization-workspace">
     <partial name="_CatalogAlerts" />
 
-    <!-- PRINT ONLY HEADER (A4) -->
-    <div class="catalog-print-header">
-        <div class="d-flex justify-content-between align-items-center">
-            <div>
-                <h2 style="font-size: 16pt; font-weight: 800; margin: 0; color: #0f172a;">THE OVERTIME HOTEL</h2>
-                <small style="color: #64748b; text-transform: uppercase; letter-spacing: 1px;">Hệ Thống Quản Trị Nhân Sự &amp; Tiền Lương 24/7</small>
-            </div>
-            <div style="text-align: right;">
-                <h3 style="font-size: 13pt; font-weight: 700; margin: 0; color: #1e3a8a;">BẢNG DANH MỤC CHỨC VỤ</h3>
-                <small style="color: #64748b;">Thời điểm xuất: @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</small>
-            </div>
-        </div>
-    </div>
-
     <!-- TABLE WORKSPACE CARD -->
     <section class="catalog-card shadow-sm">
         <div class="catalog-toolbar d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -53,12 +39,27 @@
                 <button type="button" class="btn btn-sm btn-hotel-primary rounded-3 px-3 fw-semibold catalog-action-btn" data-bs-toggle="modal" data-bs-target="#createChucVuModal">
                     <i class="bi bi-plus-lg me-1"></i> Thêm chức vụ
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn" data-catalog-export="ChucVu" title="Xuất danh sách chức vụ ra file CSV" aria-label="Xuất CSV">
+                <a asp-action="ExportCsv"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-departmentId="@ViewBag.DepartmentId"
+                   download
+                   data-catalog-filter-link
+                   class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn"
+                   title="Xuất toàn bộ danh sách chức vụ theo bộ lọc hiện tại ra file CSV mở bằng Excel"
+                   aria-label="Xuất CSV">
                     <i class="bi bi-file-earmark-excel text-success me-1"></i> Xuất CSV
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn" data-catalog-print title="In danh sách chức vụ chuẩn A4" aria-label="In danh mục">
+                </a>
+                <a asp-action="Print"
+                   asp-route-keyword="@ViewBag.Keyword"
+                   asp-route-departmentId="@ViewBag.DepartmentId"
+                   target="_blank"
+                   rel="noopener"
+                   data-catalog-filter-link
+                   class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn"
+                   title="In danh sách chức vụ theo bộ lọc hiện tại (khổ A4 ngang)"
+                   aria-label="In danh mục">
                     <i class="bi bi-printer text-primary me-1"></i> In danh mục
-                </button>
+                </a>
                 <span class="catalog-badge" data-catalog-count title="Số lượng chức vụ">
                     <i class="bi bi-person-badge me-1"></i>
                     @if (!string.IsNullOrWhiteSpace(ViewBag.Keyword as string))

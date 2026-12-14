@@ -44,15 +44,26 @@
 <body>
     <div class="toolbar">
         <button type="button" onclick="window.print()">In danh sách / Lưu PDF</button>
-        <span class="muted">Khổ A4 ngang · Toàn bộ phòng ban, không giới hạn phân trang</span>
+        <span class="muted">Khổ A4 ngang · Toàn bộ danh sách theo bộ lọc hiện tại, không giới hạn phân trang</span>
     </div>
     <main>
         <header>
             <strong>THE OVERTIME HOTEL</strong>
             <h1>Danh sách nhân viên theo phòng ban</h1>
             <p>@Model.DepartmentCount phòng ban · @Model.EmployeeCount nhân viên · Lập lúc @Model.PrintedAt.ToString("HH:mm dd/MM/yyyy")</p>
-            <p class="muted">Phạm vi: hồ sơ đã hoàn tất, chưa thôi việc. Bao gồm nhân viên đang nghỉ phép và chờ hợp đồng.</p>
+            @if (!string.IsNullOrWhiteSpace(Model.FilterSummary))
+            {
+                <p class="muted">@Model.FilterSummary</p>
+            }
+            else
+            {
+                <p class="muted">Phạm vi: hồ sơ đã hoàn tất, chưa thôi việc. Bao gồm nhân viên đang nghỉ phép và chờ hợp đồng.</p>
+            }
         </header>
+        @if (Model.Departments.Count == 0)
+        {
+            <p class="muted" style="margin-top: 20px;">Không có nhân viên phù hợp với điều kiện lọc hiện tại.</p>
+        }
         @foreach (var department in Model.Departments)
         {
             <section data-print-department>
@@ -77,6 +88,7 @@
                                         "DANG_LAM" => "Đang làm việc",
                                         "NGHI_PHEP" => "Nghỉ phép",
                                         "CHO_HOP_DONG" => "Chờ hợp đồng",
+                                        "DA_THOI_VIEC" => "Đã nghỉ việc",
                                         _ => employee.TrangThai
                                     };
                                     <tr data-print-employee="@employee.MaNhanVien">

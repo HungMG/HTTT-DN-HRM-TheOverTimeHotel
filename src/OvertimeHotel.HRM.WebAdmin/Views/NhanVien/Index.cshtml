@@ -108,10 +108,29 @@
                     <button type="button" class="btn btn-sm btn-hotel-primary rounded-3 px-3 fw-semibold catalog-action-btn" data-bs-toggle="modal" data-bs-target="#createEmployeeModal">
                         <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Thêm nhân viên
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn" data-catalog-export="NhanVien" title="Xuất danh sách ra file CSV mở bằng Excel">
+                    <a id="employeeExportCsvLink"
+                       asp-action="ExportCsv"
+                       asp-route-keyword="@Model.Keyword"
+                       asp-route-departmentId="@Model.DepartmentId"
+                       asp-route-positionId="@Model.PositionId"
+                       asp-route-status="@Model.Status"
+                       asp-route-contractFilter="@Model.ContractFilter"
+                       download
+                       class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn"
+                       title="Xuất toàn bộ danh sách nhân viên theo bộ lọc hiện tại ra file CSV mở bằng Excel">
                         <i class="bi bi-file-earmark-excel text-success me-1"></i> Xuất CSV
-                    </button>
-                    <a asp-action="Print" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn" title="In toàn bộ danh sách nhân viên theo từng phòng ban">
+                    </a>
+                    <a id="employeePrintListLink"
+                       asp-action="Print"
+                       asp-route-keyword="@Model.Keyword"
+                       asp-route-departmentId="@Model.DepartmentId"
+                       asp-route-positionId="@Model.PositionId"
+                       asp-route-status="@Model.Status"
+                       asp-route-contractFilter="@Model.ContractFilter"
+                       target="_blank"
+                       rel="noopener"
+                       class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn"
+                       title="In toàn bộ danh sách nhân viên theo bộ lọc hiện tại (khổ A4 ngang)">
                         <i class="bi bi-printer text-primary me-1"></i> In danh sách
                     </a>
                     <span class="catalog-badge" data-catalog-count>
@@ -668,6 +687,7 @@
             }
 
             syncSelectedEmployeeRow();
+            syncEmployeeActionLinks();
 
             // Kích hoạt hiệu ứng xuất hiện mượt mà
             if (window.HotelMotion && window.HotelMotion.applyEntrance) {
@@ -761,7 +781,36 @@
         }
     }
 
+    function syncEmployeeActionLinks() {
+        const form = document.querySelector('.catalog-toolbar form[method="get"]');
+        const params = new URLSearchParams();
+        if (form) {
+            const formData = new FormData(form);
+            for (const key of ['keyword', 'departmentId', 'positionId', 'status']) {
+                const val = (formData.get(key) || '').toString().trim();
+                if (val) params.set(key, val);
+            }
+        }
+        const contractFilter = (new URLSearchParams(window.location.search).get('contractFilter') || '').trim();
+        if (contractFilter) params.set('contractFilter', contractFilter);
+        const query = params.toString();
+
+        const exportLink = document.getElementById('employeeExportCsvLink');
+        if (exportLink) {
+            const base = '@Url.Action("ExportCsv", "NhanVien")';
+            exportLink.href = query ? `${base}?${query}` : base;
+        }
+        const printLink = document.getElementById('employeePrintListLink');
+        if (printLink) {
+            const base = '@Url.Action("Print", "NhanVien")';
+            printLink.href = query ? `${base}?${query}` : base;
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+        syncEmployeeActionLinks();
+        document.getElementById('employeeExportCsvLink')?.addEventListener('click', syncEmployeeActionLinks);
+        document.getElementById('employeePrintListLink')?.addEventListener('click', syncEmployeeActionLinks);
         document.getElementById('employeeProfileCloseBtn')?.addEventListener('click', closeEmployeeProfile);
         document.getElementById('employeeProfileFooterCloseBtn')?.addEventListener('click', closeEmployeeProfile);
         initEmployeeDetailWheelIsolation();

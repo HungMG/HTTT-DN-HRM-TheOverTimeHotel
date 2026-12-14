@@ -47,68 +47,9 @@ public class NhanVienController : Controller
             // Thực thi tuần tự trên cùng DbContext instance để đảm bảo an toàn đơn luồng (Thread-safe)
             var depts = await this.SearchDataAsync("employees:departments", () => _context.PhongBans.AsNoTracking().OrderBy(item => item.TenPhongBan).ToListAsync());
             var poss = await this.SearchDataAsync("employees:positions", () => _context.ChucVus.AsNoTracking().OrderBy(item => item.TenChucVu).ToListAsync());
-            var allEmployees = await this.SearchDataAsync("employees:list", () => _context.NhanViens.AsNoTracking().AsSplitQuery().Where(employee => employee.IsProfileComplete)
-                .Include(employee => employee.PhongBan)
-                .Include(employee => employee.ChucVu)
-                .Include(employee => employee.HopDongs)
-                .Include(employee => employee.TaiKhoan)
-                    .ThenInclude(t => t!.VaiTro)
-                .Include(employee => employee.YeuCauTaiKhoanCuaNhanVien.OrderByDescending(request => request.NgayGui)
-                    .ThenByDescending(request => request.MaYeuCau).Take(1))
-                .ToListAsync());
+            var allEmployees = await LoadAllEmployeesAsync();
 
-            // Lọc trên bản sao danh sách trong cache, không truy vấn lại theo keyword.
-            var filtered = allEmployees.AsEnumerable();
-            if (!string.IsNullOrWhiteSpace(keyword))
-            {
-                var value = keyword.ToLower();
-                filtered = filtered.Where(employee =>
-                    employee.HoTen.ToLower().Contains(value) ||
-                    employee.EmailCongVu.ToLower().Contains(value) ||
-                    (employee.EmailCaNhan != null && employee.EmailCaNhan.ToLower().Contains(value)) ||
-                    employee.DienThoai.Contains(value));
-            }
-
-            if (departmentId is > 0)
-            {
-                filtered = filtered.Where(employee => employee.MaPhongBan == departmentId.Value);
-
-                if (positionId is > 0)
-                    filtered = filtered.Where(employee => employee.MaChucVu == positionId.Value);
-            }
-
-            if (!string.IsNullOrWhiteSpace(status))
-                filtered = filtered.Where(employee => employee.TrangThai == status);
-            else
-                filtered = filtered.Where(employee => employee.TrangThai != "DA_THOI_VIEC");
-
-            var items = filtered.Select(employee =>
-            {
-                var contract = employee.HopDongs
-                    .OrderByDescending(item => item.NgayBatDau)
-                    .FirstOrDefault();
-                var days = contract?.NgayKetThuc is DateOnly endDate
-                    ? endDate.DayNumber - today.DayNumber
-                    : (int?)null;
-                var state = GetContractState(contract, days);
-                return new EmployeeListItemViewModel
-                {
-                    Employee = employee,
-                    LatestContract = contract,
-                    ContractDaysRemaining = days,
-                    ContractState = state,
-                    ResignationContracts = FindResignationContracts(employee.HopDongs, today)
-                };
-            });
-
-            if (contractFilter == "SAP_HET_HAN")
-                items = items.Where(item => item.ContractDaysRemaining is >= 0 and <= 30);
-            else if (contractFilter == "DA_HET_HAN")
-                items = items.Where(item => item.ContractDaysRemaining < 0);
-            else if (contractFilter == "HIEU_LUC")
-                items = items.Where(item => item.ContractState == "HIEU_LUC");
-
-            var result = items.OrderBy(item => item.Employee.Ten).ThenBy(item => item.Employee.Ho).ToList();
+            var result = FilterEmployees(allEmployees, keyword, departmentId, positionId, status, contractFilter, today);
             var totalFiltered = result.Count;
             var totalPages = Math.Max(1, (int)Math.Ceiling(totalFiltered / (double)pageSize));
             var pageNumber = Math.Clamp(page, 1, totalPages);
@@ -197,6 +138,170 @@ public class NhanVienController : Controller
 
             return View(errorModel);
         }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportCsv(string? keyword, int? departmentId, int? positionId, string? status, string? contractFilter)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        try
+        {
+            var allEmployees = await LoadAllEmployeesAsync();
+            var employees = FilterEmployees(allEmployees, keyword, departmentId, positionId, status, contractFilter, today);
+
+            var sb = new StringBuilder();
+            sb.Append("Mã NV,Họ và tên,Giới tính,Ngày sinh,Phòng ban,Chức vụ,Email công vụ,Email cá nhân,Điện thoại,Trình độ,Ngày vào làm,Tài khoản,Trạng thái")
+              .Append("\r\n");
+
+            foreach (var item in employees)
+            {
+                var employee = item.Employee;
+                var genderText = employee.GioiTinh switch
+                {
+                    "NAM" => "Nam",
+                    "NU" => "Nữ",
+                    "KHAC" => "Khác",
+                    _ => string.Empty
+                };
+                var accountStatusText = item.AccountStatus switch
+                {
+                    "DA_CAP" => "Đã cấp",
+                    "CHO_CAP" => "Chờ cấp",
+                    "TU_CHOI" => "Từ chối",
+                    _ => "Chưa cấp"
+                };
+                var statusText = employee.TrangThai switch
+                {
+                    "CHO_HOP_DONG" => "Chờ ký hợp đồng",
+                    "DANG_LAM" when item.ContractState == "DA_HET_HAN" => "Chờ gia hạn",
+                    "DANG_LAM" when item.ContractState == "CHUA_HIEU_LUC" => "Chờ ngày vào làm",
+                    "DANG_LAM" => "Đang làm",
+                    "NGHI_PHEP" => "Tạm nghỉ",
+                    _ => "Đã nghỉ việc"
+                };
+
+                sb.Append(string.Join(',',
+                        EscapeCsvCell($"NV-{employee.MaNhanVien}"),
+                        EscapeCsvCell(employee.HoTen),
+                        EscapeCsvCell(genderText),
+                        EscapeCsvCell(employee.NgaySinh?.ToString("dd/MM/yyyy")),
+                        EscapeCsvCell(employee.PhongBan?.TenPhongBan ?? "Chưa phân phòng"),
+                        EscapeCsvCell(employee.ChucVu?.TenChucVu ?? "Chưa phân chức vụ"),
+                        EscapeCsvCell(employee.EmailCongVu),
+                        EscapeCsvCell(employee.EmailCaNhan),
+                        EscapeCsvCell(employee.DienThoai),
+                        EscapeCsvCell(employee.TrinhDo),
+                        EscapeCsvCell(employee.NgayVaoLam?.ToString("dd/MM/yyyy")),
+                        EscapeCsvCell(accountStatusText),
+                        EscapeCsvCell(statusText)))
+                  .Append("\r\n");
+            }
+
+            return File(BuildCsvBytes(sb), "text/csv; charset=utf-8", $"TheOverTimeHotel_NhanVien_{today:yyyy-MM-dd}.csv");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi xuất CSV danh sách nhân viên từ CSDL Supabase.");
+            TempData["Error"] = "Không thể xuất danh sách nhân viên. Vui lòng kiểm tra kết nối CSDL.";
+            return RedirectToAction(nameof(Index), new { keyword, departmentId, positionId, status, contractFilter });
+        }
+    }
+
+    private Task<List<NhanVien>> LoadAllEmployeesAsync() =>
+        this.SearchDataAsync("employees:list", () => _context.NhanViens.AsNoTracking().AsSplitQuery().Where(employee => employee.IsProfileComplete)
+            .Include(employee => employee.PhongBan)
+            .Include(employee => employee.ChucVu)
+            .Include(employee => employee.HopDongs)
+            .Include(employee => employee.TaiKhoan)
+                .ThenInclude(t => t!.VaiTro)
+            .Include(employee => employee.YeuCauTaiKhoanCuaNhanVien.OrderByDescending(request => request.NgayGui)
+                .ThenByDescending(request => request.MaYeuCau).Take(1))
+            .ToListAsync());
+
+    private static List<EmployeeListItemViewModel> FilterEmployees(
+        IReadOnlyList<NhanVien> allEmployees,
+        string? keyword,
+        int? departmentId,
+        int? positionId,
+        string? status,
+        string? contractFilter,
+        DateOnly today)
+    {
+        keyword = keyword?.Trim();
+        status = string.IsNullOrWhiteSpace(status) ? null : status;
+        contractFilter = string.IsNullOrWhiteSpace(contractFilter) ? null : contractFilter;
+        if (departmentId is not > 0) positionId = null;
+
+        // Lọc trên bản sao danh sách trong cache, không truy vấn lại theo keyword.
+        var filtered = allEmployees.AsEnumerable();
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.ToLower();
+            filtered = filtered.Where(employee =>
+                employee.HoTen.ToLower().Contains(value) ||
+                employee.EmailCongVu.ToLower().Contains(value) ||
+                (employee.EmailCaNhan != null && employee.EmailCaNhan.ToLower().Contains(value)) ||
+                employee.DienThoai.Contains(value));
+        }
+
+        if (departmentId is > 0)
+        {
+            filtered = filtered.Where(employee => employee.MaPhongBan == departmentId.Value);
+
+            if (positionId is > 0)
+                filtered = filtered.Where(employee => employee.MaChucVu == positionId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+            filtered = filtered.Where(employee => employee.TrangThai == status);
+        else
+            filtered = filtered.Where(employee => employee.TrangThai != "DA_THOI_VIEC");
+
+        var items = filtered.Select(employee =>
+        {
+            var contract = employee.HopDongs
+                .OrderByDescending(item => item.NgayBatDau)
+                .FirstOrDefault();
+            var days = contract?.NgayKetThuc is DateOnly endDate
+                ? endDate.DayNumber - today.DayNumber
+                : (int?)null;
+            var state = GetContractState(contract, days);
+            return new EmployeeListItemViewModel
+            {
+                Employee = employee,
+                LatestContract = contract,
+                ContractDaysRemaining = days,
+                ContractState = state,
+                ResignationContracts = FindResignationContracts(employee.HopDongs, today)
+            };
+        });
+
+        if (contractFilter == "SAP_HET_HAN")
+            items = items.Where(item => item.ContractDaysRemaining is >= 0 and <= 30);
+        else if (contractFilter == "DA_HET_HAN")
+            items = items.Where(item => item.ContractDaysRemaining < 0);
+        else if (contractFilter == "HIEU_LUC")
+            items = items.Where(item => item.ContractState == "HIEU_LUC");
+
+        return items.OrderBy(item => item.Employee.Ten).ThenBy(item => item.Employee.Ho).ToList();
+    }
+
+    internal static string EscapeCsvCell(string? value)
+    {
+        var text = (value ?? string.Empty).Replace("\r", " ").Replace("\n", " ").Trim();
+        if (text.Length > 0 && text[0] is '=' or '+' or '-' or '@' or '\t')
+            text = "'" + text;
+        return $"\"{text.Replace("\"", "\"\"")}\"";
+    }
+
+    internal static byte[] BuildCsvBytes(StringBuilder sb)
+    {
+        var preamble = Encoding.UTF8.GetPreamble();
+        var body = Encoding.UTF8.GetBytes(sb.ToString());
+        var bytes = new byte[preamble.Length + body.Length];
+        Buffer.BlockCopy(preamble, 0, bytes, 0, preamble.Length);
+        Buffer.BlockCopy(body, 0, bytes, preamble.Length, body.Length);
+        return bytes;
     }
 
     [HttpGet]
@@ -603,21 +708,111 @@ public class NhanVienController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Print()
+    public async Task<IActionResult> Print(
+        string? keyword = null,
+        int? departmentId = null,
+        int? positionId = null,
+        string? status = null,
+        string? contractFilter = null)
     {
+        keyword = keyword?.Trim();
+        status = string.IsNullOrWhiteSpace(status) ? null : status;
+        contractFilter = string.IsNullOrWhiteSpace(contractFilter) ? null : contractFilter;
+        if (departmentId is not > 0) positionId = null;
+
+        var hasFilter = !string.IsNullOrWhiteSpace(keyword) ||
+                        departmentId is > 0 ||
+                        positionId is > 0 ||
+                        !string.IsNullOrWhiteSpace(status) ||
+                        !string.IsNullOrWhiteSpace(contractFilter);
+
         var departments = await _context.PhongBans.AsNoTracking()
             .OrderBy(p => p.TenPhongBan).ToListAsync();
-        var employees = await _context.NhanViens.AsNoTracking()
-            .Where(e => e.IsProfileComplete && e.TrangThai != "DA_THOI_VIEC")
-            .Include(e => e.ChucVu).OrderBy(e => e.Ten).ThenBy(e => e.Ho).ThenBy(e => e.MaNhanVien)
-            .ToListAsync();
+        var allEmployees = await LoadAllEmployeesAsync();
+        var employees = FilterEmployees(allEmployees, keyword, departmentId, positionId, status, contractFilter, DateOnly.FromDateTime(DateTime.Today))
+            .Select(item => item.Employee)
+            .OrderBy(e => e.Ten).ThenBy(e => e.Ho).ThenBy(e => e.MaNhanVien)
+            .ToList();
+
         var byDepartment = employees.ToLookup(e => e.MaPhongBan);
-        var groups = departments.Select(p => new EmployeePrintDepartment(p.TenPhongBan,
-            byDepartment[p.MaPhongBan].ToList())).ToList();
-        var departmentIds = departments.Select(p => p.MaPhongBan).ToHashSet();
-        var unassigned = employees.Where(e => !e.MaPhongBan.HasValue || !departmentIds.Contains(e.MaPhongBan.Value)).ToList();
-        if (unassigned.Count > 0) groups.Add(new("Chưa phân phòng ban", unassigned));
-        return View(new EmployeePrintViewModel(groups, departments.Count, employees.Count, DateTime.Now));
+        List<EmployeePrintDepartment> groups;
+        int departmentCount;
+        string? filterSummary = null;
+
+        if (!hasFilter)
+        {
+            groups = departments.Select(p => new EmployeePrintDepartment(p.TenPhongBan,
+                byDepartment[p.MaPhongBan].ToList())).ToList();
+            var departmentIds = departments.Select(p => p.MaPhongBan).ToHashSet();
+            var unassigned = employees.Where(e => !e.MaPhongBan.HasValue || !departmentIds.Contains(e.MaPhongBan.Value)).ToList();
+            if (unassigned.Count > 0) groups.Add(new("Chưa phân phòng ban", unassigned));
+            departmentCount = departments.Count;
+        }
+        else
+        {
+            if (departmentId is > 0)
+            {
+                groups = departments.Where(p => p.MaPhongBan == departmentId.Value)
+                    .Select(p => new EmployeePrintDepartment(p.TenPhongBan, byDepartment[p.MaPhongBan].ToList()))
+                    .ToList();
+            }
+            else
+            {
+                groups = departments.Where(p => byDepartment[p.MaPhongBan].Any())
+                    .Select(p => new EmployeePrintDepartment(p.TenPhongBan, byDepartment[p.MaPhongBan].ToList()))
+                    .ToList();
+                var departmentIds = departments.Select(p => p.MaPhongBan).ToHashSet();
+                var unassigned = employees.Where(e => !e.MaPhongBan.HasValue || !departmentIds.Contains(e.MaPhongBan.Value)).ToList();
+                if (unassigned.Count > 0) groups.Add(new("Chưa phân phòng ban", unassigned));
+            }
+
+            departmentCount = groups.Count;
+
+            var summaryParts = new List<string>
+            {
+                status switch
+                {
+                    "DANG_LAM" => "Trạng thái: Đang làm",
+                    "NGHI_PHEP" => "Trạng thái: Tạm nghỉ",
+                    "DA_THOI_VIEC" => "Trạng thái: Đã nghỉ việc",
+                    "CHO_HOP_DONG" => "Trạng thái: Chờ ký hợp đồng",
+                    _ => "Trạng thái: Chưa thôi việc"
+                }
+            };
+
+            if (departmentId is > 0)
+            {
+                var deptName = departments.FirstOrDefault(p => p.MaPhongBan == departmentId.Value)?.TenPhongBan;
+                if (!string.IsNullOrWhiteSpace(deptName)) summaryParts.Add($"Phòng ban: {deptName}");
+            }
+
+            if (positionId is > 0)
+            {
+                var posName = await _context.ChucVus.AsNoTracking()
+                    .Where(x => x.MaChucVu == positionId.Value)
+                    .Select(x => x.TenChucVu)
+                    .FirstOrDefaultAsync();
+                if (!string.IsNullOrWhiteSpace(posName)) summaryParts.Add($"Chức vụ: {posName}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(contractFilter))
+            {
+                summaryParts.Add(contractFilter switch
+                {
+                    "SAP_HET_HAN" => "HĐ sắp hết hạn",
+                    "DA_HET_HAN" => "HĐ đã hết hạn",
+                    "HIEU_LUC" => "HĐ đang hiệu lực",
+                    _ => $"Hợp đồng: {contractFilter}"
+                });
+            }
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+                summaryParts.Add($"Từ khóa: \"{keyword}\"");
+
+            filterSummary = "Phạm vi lọc: " + string.Join(" · ", summaryParts);
+        }
+
+        return View(new EmployeePrintViewModel(groups, departmentCount, employees.Count, DateTime.Now, filterSummary));
     }
 
     [HttpGet]

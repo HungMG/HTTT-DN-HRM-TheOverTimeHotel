@@ -39,12 +39,7 @@ public partial class HopDongController : Controller
         try
         {
             // Thực thi tuần tự trên cùng DbContext instance để đảm bảo an toàn đơn luồng (Thread-safe)
-            var allContracts = await this.SearchDataAsync("contracts:list", () => _context.HopDongs.AsNoTracking()
-                .Include(c => c.NhanVien)
-                    .ThenInclude(nv => nv!.PhongBan)
-                .Include(c => c.NhanVien)
-                    .ThenInclude(nv => nv!.ChucVu)
-                .ToListAsync());
+            var allContracts = await LoadAllContractsAsync();
             var allEmployees = await this.SearchDataAsync("contracts:employees", () => _context.NhanViens.AsNoTracking()
                 .Include(nv => nv.PhongBan)
                 .Include(nv => nv.ChucVu)
@@ -54,58 +49,7 @@ public partial class HopDongController : Controller
                 .OrderBy(p => p.TenPhongBan)
                 .ToListAsync());
 
-            // Lọc trên bộ nhớ máy chủ (0ms)
-            var filtered = allContracts.AsEnumerable();
-            if (!string.IsNullOrWhiteSpace(keyword))
-            {
-                var value = keyword.ToLower();
-                // Đường dự phòng đọc trên bộ nhớ — vẫn cần vì dữ liệu cũ có thể
-                // còn câu tiếng Việt trong cột thô.
-                var maLoaiKhop = ContractTypes.MatchingCodes(keyword);
-                filtered = filtered.Where(contract =>
-                    contract.SoHopDong.ToLower().Contains(value) ||
-                    maLoaiKhop.Contains(contract.LoaiHopDong) ||
-                    contract.LoaiHopDong.ToLower().Contains(value) ||
-                    (contract.NhanVien != null && contract.NhanVien.HoTen.ToLower().Contains(value)));
-            }
-
-            if (departmentId is > 0)
-            {
-                filtered = filtered.Where(contract => contract.NhanVien != null && contract.NhanVien.MaPhongBan == departmentId.Value);
-            }
-
-            bool IsRenewed(HopDong contract) => allContracts.Any(other => other.MaNhanVien == contract.MaNhanVien &&
-                                                          other.MaHopDong != contract.MaHopDong &&
-                                                          other.NgayBatDau >= (contract.NgayKetThuc ?? contract.NgayBatDau) &&
-                                                          (other.TrangThai == "HIEU_LUC" || !other.NgayKetThuc.HasValue || other.NgayKetThuc.Value >= today));
-
-            var items = filtered.Select(contract =>
-            {
-                var days = contract.NgayKetThuc is DateOnly endDate ? endDate.DayNumber - today.DayNumber : (int?)null;
-                var isRenewed = IsRenewed(contract);
-                return new HopDongListItemViewModel
-                {
-                    Contract = contract,
-                    EmployeeName = contract.NhanVien?.HoTen ?? "Nhân viên không tồn tại",
-                    DepartmentName = contract.NhanVien?.PhongBan?.TenPhongBan ?? "Khách sạn",
-                    PositionName = contract.NhanVien?.ChucVu?.TenChucVu ?? "Chưa phân bổ",
-                    PersonalEmail = contract.NhanVien?.EmailCaNhan,
-                    DaysRemaining = days,
-                    State = ContractState.Classify(contract, today),
-                    IsRenewed = isRenewed
-                };
-            });
-
-            // Một bộ lọc trạng thái duy nhất; mặc định chỉ hiện hợp đồng đang làm việc.
-            items = contractFilter switch
-            {
-                "SAP_HET_HAN" => items.Where(item => item.State == "SAP_HET_HAN"),
-                "CAN_XU_LY" => items.Where(item => item.State == "DA_HET_HAN" && !item.IsRenewed),
-                "CHUA_HIEU_LUC" => items.Where(item => item.State == "CHUA_HIEU_LUC"),
-                "DA_CHAM_DUT" => items.Where(item => item.State == "DA_CHAM_DUT"),
-                "TAT_CA" => items,
-                _ => items.Where(item => item.State is "HIEU_LUC" or "SAP_HET_HAN" or "CHUA_HIEU_LUC")
-            };
+            var orderedContracts = FilterContracts(allContracts, keyword, contractFilter, departmentId, today);
 
             var employeeOptions = allEmployees.Select(item => new SelectListItem($"{item.Ho} {item.Ten} - NV-{item.MaNhanVien:D3}", item.MaNhanVien.ToString())).ToList();
             var departmentOptions = allDepartments.Select(d => new SelectListItem(d.TenPhongBan, d.MaPhongBan.ToString(), d.MaPhongBan == departmentId)).ToList();
@@ -138,7 +82,6 @@ public partial class HopDongController : Controller
             }).ToList();
             ViewBag.EmployeeList = employeeItems;
 
-            var orderedContracts = items.OrderByDescending(i => i.Contract.NgayBatDau).ToList();
             var totalFiltered = orderedContracts.Count;
             var totalPages = Math.Max(1, (int)Math.Ceiling(totalFiltered / (double)pageSize));
             var pageNumber = Math.Clamp(page, 1, totalPages);
@@ -177,7 +120,7 @@ public partial class HopDongController : Controller
                 ActiveContracts = allContracts.Count(contract => ContractState.Classify(contract, today) is "HIEU_LUC" or "SAP_HET_HAN" or "CHUA_HIEU_LUC"),
                 ExpiringContracts = allContracts.Count(contract => ContractState.Classify(contract, today) == "SAP_HET_HAN"),
                 // "Cần xử lý": hết hạn nhưng chưa có hợp đồng nối tiếp (cùng điều kiện với bộ lọc CAN_XU_LY).
-                ExpiredContracts = allContracts.Count(contract => ContractState.Classify(contract, today) == "DA_HET_HAN" && !IsRenewed(contract))
+                ExpiredContracts = allContracts.Count(contract => ContractState.Classify(contract, today) == "DA_HET_HAN" && !IsContractRenewed(allContracts, contract, today))
             };
 
             if (employeeId.HasValue)
@@ -240,6 +183,187 @@ public partial class HopDongController : Controller
 
             return View(errorModel);
         }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportCsv(string? keyword, string? contractFilter, int? departmentId)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        try
+        {
+            var allContracts = await LoadAllContractsAsync();
+            var contracts = FilterContracts(allContracts, keyword, contractFilter, departmentId, today);
+
+            var sb = new StringBuilder();
+            sb.Append("Số hợp đồng,Mã NV,Nhân sự,Phòng ban,Chức vụ,Loại hợp đồng,Giai đoạn,Ngày bắt đầu,Ngày kết thúc,Lương cơ bản (VNĐ),Trạng thái,Đã gia hạn")
+              .Append("\r\n");
+
+            foreach (var item in contracts)
+            {
+                var contract = item.Contract;
+                var stageText = contract.HinhThucHopDong == "THU_VIEC" ? "Thử việc" : "Chính thức";
+                var stateText = item.State switch
+                {
+                    "DA_CHAM_DUT" => "Đã chấm dứt",
+                    "DA_HET_HAN" => "Hết hạn",
+                    "SAP_HET_HAN" => "Sắp hết hạn",
+                    "CHUA_HIEU_LUC" => "Chưa hiệu lực",
+                    _ => "Đang hiệu lực"
+                };
+
+                sb.Append(string.Join(',',
+                        NhanVienController.EscapeCsvCell(contract.SoHopDong),
+                        NhanVienController.EscapeCsvCell($"NV-{contract.MaNhanVien:D3}"),
+                        NhanVienController.EscapeCsvCell(item.EmployeeName),
+                        NhanVienController.EscapeCsvCell(item.DepartmentName),
+                        NhanVienController.EscapeCsvCell(item.PositionName),
+                        NhanVienController.EscapeCsvCell(ContractTypes.ToDisplayName(contract.LoaiHopDong)),
+                        NhanVienController.EscapeCsvCell(stageText),
+                        NhanVienController.EscapeCsvCell(contract.NgayBatDau.ToString("dd/MM/yyyy")),
+                        NhanVienController.EscapeCsvCell(contract.NgayKetThuc?.ToString("dd/MM/yyyy") ?? "Không thời hạn"),
+                        contract.LuongCoBan.ToString("0", CultureInfo.InvariantCulture),
+                        NhanVienController.EscapeCsvCell(stateText),
+                        NhanVienController.EscapeCsvCell(item.IsRenewed ? "Có" : "Không")))
+                  .Append("\r\n");
+            }
+
+            return File(NhanVienController.BuildCsvBytes(sb), "text/csv; charset=utf-8", $"TheOverTimeHotel_HopDong_{today:yyyy-MM-dd}.csv");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi xuất CSV danh sách hợp đồng từ CSDL Supabase.");
+            TempData["Error"] = "Không thể xuất danh sách hợp đồng. Vui lòng kiểm tra kết nối CSDL.";
+            return RedirectToAction(nameof(Index), new { keyword, contractFilter, departmentId });
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> PrintList(string? keyword, string? contractFilter, int? departmentId)
+    {
+        keyword = keyword?.Trim();
+        contractFilter = string.IsNullOrWhiteSpace(contractFilter) ? null : contractFilter;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        try
+        {
+            var allContracts = await LoadAllContractsAsync();
+            var contracts = FilterContracts(allContracts, keyword, contractFilter, departmentId, today);
+
+            var scopeParts = new List<string>
+            {
+                contractFilter switch
+                {
+                    "SAP_HET_HAN" => "Trạng thái: Sắp hết hạn (≤ 30 ngày)",
+                    "CAN_XU_LY" => "Trạng thái: Cần xử lý (hết hạn, chưa gia hạn)",
+                    "CHUA_HIEU_LUC" => "Trạng thái: Chưa hiệu lực",
+                    "DA_CHAM_DUT" => "Trạng thái: Đã chấm dứt",
+                    "TAT_CA" => "Trạng thái: Tất cả hợp đồng",
+                    _ => "Trạng thái: Đang làm việc"
+                }
+            };
+
+            if (departmentId is > 0)
+            {
+                var allDepartments = await this.SearchDataAsync("contracts:departments", () => _context.PhongBans.AsNoTracking()
+                    .OrderBy(p => p.TenPhongBan)
+                    .ToListAsync());
+                var deptName = allDepartments.FirstOrDefault(d => d.MaPhongBan == departmentId.Value)?.TenPhongBan;
+                scopeParts.Add(!string.IsNullOrWhiteSpace(deptName)
+                    ? $"Phòng ban: {deptName}"
+                    : $"Phòng ban: #{departmentId.Value}");
+            }
+            else
+            {
+                scopeParts.Add("Phòng ban: Tất cả");
+            }
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+                scopeParts.Add($"Từ khóa: \"{keyword}\"");
+
+            var filterSummary = string.Join(" · ", scopeParts);
+            var totalBaseSalary = contracts.Sum(x => x.Contract.LuongCoBan);
+            return View("PrintList", new HopDongPrintListViewModel(contracts, filterSummary, totalBaseSalary, DateTime.Now));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi chuẩn bị trang in danh sách hợp đồng từ CSDL Supabase.");
+            TempData["Error"] = "Không thể mở trang in danh sách hợp đồng. Vui lòng kiểm tra kết nối CSDL.";
+            return RedirectToAction(nameof(Index), new { keyword, contractFilter, departmentId });
+        }
+    }
+
+    private Task<List<HopDong>> LoadAllContractsAsync() =>
+        this.SearchDataAsync("contracts:list", () => _context.HopDongs.AsNoTracking()
+            .Include(c => c.NhanVien)
+                .ThenInclude(nv => nv!.PhongBan)
+            .Include(c => c.NhanVien)
+                .ThenInclude(nv => nv!.ChucVu)
+            .ToListAsync());
+
+    private static bool IsContractRenewed(IReadOnlyList<HopDong> allContracts, HopDong contract, DateOnly today) =>
+        allContracts.Any(other => other.MaNhanVien == contract.MaNhanVien &&
+                                  other.MaHopDong != contract.MaHopDong &&
+                                  other.NgayBatDau >= (contract.NgayKetThuc ?? contract.NgayBatDau) &&
+                                  (other.TrangThai == "HIEU_LUC" || !other.NgayKetThuc.HasValue || other.NgayKetThuc.Value >= today));
+
+    private static List<HopDongListItemViewModel> FilterContracts(
+        IReadOnlyList<HopDong> allContracts,
+        string? keyword,
+        string? contractFilter,
+        int? departmentId,
+        DateOnly today)
+    {
+        keyword = keyword?.Trim();
+        contractFilter = string.IsNullOrWhiteSpace(contractFilter) ? null : contractFilter;
+
+        // Lọc trên bộ nhớ máy chủ (0ms)
+        var filtered = allContracts.AsEnumerable();
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.ToLower();
+            // Đường dự phòng đọc trên bộ nhớ — vẫn cần vì dữ liệu cũ có thể
+            // còn câu tiếng Việt trong cột thô.
+            var maLoaiKhop = ContractTypes.MatchingCodes(keyword);
+            filtered = filtered.Where(contract =>
+                contract.SoHopDong.ToLower().Contains(value) ||
+                maLoaiKhop.Contains(contract.LoaiHopDong) ||
+                contract.LoaiHopDong.ToLower().Contains(value) ||
+                (contract.NhanVien != null && contract.NhanVien.HoTen.ToLower().Contains(value)));
+        }
+
+        if (departmentId is > 0)
+        {
+            filtered = filtered.Where(contract => contract.NhanVien != null && contract.NhanVien.MaPhongBan == departmentId.Value);
+        }
+
+        var items = filtered.Select(contract =>
+        {
+            var days = contract.NgayKetThuc is DateOnly endDate ? endDate.DayNumber - today.DayNumber : (int?)null;
+            var isRenewed = IsContractRenewed(allContracts, contract, today);
+            return new HopDongListItemViewModel
+            {
+                Contract = contract,
+                EmployeeName = contract.NhanVien?.HoTen ?? "Nhân viên không tồn tại",
+                DepartmentName = contract.NhanVien?.PhongBan?.TenPhongBan ?? "Khách sạn",
+                PositionName = contract.NhanVien?.ChucVu?.TenChucVu ?? "Chưa phân bổ",
+                PersonalEmail = contract.NhanVien?.EmailCaNhan,
+                DaysRemaining = days,
+                State = ContractState.Classify(contract, today),
+                IsRenewed = isRenewed
+            };
+        });
+
+        // Một bộ lọc trạng thái duy nhất; mặc định chỉ hiện hợp đồng đang làm việc.
+        items = contractFilter switch
+        {
+            "SAP_HET_HAN" => items.Where(item => item.State == "SAP_HET_HAN"),
+            "CAN_XU_LY" => items.Where(item => item.State == "DA_HET_HAN" && !item.IsRenewed),
+            "CHUA_HIEU_LUC" => items.Where(item => item.State == "CHUA_HIEU_LUC"),
+            "DA_CHAM_DUT" => items.Where(item => item.State == "DA_CHAM_DUT"),
+            "TAT_CA" => items,
+            _ => items.Where(item => item.State is "HIEU_LUC" or "SAP_HET_HAN" or "CHUA_HIEU_LUC")
+        };
+
+        return items.OrderByDescending(i => i.Contract.NgayBatDau).ToList();
     }
 
     [HttpPost]

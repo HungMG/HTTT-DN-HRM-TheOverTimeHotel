@@ -46,7 +46,7 @@ public sealed record EmployeeResignationAction(NhanVien Employee, IReadOnlyList<
 
 public sealed record EmployeePrintDepartment(string Name, IReadOnlyList<NhanVien> Employees);
 public sealed record EmployeePrintViewModel(IReadOnlyList<EmployeePrintDepartment> Departments,
-    int DepartmentCount, int EmployeeCount, DateTime PrintedAt);
+    int DepartmentCount, int EmployeeCount, DateTime PrintedAt, string? FilterSummary = null);
 
 public class NhanVienProfileModalViewModel
 {

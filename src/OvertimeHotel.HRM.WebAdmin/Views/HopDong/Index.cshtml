@@ -98,12 +98,27 @@
                 <button type="button" class="btn btn-sm btn-hotel-primary rounded-3 px-3 fw-semibold catalog-action-btn" data-bs-toggle="modal" data-bs-target="#createContractModal">
                     <i class="bi bi-plus-lg me-1"></i> Lập hợp đồng mới
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn" data-catalog-export="HopDong" title="Xuất danh sách ra file CSV mở bằng Excel">
+                <a id="contractExportCsvLink"
+                   asp-action="ExportCsv"
+                   asp-route-keyword="@Model.Keyword"
+                   asp-route-contractFilter="@Model.ContractFilter"
+                   asp-route-departmentId="@Model.DepartmentId"
+                   download
+                   class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn"
+                   title="Xuất toàn bộ danh sách hợp đồng theo bộ lọc hiện tại ra file CSV mở bằng Excel">
                     <i class="bi bi-file-earmark-excel text-success me-1"></i> Xuất CSV
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn" data-catalog-print title="In danh sách hợp đồng chuẩn A4">
+                </a>
+                <a id="contractPrintListLink"
+                   asp-action="PrintList"
+                   asp-route-keyword="@Model.Keyword"
+                   asp-route-contractFilter="@Model.ContractFilter"
+                   asp-route-departmentId="@Model.DepartmentId"
+                   target="_blank"
+                   rel="noopener"
+                   class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold catalog-action-btn"
+                   title="In toàn bộ danh sách hợp đồng theo bộ lọc hiện tại (khổ A4 ngang)">
                     <i class="bi bi-printer text-primary me-1"></i> In danh sách
-                </button>
+                </a>
                 <span class="catalog-badge" data-catalog-count>
                     <i class="bi bi-file-earmark-text-fill me-1"></i> @Model.TotalFilteredContracts hợp đồng
                 </span>
@@ -332,6 +347,7 @@
             if (shouldPushState) {
                 window.history.pushState({ path: url.toString() }, '', url.toString());
             }
+            syncContractActionLinks();
 
             const toolbarCount = document.querySelector('.catalog-toolbar [data-catalog-count]');
             const newBadge = document.querySelector('#contractTableContainer [data-catalog-count]');
@@ -399,10 +415,37 @@
             form.querySelectorAll('input, select').forEach(c => c.value = '');
         }
         updateResetFilterButtonVisibility();
+        syncContractActionLinks();
         loadContractTable({ keyword: '', contractFilter: '', departmentId: '', page: 1 });
     }
 
+    function syncContractActionLinks() {
+        const form = document.querySelector('.catalog-toolbar form[method="get"]');
+        const params = new URLSearchParams();
+        if (form) {
+            const formData = new FormData(form);
+            for (const key of ['keyword', 'contractFilter', 'departmentId']) {
+                const val = (formData.get(key) || '').toString().trim();
+                if (val) params.set(key, val);
+            }
+        }
+        const query = params.toString();
+        const exportLink = document.getElementById('contractExportCsvLink');
+        if (exportLink) {
+            const base = '@Url.Action("ExportCsv", "HopDong")';
+            exportLink.href = query ? `${base}?${query}` : base;
+        }
+        const printLink = document.getElementById('contractPrintListLink');
+        if (printLink) {
+            const base = '@Url.Action("PrintList", "HopDong")';
+            printLink.href = query ? `${base}?${query}` : base;
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+        syncContractActionLinks();
+        document.getElementById('contractExportCsvLink')?.addEventListener('click', syncContractActionLinks);
+        document.getElementById('contractPrintListLink')?.addEventListener('click', syncContractActionLinks);
         const form = document.querySelector('.catalog-toolbar form[method="get"]');
         if (form) {
             form.addEventListener('submit', (e) => {

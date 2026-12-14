@@ -34,6 +34,12 @@ public class HopDongListItemViewModel
     public bool IsRenewed { get; init; }
 }
 
+public sealed record HopDongPrintListViewModel(
+    IReadOnlyList<HopDongListItemViewModel> Contracts,
+    string FilterSummary,
+    decimal TotalBaseSalary,
+    DateTime PrintedAt);
+
 public class HopDongDetailsModalViewModel
 {
     public HopDong Contract { get; init; } = new();
