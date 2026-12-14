@@ -73,36 +73,75 @@
         </form>
     </div>
 
-    @if (Model.IsHR && Model.UnacceptedEvents.Count > 0)
+    @if (Model.IsHR && (Model.HasUnacceptedEvents || Model.HasPendingExplanations))
     {
-        <div class="alert alert-warning border-warning-subtle shadow-sm mb-3" role="alert">
-            <div class="d-flex align-items-start gap-2">
-                <i class="bi bi-exclamation-triangle-fill text-warning fs-5 mt-1 flex-shrink-0" aria-hidden="true"></i>
-                <div class="flex-grow-1">
-                    <div class="fw-bold text-dark">
-                        Còn @Model.UnacceptedEvents.Count sự kiện trong @periodLabel chưa nghiệm thu
-                    </div>
-                    <div class="small text-muted mb-2">
-                        Cần nghiệm thu đầy đủ các sự kiện trước khi tính lương để tiền sự kiện được ghi nhận chính xác vào phiếu lương nhân viên. Chức năng tính lương đang tạm khóa cho đến khi hoàn tất nghiệm thu.
-                    </div>
-                    <div class="d-flex flex-wrap gap-2">
-                        @foreach (var ev in Model.UnacceptedEvents)
-                        {
-                            <a class="badge rounded-pill text-bg-light border border-warning-subtle text-dark text-decoration-none px-3 py-2 fw-semibold"
-                               asp-controller="SuKien"
-                               asp-action="Index"
-                               asp-route-year="@ev.TargetYear"
-                               asp-route-month="@ev.TargetMonth"
-                               asp-route-date="@ev.TargetDate.ToString("yyyy-MM-dd")"
-                               asp-route-eventId="@ev.Id"
-                               asp-route-tab="acceptance">
-                                <i class="bi bi-calendar-event text-warning me-1" aria-hidden="true"></i>
-                                @ev.Code · @ev.Name (@ev.StartLocal.ToString("dd/MM")) — @ev.StatusLabel
-                            </a>
-                        }
+        var noticeColClass = Model.HasUnacceptedEvents && Model.HasPendingExplanations ? "col-xl-6" : "col-12";
+        <div class="row g-3 mb-3">
+            @if (Model.HasUnacceptedEvents)
+            {
+                <div class="@noticeColClass">
+                    <div class="payroll-notice-card payroll-notice-card--events" role="alert">
+                        <div class="payroll-notice-head">
+                            <span class="payroll-notice-icon"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i></span>
+                            <div class="min-w-0">
+                                <div class="payroll-notice-title">
+                                    Còn @Model.UnacceptedEvents.Count sự kiện trong @periodLabel chưa nghiệm thu
+                                </div>
+                                <div class="payroll-notice-sub">
+                                    Cần nghiệm thu đầy đủ trước khi tính lương để ghi nhận đúng thù lao sự kiện.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="payroll-notice-chips">
+                            @foreach (var ev in Model.UnacceptedEvents)
+                            {
+                                <a class="payroll-notice-chip"
+                                   asp-controller="SuKien"
+                                   asp-action="Index"
+                                   asp-route-year="@ev.TargetYear"
+                                   asp-route-month="@ev.TargetMonth"
+                                   asp-route-date="@ev.TargetDate.ToString("yyyy-MM-dd")"
+                                   asp-route-eventId="@ev.Id"
+                                   asp-route-tab="acceptance">
+                                    <i class="bi bi-calendar-event text-warning flex-shrink-0" aria-hidden="true"></i>
+                                    <span class="text-truncate">@ev.Code · @ev.Name (@ev.StartLocal.ToString("dd/MM")) — @ev.StatusLabel</span>
+                                </a>
+                            }
+                        </div>
                     </div>
                 </div>
-            </div>
+            }
+
+            @if (Model.HasPendingExplanations)
+            {
+                <div class="@noticeColClass">
+                    <div class="payroll-notice-card payroll-notice-card--explanations" role="alert">
+                        <div class="payroll-notice-head">
+                            <span class="payroll-notice-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
+                            <div class="min-w-0">
+                                <div class="payroll-notice-title">
+                                    Còn @Model.PendingExplanations.Count giải trình chấm công trong @periodLabel đang chờ xử lý
+                                </div>
+                                <div class="payroll-notice-sub">
+                                    Có thể tính và phát hành nháp, nhưng cần xử lý hết trước khi chốt gửi Ban Giám Đốc duyệt.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="payroll-notice-chips">
+                            @foreach (var ex in Model.PendingExplanations)
+                            {
+                                <a class="payroll-notice-chip"
+                                   asp-controller="GiaiTrinhChamCong"
+                                   asp-action="Index"
+                                   asp-route-tab="@(ex.TrangThai == "CHO_QUAN_LY" ? "quan-ly" : "hr")">
+                                    <i class="bi bi-file-earmark-check text-primary flex-shrink-0" aria-hidden="true"></i>
+                                    <span class="text-truncate">#@ex.MaGiaiTrinh · @ex.HoTenNhanVien (@ex.NgayLamViec.ToString("dd/MM")) — @ex.TrangThaiLabel</span>
+                                </a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
         </div>
     }
 
@@ -354,6 +393,13 @@
                             </button>
                         </form>
                     }
+                    else if (Model.IsHR && !isLocked && !isPendingApproval && !isApproved && Model.CurrentPeriod?.NgayPhatHanhNhap != null && Model.Items.Count > 0 && !Model.HasUnacceptedEvents && Model.HasPendingExplanations)
+                    {
+                        <button type="button" class="btn btn-outline-secondary rounded-pill px-4 shadow-xs" disabled
+                                title="Còn @Model.PendingExplanations.Count giải trình chấm công trong @periodLabel đang chờ xác minh/phê duyệt. Vui lòng xử lý hết trước khi gửi duyệt.">
+                            <i class="bi bi-lock-fill me-1"></i> Gửi duyệt cho Sếp
+                        </button>
+                    }
 
                     <!-- HÀNH ĐỘNG SẾP DUYỆT HOẶC TỪ CHỐI (CHỈ DÀNH RIÊNG CHO SẾP / ADMIN) -->
                     @if (Model.CanApprove)
@@ -431,59 +477,51 @@
     @if (Model.ShowPayrollData)
     {
         <!-- 3. THẺ THỐNG KÊ TÀI CHÍNH (KPI) — số đếm lại mềm mại mỗi lần lọc danh sách -->
-        <div class="row g-3 mb-4" data-payroll-kpi>
+        <div class="row g-3 mb-3" data-payroll-kpi>
             <div class="col-sm-6 col-xl-3">
                 <div class="payroll-kpi-card border-start border-4 border-primary">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <div class="payroll-kpi-title">Tổng nhân sự</div>
-                            <div class="payroll-kpi-value text-primary" data-count-to="@Model.TotalEmployees">@Model.TotalEmployees <span class="fs-6 text-muted fw-normal">người</span></div>
-                        </div>
-                        <div class="rounded-circle bg-primary bg-opacity-10 p-3 text-primary">
-                            <i class="bi bi-people-fill fs-4"></i>
-                        </div>
+                    <div class="payroll-kpi-body">
+                        <div class="payroll-kpi-title">Tổng nhân sự</div>
+                        <div class="payroll-kpi-value text-primary" data-count-to="@Model.TotalEmployees">@Model.TotalEmployees <span class="payroll-kpi-unit">người</span></div>
+                    </div>
+                    <div class="payroll-kpi-icon bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-people-fill"></i>
                     </div>
                 </div>
             </div>
 
             <div class="col-sm-6 col-xl-3">
                 <div class="payroll-kpi-card border-start border-4 border-success">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <div class="payroll-kpi-title">Tổng quỹ Gross (Tầng 1)</div>
-                            <div class="payroll-kpi-value text-success" data-count-to="@Model.TotalGross.ToString("N0")">@Model.TotalGross.ToString("N0") <span class="fs-6 text-muted fw-normal">đ</span></div>
-                        </div>
-                        <div class="rounded-circle bg-success bg-opacity-10 p-3 text-success">
-                            <i class="bi bi-graph-up-arrow fs-4"></i>
-                        </div>
+                    <div class="payroll-kpi-body">
+                        <div class="payroll-kpi-title">Tổng quỹ Gross (Tầng 1)</div>
+                        <div class="payroll-kpi-value text-success" data-count-to="@Model.TotalGross.ToString("N0")">@Model.TotalGross.ToString("N0") <span class="payroll-kpi-unit">đ</span></div>
+                    </div>
+                    <div class="payroll-kpi-icon bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-graph-up-arrow"></i>
                     </div>
                 </div>
             </div>
 
             <div class="col-sm-6 col-xl-3">
                 <div class="payroll-kpi-card border-start border-4 border-danger">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <div class="payroll-kpi-title">Tổng khấu trừ (Tầng 2)</div>
-                            <div class="payroll-kpi-value text-danger" data-count-to="@Model.TotalDeductions.ToString("N0")">@Model.TotalDeductions.ToString("N0") <span class="fs-6 text-muted fw-normal">đ</span></div>
-                        </div>
-                        <div class="rounded-circle bg-danger bg-opacity-10 p-3 text-danger">
-                            <i class="bi bi-shield-slash-fill fs-4"></i>
-                        </div>
+                    <div class="payroll-kpi-body">
+                        <div class="payroll-kpi-title">Tổng khấu trừ (Tầng 2)</div>
+                        <div class="payroll-kpi-value text-danger" data-count-to="@Model.TotalDeductions.ToString("N0")">@Model.TotalDeductions.ToString("N0") <span class="payroll-kpi-unit">đ</span></div>
+                    </div>
+                    <div class="payroll-kpi-icon bg-danger bg-opacity-10 text-danger">
+                        <i class="bi bi-shield-slash-fill"></i>
                     </div>
                 </div>
             </div>
 
             <div class="col-sm-6 col-xl-3">
                 <div class="payroll-kpi-card border-start border-4 border-warning">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <div class="payroll-kpi-title">Thực chi Net (Thực nhận)</div>
-                            <div class="payroll-kpi-value text-dark" data-count-to="@Model.TotalNet.ToString("N0")">@Model.TotalNet.ToString("N0") <span class="fs-6 text-muted fw-normal">đ</span></div>
-                        </div>
-                        <div class="rounded-circle bg-warning bg-opacity-10 p-3 text-warning">
-                            <i class="bi bi-wallet-fill fs-4"></i>
-                        </div>
+                    <div class="payroll-kpi-body">
+                        <div class="payroll-kpi-title">Thực chi Net (Thực nhận)</div>
+                        <div class="payroll-kpi-value text-dark" data-count-to="@Model.TotalNet.ToString("N0")">@Model.TotalNet.ToString("N0") <span class="payroll-kpi-unit">đ</span></div>
+                    </div>
+                    <div class="payroll-kpi-icon bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-wallet-fill"></i>
                     </div>
                 </div>
             </div>
@@ -554,7 +592,7 @@
                         <th class="text-end">Thưởng</th>
                         <th class="text-end fw-bold text-success">Tổng Gross</th>
                         <th class="text-end fw-bold text-danger">Khấu trừ</th>
-                        <th class="text-end fw-bold text-dark pe-3">Lương Net</th>
+                        <th class="text-end fw-bold text-dark">Lương Net</th>
                         <th class="text-center">Trạng thái</th>
                         <th class="text-end pe-4">Thao tác</th>
                     </tr>
@@ -650,7 +688,7 @@
                                 </td>
                                 <td class="text-end font-monospace fw-bold text-success">@row.TongGross.ToString("N0")</td>
                                 <td class="text-end font-monospace fw-bold text-danger">@row.TongKhauTru.ToString("N0")</td>
-                                <td class="text-end font-monospace fw-bold fs-6 text-dark pe-3">@row.ThucNhan.ToString("N0")</td>
+                                <td class="text-end font-monospace fw-bold payroll-net-col">@row.ThucNhan.ToString("N0")</td>
                                 <td class="text-center">
                                     <span class="badge @(row.TrangThai == "DA_THANH_TOAN" ? "bg-success" : (row.TrangThai == "DA_DUYET" ? "bg-primary" : (row.TrangThai == "CHO_DUYET" ? "bg-warning text-dark" : "bg-secondary"))) rounded-pill small">
                                         @(row.TrangThai switch
@@ -742,7 +780,7 @@
                                 <h5 class="modal-title fw-bold text-dark font-serif mb-0" id="rejectPayrollModalLabel">
                                     Từ chối duyệt bảng lương
                                 </h5>
-                                <div class="text-muted small" style="font-size: 0.78rem;">Kỳ lương Tháng @Model.SelectedThang:D2/@Model.SelectedNam</div>
+                                <div class="text-muted small" style="font-size: 0.78rem;">Kỳ lương Tháng @Model.SelectedThang.ToString("D2")/@Model.SelectedNam</div>
                             </div>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
@@ -793,7 +831,7 @@
                                 <h5 class="modal-title fw-bold text-dark font-serif mb-0" id="publishDraftModalLabel">
                                     Phát hành phiếu lương nháp cho NV
                                 </h5>
-                                <div class="text-muted small" style="font-size: 0.78rem;">Kỳ lương Tháng @Model.SelectedThang:D2/@Model.SelectedNam</div>
+                                <div class="text-muted small" style="font-size: 0.78rem;">Kỳ lương Tháng @Model.SelectedThang.ToString("D2")/@Model.SelectedNam</div>
                             </div>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>

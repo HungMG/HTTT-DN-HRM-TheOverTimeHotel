@@ -45,8 +45,18 @@ public class BangLuongIndexViewModel
     public string? SuccessMessage { get; set; }
     public IReadOnlyList<OvertimeHotel.HRM.WebAdmin.Services.UnacceptedEventReminderItem> UnacceptedEvents { get; set; } = [];
     public bool HasUnacceptedEvents => UnacceptedEvents.Count > 0;
+    public IReadOnlyList<PendingExplanationWarningItem> PendingExplanations { get; set; } = [];
+    public bool HasPendingExplanations => PendingExplanations.Count > 0;
     public string? ErrorMessage { get; set; }
 }
+
+public sealed record PendingExplanationWarningItem(
+    int MaGiaiTrinh,
+    int MaPhanCa,
+    string HoTenNhanVien,
+    DateOnly NgayLamViec,
+    string TrangThai,
+    string TrangThaiLabel);
 
 public class PhieuLuongRowViewModel
 {
@@ -128,6 +138,7 @@ public class PhieuLuongDetailViewModel
 
     public List<ChiTietKhoanItemViewModel> OtherAllowances { get; set; } = [];
     public List<ChiTietKhoanItemViewModel> EventAllowances { get; set; } = [];
+    public List<EventSettlementDetailItemViewModel> EventSettlementDetails { get; set; } = [];
     public decimal TongPhuCap { get; set; }
 
     public List<ChiTietKhoanItemViewModel> BonusItems { get; set; } = [];
@@ -269,6 +280,22 @@ public static class PayrollDisplayFormat
 
     public static string FormatTime(DateTimeOffset? value) =>
         value?.ToOffset(VietnamOffset).ToString("HH:mm") ?? "--:--";
+
+    public static string FormatDate(DateTimeOffset? value) =>
+        value?.ToOffset(VietnamOffset).ToString("dd/MM/yyyy") ?? "--/--/----";
+
+    public static string FormatDateTime(DateTimeOffset? value) =>
+        value?.ToOffset(VietnamOffset).ToString("dd/MM/yyyy HH:mm") ?? "--";
+
+    public static string FormatDuration(decimal minutes)
+    {
+        var totalMinutes = (int)Math.Round(minutes, MidpointRounding.AwayFromZero);
+        if (totalMinutes <= 0) return "0 phút";
+        var hours = totalMinutes / 60;
+        var mins = totalMinutes % 60;
+        if (hours == 0) return $"{mins} phút";
+        return mins == 0 ? $"{hours} giờ" : $"{hours}h {mins:D2}p";
+    }
 }
 
 public class HolidayShiftDetailItemViewModel
@@ -317,5 +344,58 @@ public class NightShiftDetailItemViewModel
     public decimal ThanhTien { get; set; }
     public DateTimeOffset? GioCheckIn { get; set; }
     public DateTimeOffset? GioCheckOut { get; set; }
+}
+
+public class EventSettlementSliceViewModel
+{
+    public DateTimeOffset BatDau { get; set; }
+    public DateTimeOffset KetThuc { get; set; }
+    public decimal SoPhut { get; set; }
+    public decimal LuongCoBan { get; set; }
+    public int MaHopDong { get; set; }
+    public decimal HeSo { get; set; }
+    public decimal DonGiaGio { get; set; }
+    public decimal ThanhTien { get; set; }
+}
+
+public class EventSettlementDetailItemViewModel
+{
+    public int MaChiTiet { get; set; }
+    public int? MaQuyetToan { get; set; }
+    public int? MaDuAn { get; set; }
+    public string MaSuKienFormatted => MaDuAn.HasValue ? $"SK-{MaDuAn.Value}" : "Sự kiện";
+    public string TenKhoan { get; set; } = string.Empty;
+    public string TenSuKien { get; set; } = string.Empty;
+    public string LoaiSuKien { get; set; } = string.Empty;
+    public string DiaDiem { get; set; } = string.Empty;
+    public DateTimeOffset? SuKienBatDau { get; set; }
+    public DateTimeOffset? SuKienKetThuc { get; set; }
+
+    public string VaiTro { get; set; } = string.Empty;
+    public string TenCaNguon { get; set; } = string.Empty;
+    public string DanhGia { get; set; } = string.Empty;
+    public DateOnly? ThangPhatSinh { get; set; }
+
+    // Giờ phân công (kế hoạch)
+    public DateTimeOffset? PhanCongBatDau { get; set; }
+    public DateTimeOffset? PhanCongKetThuc { get; set; }
+    public decimal SoPhutPhanCong { get; set; }
+
+    // Giờ tham gia thực tế (từ CongSuKien / CanCuTinh)
+    public DateTimeOffset? ThamGiaBatDau { get; set; }
+    public DateTimeOffset? ThamGiaKetThuc { get; set; }
+    public decimal SoPhutThamGia { get; set; }
+
+    // Giờ nghiệm thu (thanh toán) & thông tin chốt quyết toán
+    public decimal SoPhutNghiemThu { get; set; }
+    public DateTimeOffset? NgayNghiemThu { get; set; }
+    public string NguoiNghiemThu { get; set; } = string.Empty;
+
+    public decimal HeSo { get; set; }
+    public decimal DonGiaGio { get; set; }
+    public decimal SoTien { get; set; }
+    public string? GhiChu { get; set; }
+    public bool LaTheoGio { get; set; }
+    public List<EventSettlementSliceViewModel> Slices { get; set; } = [];
 }
 

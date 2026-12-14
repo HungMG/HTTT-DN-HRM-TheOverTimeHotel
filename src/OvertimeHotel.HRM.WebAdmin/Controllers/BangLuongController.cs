@@ -1,5 +1,6 @@
 using OvertimeHotel.HRM.WebAdmin.Services;
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -145,6 +146,28 @@ public class BangLuongController(
             ? await _eventReminderService.GetUnacceptedForMonthAsync(targetNam, targetThang)
             : [];
 
+        var periodFrom = currentPeriod?.TuNgay ?? new DateOnly(targetNam, targetThang, 1);
+        var periodTo = currentPeriod?.DenNgay ?? new DateOnly(targetNam, targetThang, DateTime.DaysInMonth(targetNam, targetThang));
+        var pendingExplanations = IsHR
+            ? await _context.GiaiTrinhChamCongs.AsNoTracking()
+                .Where(g => (g.TrangThai == AttendancePayrollPolicy.EXPLANATION_PENDING_MANAGER
+                          || g.TrangThai == AttendancePayrollPolicy.EXPLANATION_PENDING_HR)
+                         && g.PhanCa != null
+                         && g.PhanCa.TrangThai != AttendancePayrollPolicy.SHIFT_CANCELLED
+                         && g.PhanCa.NgayLamViec >= periodFrom
+                         && g.PhanCa.NgayLamViec <= periodTo)
+                .OrderBy(g => g.PhanCa!.NgayLamViec)
+                .ThenBy(g => g.MaGiaiTrinh)
+                .Select(g => new PendingExplanationWarningItem(
+                    g.MaGiaiTrinh,
+                    g.MaPhanCa,
+                    g.NhanVien != null ? (g.NhanVien.Ho + " " + g.NhanVien.Ten).Trim() : $"NV #{g.MaNhanVien}",
+                    g.PhanCa!.NgayLamViec,
+                    g.TrangThai,
+                    g.TrangThai == AttendancePayrollPolicy.EXPLANATION_PENDING_MANAGER ? "Chờ Quản lý" : "Chờ HR"))
+                .ToListAsync()
+            : [];
+
         var model = new BangLuongIndexViewModel
         {
             SelectedThang = targetThang,
@@ -161,7 +184,7 @@ public class BangLuongController(
             HanPhanHoi = currentPeriod?.HanPhanHoiNhap,
             NgayPhatHanhNhap = currentPeriod?.NgayPhatHanhNhap,
             NguoiPhatHanhNhap = currentPeriod?.NguoiPhatHanhNhap,
-            CanSubmitApproval = IsHR && isOpenOrDraft && currentPeriod?.NgayPhatHanhNhap != null && query.Any() && unacceptedEvents.Count == 0,
+            CanSubmitApproval = IsHR && isOpenOrDraft && currentPeriod?.NgayPhatHanhNhap != null && query.Any() && unacceptedEvents.Count == 0 && pendingExplanations.Count == 0,
             CanApprove = IsBoss && isPendingApproval,
             CanLock = IsHR && isApproved,
             CanPublishAndExport = IsHR && isLocked,
@@ -170,7 +193,8 @@ public class BangLuongController(
             ShowPayrollData = showPayrollData,
             SuccessMessage = TempData["Success"]?.ToString(),
             ErrorMessage = TempData["Error"]?.ToString(),
-            UnacceptedEvents = unacceptedEvents
+            UnacceptedEvents = unacceptedEvents,
+            PendingExplanations = pendingExplanations
         };
 
         return View(model);
@@ -469,7 +493,13 @@ public class BangLuongController(
 
                 if (soCaBo == 0)
                 {
-                    soCaBo = empShifts.Count(s => s.TrangThai == "VANG_MAT" || (s.ChamCong != null && s.ChamCong.TrangThai == "VANG_MAT"));
+                    var nowUtc = DateTimeOffset.UtcNow;
+                    var today = DateOnly.FromDateTime(DateTime.Today);
+                    soCaBo = empShifts.Count(s =>
+                    {
+                        var hasApprovedLeave = empLeaves.Any(l => l.TuNgay <= s.NgayLamViec && l.DenNgay >= s.NgayLamViec);
+                        return AttendancePayrollPolicy.IsUnexcusedAbsence(s, hasApprovedLeave, ky.DenNgay, nowUtc, today);
+                    });
                 }
 
                 var periodHolidays = await _holidayService.GetHolidaysInRangeAsync(ky.TuNgay, ky.DenNgay);
@@ -666,6 +696,7 @@ public class BangLuongController(
             HolidayShiftDetails = holidayShiftDetails,
             OtherAllowances = otherAllowances,
             EventAllowances = eventItems,
+            EventSettlementDetails = await BuildEventSettlementDetailsAsync(payslip.MaNhanVien, eventItems),
             TongPhuCap = payslip.TongPhuCap,
             BonusItems = bonusItems,
             TongThuong = payslip.TongThuong,
@@ -687,6 +718,202 @@ public class BangLuongController(
         };
 
         return (null, model);
+    }
+
+    private async Task<List<EventSettlementDetailItemViewModel>> BuildEventSettlementDetailsAsync(
+        int maNhanVien,
+        List<ChiTietKhoanItemViewModel> eventItems)
+    {
+        if (eventItems.Count == 0) return [];
+
+        var detailIds = eventItems.Select(e => e.MaChiTiet).Where(id => id > 0).Distinct().ToList();
+
+        var settlements = detailIds.Count > 0
+            ? await _context.QuyetToanSuKiens.AsNoTracking()
+                .Include(q => q.DuAn)
+                .Where(q => q.MaChiTiet.HasValue && detailIds.Contains(q.MaChiTiet.Value))
+                .ToListAsync()
+            : [];
+        var settlementByDetailId = settlements
+            .Where(q => q.MaChiTiet.HasValue)
+            .GroupBy(q => q.MaChiTiet!.Value)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var eventIds = eventItems
+            .Select(e => e.MaDuAn)
+            .Concat(settlements.Select(s => (int?)s.MaDuAn))
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToList();
+
+        var eventsById = eventIds.Count > 0
+            ? await _context.DuAns.AsNoTracking()
+                .Where(d => eventIds.Contains(d.MaDuAn))
+                .ToDictionaryAsync(d => d.MaDuAn)
+            : new Dictionary<int, DuAn>();
+
+        var assignments = eventIds.Count > 0
+            ? await _context.PhanCongDuAns.AsNoTracking()
+                .Include(p => p.CongThucTes)
+                .Include(p => p.PhanCa)
+                    .ThenInclude(pc => pc!.CaLamViec)
+                .Where(p => p.MaNhanVien == maNhanVien
+                         && eventIds.Contains(p.MaDuAn)
+                         && p.TrangThaiThamGia != "HUY_PHAN_CONG"
+                         && p.TrangThaiThamGia != "DA_HUY")
+                .OrderBy(p => p.BatDau)
+                .ToListAsync()
+            : [];
+        var assignmentsByEventId = assignments
+            .GroupBy(p => p.MaDuAn)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var approverIds = settlements.Select(s => s.MaNguoiDuyet)
+            .Concat(eventsById.Values.Where(d => d.MaNguoiNghiemThu.HasValue).Select(d => d.MaNguoiNghiemThu!.Value))
+            .Where(id => id > 0)
+            .Distinct()
+            .ToList();
+        var approverNames = approverIds.Count > 0
+            ? await _context.NhanViens.AsNoTracking()
+                .Where(n => approverIds.Contains(n.MaNhanVien))
+                .ToDictionaryAsync(n => n.MaNhanVien, n => n.HoTen)
+            : new Dictionary<int, string>();
+
+        var result = new List<EventSettlementDetailItemViewModel>(eventItems.Count);
+        foreach (var item in eventItems)
+        {
+            settlementByDetailId.TryGetValue(item.MaChiTiet, out var settlement);
+            var maDuAn = settlement?.MaDuAn ?? item.MaDuAn;
+            DuAn? duAn = settlement?.DuAn;
+            if (duAn == null && maDuAn.HasValue)
+                eventsById.TryGetValue(maDuAn.Value, out duAn);
+
+            var empAssignments = maDuAn.HasValue && assignmentsByEventId.TryGetValue(maDuAn.Value, out var foundAssignments)
+                ? foundAssignments
+                : [];
+
+            var slices = settlement != null ? ParseEventPaySlices(settlement.CanCuTinh) : [];
+            var recordedWorks = empAssignments
+                .SelectMany(a => a.CongThucTes)
+                .Where(w => settlement == null || HourlyEventRules.WorkMonth(w.BatDau) == settlement.ThangPhatSinh)
+                .OrderBy(w => w.BatDau)
+                .ToList();
+            if (recordedWorks.Count == 0)
+                recordedWorks = empAssignments.SelectMany(a => a.CongThucTes).OrderBy(w => w.BatDau).ToList();
+
+            DateTimeOffset? thamGiaBatDau = recordedWorks.Count > 0
+                ? recordedWorks.Min(w => w.BatDau)
+                : (slices.Count > 0 ? slices.Min(s => s.BatDau) : null);
+            DateTimeOffset? thamGiaKetThuc = recordedWorks.Count > 0
+                ? recordedWorks.Max(w => w.KetThuc)
+                : (slices.Count > 0 ? slices.Max(s => s.KetThuc) : null);
+            var soPhutThamGia = recordedWorks.Count > 0
+                ? recordedWorks.Sum(w => (decimal)(w.KetThuc - w.BatDau).TotalMinutes)
+                : (slices.Count > 0 ? slices.Sum(s => s.SoPhut) : settlement?.SoPhut ?? 0m);
+
+            var plannedAssignments = empAssignments.Where(a => a.KetThuc > a.BatDau).ToList();
+            DateTimeOffset? phanCongBatDau = plannedAssignments.Count > 0 ? plannedAssignments.Min(a => a.BatDau) : null;
+            DateTimeOffset? phanCongKetThuc = plannedAssignments.Count > 0 ? plannedAssignments.Max(a => a.KetThuc) : null;
+            var soPhutPhanCong = plannedAssignments.Sum(a => (decimal)(a.KetThuc - a.BatDau).TotalMinutes);
+
+            var vaiTros = empAssignments.Select(a => a.VaiTroDuAn).Where(v => !string.IsNullOrWhiteSpace(v)).Distinct().ToList();
+            var caNguons = empAssignments
+                .Select(a => a.PhanCa?.CaLamViec?.TenCa)
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Distinct()
+                .ToList();
+            var rawRating = empAssignments.Select(a => a.DanhGia).FirstOrDefault(r => !string.IsNullOrWhiteSpace(r));
+            var danhGia = string.IsNullOrWhiteSpace(rawRating)
+                ? string.Empty
+                : HotelEventRules.RatingLabels.GetValueOrDefault(rawRating, rawRating);
+
+            var approverId = settlement?.MaNguoiDuyet ?? duAn?.MaNguoiNghiemThu ?? 0;
+            approverNames.TryGetValue(approverId, out var nguoiNghiemThu);
+
+            var firstSlice = slices.FirstOrDefault();
+            var soPhutNghiemThu = settlement?.SoPhut ?? soPhutThamGia;
+            var heSo = firstSlice?.HeSo ?? 0m;
+            var donGiaGio = firstSlice?.DonGiaGio
+                ?? (soPhutNghiemThu > 0 ? Math.Round(item.SoTien / (soPhutNghiemThu / 60m), 0) : 0m);
+
+            result.Add(new EventSettlementDetailItemViewModel
+            {
+                MaChiTiet = item.MaChiTiet,
+                MaQuyetToan = settlement?.MaQuyetToan,
+                MaDuAn = maDuAn,
+                TenKhoan = item.TenKhoan,
+                TenSuKien = !string.IsNullOrWhiteSpace(duAn?.TenDuAn) ? duAn!.TenDuAn : item.TenKhoan,
+                LoaiSuKien = duAn != null ? HotelEventRules.TypeLabels.GetValueOrDefault(duAn.LoaiDuAn, duAn.LoaiDuAn) : string.Empty,
+                DiaDiem = duAn != null ? HotelEventRules.VenueLabel(duAn.DiaDiem) : string.Empty,
+                SuKienBatDau = duAn?.NgayBatDau,
+                SuKienKetThuc = duAn?.NgayKetThuc,
+                VaiTro = string.Join(", ", vaiTros),
+                TenCaNguon = string.Join(", ", caNguons),
+                DanhGia = danhGia,
+                ThangPhatSinh = settlement?.ThangPhatSinh,
+                PhanCongBatDau = phanCongBatDau,
+                PhanCongKetThuc = phanCongKetThuc,
+                SoPhutPhanCong = soPhutPhanCong,
+                ThamGiaBatDau = thamGiaBatDau,
+                ThamGiaKetThuc = thamGiaKetThuc,
+                SoPhutThamGia = soPhutThamGia,
+                SoPhutNghiemThu = soPhutNghiemThu,
+                NgayNghiemThu = settlement?.NgayDuyet ?? duAn?.NgayNghiemThu,
+                NguoiNghiemThu = nguoiNghiemThu ?? string.Empty,
+                HeSo = heSo,
+                DonGiaGio = donGiaGio,
+                SoTien = item.SoTien,
+                GhiChu = item.GhiChu,
+                LaTheoGio = settlement != null && (duAn?.TinhTheoGio ?? slices.Count > 0),
+                Slices = slices
+            });
+        }
+
+        return result
+            .OrderBy(e => e.ThamGiaBatDau ?? e.SuKienBatDau ?? DateTimeOffset.MaxValue)
+            .ThenBy(e => e.MaDuAn ?? int.MaxValue)
+            .ToList();
+    }
+
+    private static List<EventSettlementSliceViewModel> ParseEventPaySlices(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var nodes = doc.RootElement.ValueKind switch
+            {
+                JsonValueKind.Array => doc.RootElement.EnumerateArray().ToList(),
+                JsonValueKind.Object when doc.RootElement.TryGetProperty("Start", out _) => [doc.RootElement],
+                _ => []
+            };
+            var slices = new List<EventSettlementSliceViewModel>(nodes.Count);
+            foreach (var node in nodes)
+            {
+                var parsed = node.Deserialize<EventPaySlice>();
+                if (parsed == null || parsed.End <= parsed.Start) continue;
+                var slice = node.TryGetProperty(nameof(EventPaySlice.Rate), out _)
+                    ? parsed
+                    : parsed with { Rate = 1m };
+                slices.Add(new EventSettlementSliceViewModel
+                {
+                    BatDau = slice.Start,
+                    KetThuc = slice.End,
+                    SoPhut = slice.Minutes,
+                    LuongCoBan = slice.MonthlySalary,
+                    MaHopDong = slice.ContractId,
+                    HeSo = slice.Rate,
+                    DonGiaGio = slice.HourlyRate,
+                    ThanhTien = Math.Round(slice.UnroundedAmount, 0, MidpointRounding.AwayFromZero)
+                });
+            }
+            return slices;
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 
     /// <summary>
@@ -752,17 +979,19 @@ public class BangLuongController(
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Adjust(AdjustSalaryItemInput input, string? returnUrl = null)
     {
-        var tab = "tongquan";
+        var tab = string.Equals(input.LoaiKhoan.Trim(), "KHAU_TRU", StringComparison.OrdinalIgnoreCase)
+            ? "khautru"
+            : "thunhap";
         if (!IsHR)
         {
             TempData["Error"] = "Chỉ tài khoản Chuyên viên Nhân sự (HR) mới có quyền kiểm tra, đối soát và điều chỉnh số liệu bảng lương nháp.";
-            return RedirectBack(returnUrl, input.MaPhieuLuong, tab);
+            return RedirectBack(returnUrl, input.MaPhieuLuong, "dieuchinh");
         }
 
         if (!ModelState.IsValid)
         {
             TempData["Error"] = "Dữ liệu điều chỉnh không hợp lệ. Vui lòng kiểm tra lại.";
-            return RedirectBack(returnUrl, input.MaPhieuLuong, tab);
+            return RedirectBack(returnUrl, input.MaPhieuLuong, "dieuchinh");
         }
 
         try

@@ -122,7 +122,7 @@ public class ChamCongController : Controller
                     .ThenInclude(n => n!.ChucVu)
                 .Include(p => p.CaLamViec)
                 .Include(p => p.ChamCong)
-                .Where(p => p.NgayLamViec >= startDate && p.NgayLamViec <= endDate);
+                .Where(p => p.NgayLamViec >= startDate && p.NgayLamViec <= endDate && p.TrangThai != "DA_HUY");
 
             // Quản lý bộ phận chỉ thấy nhân sự của mình: bộ lọc phòng ban do họ
             // chọn bị ghi đè bởi phạm vi quyền, nếu không chỉ cần sửa query string
@@ -161,7 +161,7 @@ public class ChamCongController : Controller
 
                 if (shiftIds.Count == 0)
                 {
-                    return (Shifts: shifts, Events: new List<PhanCongDuAn>());
+                    return (Shifts: shifts, Events: new List<PhanCongDuAn>(), Leaves: new List<(int MaNhanVien, DateOnly TuNgay, DateOnly DenNgay)>());
                 }
 
                 // Truy vấn sự kiện qua chỉ mục ngày của phân ca thay vì nhồi mảng IN khổng lồ
@@ -176,10 +176,24 @@ public class ChamCongController : Controller
                     .ToListAsync();
 
                 var relevantEvents = events.Where(p => shiftIds.Contains(p.MaPhanCa!.Value)).ToList();
-                return (Shifts: shifts, Events: relevantEvents);
+
+                var empIds = shifts.Select(s => s.MaNhanVien).Distinct().ToList();
+                var approvedLeaves = await _context.DonTus.AsNoTracking()
+                    .Where(d => empIds.Contains(d.MaNhanVien)
+                             && d.TrangThai == "DA_DUYET"
+                             && d.TuNgay <= endDate
+                             && d.DenNgay >= startDate)
+                    .Select(d => new { d.MaNhanVien, d.TuNgay, d.DenNgay })
+                    .ToListAsync();
+                var leaveTuples = approvedLeaves.Select(d => (d.MaNhanVien, d.TuNgay, d.DenNgay)).ToList();
+
+                return (Shifts: shifts, Events: relevantEvents, Leaves: leaveTuples);
             });
             var allShifts = snapshot.Shifts;
             var eventAssignments = snapshot.Events;
+            var approvedLeaveLookup = snapshot.Leaves
+                .GroupBy(l => l.MaNhanVien)
+                .ToDictionary(g => g.Key, g => g.ToList());
 
             var eventByShift = eventAssignments
                 .GroupBy(p => p.MaPhanCa!.Value)
@@ -191,7 +205,9 @@ public class ChamCongController : Controller
             var allItems = allShifts.Select(p =>
             {
                 var c = p.ChamCong;
-                var status = EvaluateShiftAttendanceStatus(p, c, nowUtc);
+                var hasApprovedLeave = approvedLeaveLookup.TryGetValue(p.MaNhanVien, out var empLeaves)
+                    && empLeaves.Any(l => p.NgayLamViec >= l.TuNgay && p.NgayLamViec <= l.DenNgay);
+                var status = EvaluateShiftAttendanceStatus(p, c, nowUtc, hasApprovedLeave);
                 eventByShift.TryGetValue(p.MaPhanCa, out var ev);
 
                 decimal? actualEventHours = null;
@@ -561,11 +577,19 @@ public class ChamCongController : Controller
 
         var c = phanCa.ChamCong;
         var nowUtc = DateTimeOffset.UtcNow;
-        var status = EvaluateShiftAttendanceStatus(phanCa, c, nowUtc);
+        var hasApprovedLeave = c == null && await _context.DonTus.AsNoTracking()
+            .AnyAsync(d => d.MaNhanVien == phanCa.MaNhanVien
+                        && d.TrangThai == "DA_DUYET"
+                        && d.TuNgay <= phanCa.NgayLamViec
+                        && d.DenNgay >= phanCa.NgayLamViec);
+        var status = EvaluateShiftAttendanceStatus(phanCa, c, nowUtc, hasApprovedLeave);
 
         var vnOffset = TimeSpan.FromHours(7);
         var checkInDisplay = c?.GioCheckIn?.ToOffset(vnOffset).ToString("HH:mm:ss dd/MM/yyyy") ?? "Chưa check-in";
-        var checkOutDisplay = c?.GioCheckOut?.ToOffset(vnOffset).ToString("HH:mm:ss dd/MM/yyyy") ?? (c?.GioCheckIn != null ? "Đang trực ca (Chưa check-out)" : "Chưa check-out");
+        var checkOutDisplay = c?.GioCheckOut?.ToOffset(vnOffset).ToString("HH:mm:ss dd/MM/yyyy")
+            ?? (status == "DANG_LAM"
+                ? "Đang trực ca (Chưa check-out)"
+                : (c?.GioCheckIn != null ? "Thiếu check-out" : "Chưa check-out"));
 
         double totalHours = 0;
         if (c?.GioCheckIn != null && c?.GioCheckOut != null)
@@ -659,13 +683,13 @@ public class ChamCongController : Controller
     /// <summary>
     /// Đánh giá trạng thái chấm công dựa trên thông tin ca và dữ liệu quẹt thẻ thực tế
     /// </summary>
-    private static string EvaluateShiftAttendanceStatus(PhanCa p, ChamCong? c, DateTimeOffset nowUtc)
+    private static string EvaluateShiftAttendanceStatus(PhanCa p, ChamCong? c, DateTimeOffset nowUtc, bool hasApprovedLeave = false)
     {
         if (c != null && !string.IsNullOrEmpty(c.TrangThai))
         {
             if (c.GioCheckIn.HasValue && !c.GioCheckOut.HasValue)
             {
-                return "DANG_LAM";
+                return p.KetThucDuKien < nowUtc ? "THIEU_CHECK_OUT" : "DANG_LAM";
             }
             return c.TrangThai;
         }
@@ -674,9 +698,14 @@ public class ChamCongController : Controller
         {
             if (!c.GioCheckOut.HasValue)
             {
-                return "DANG_LAM";
+                return p.KetThucDuKien < nowUtc ? "THIEU_CHECK_OUT" : "DANG_LAM";
             }
             return AttendanceCalculator.STATUS_DUNG_GIO;
+        }
+
+        if (hasApprovedLeave)
+        {
+            return "NGHI_PHEP";
         }
 
         // Chưa có dữ liệu chấm công

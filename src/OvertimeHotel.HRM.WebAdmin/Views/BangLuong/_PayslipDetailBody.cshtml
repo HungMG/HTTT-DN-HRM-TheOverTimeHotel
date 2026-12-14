@@ -29,7 +29,6 @@
         isPartial = true
     });
     var canViewAttendanceLog = User.HasPermission(PermissionCodes.ViewDepartmentAttendance);
-    var canViewEventDetails = User.HasPermission(PermissionCodes.ManageHotelEvents);
 }
 
 <!-- THÔNG BÁO FLASH MESSAGE CHO TOAST POPUP -->
@@ -138,10 +137,10 @@
                         <div class="small text-muted">Tính từ ca check-in &amp; phép duyệt</div>
                     </div>
                     <div class="col-md-3">
-                        <div class="small text-muted">Trạng thái khóa sổ</div>
+                        <div class="small text-muted">Trạng thái phiếu lương</div>
                         <div>
-                            <span class="badge @(Model.IsLocked ? "bg-success" : "bg-warning text-dark") rounded-pill px-3 py-1">
-                                @(Model.IsLocked ? "Đã khóa sổ (Bất biến)" : "Bản nháp (Được phép sửa)")
+                            <span class="badge @(Model.IsLocked ? "bg-success" : (Model.CanEdit ? "bg-warning text-dark" : "bg-secondary")) rounded-pill px-3 py-1">
+                                @(Model.IsLocked ? "Đã khóa sổ (Bất biến)" : (Model.CanEdit ? "Bản nháp (HR được phép sửa)" : "Chỉ xem (Chờ duyệt / Thẩm định)"))
                             </span>
                         </div>
                         @if (Model.IsBalanced)
@@ -206,10 +205,14 @@
                         </div>
                     </div>
 
+                    @{
+                        var phatBoCa = Model.Violations.Where(v => v.LoaiTru == "KY_LUAT").Sum(v => v.SoTienTru);
+                        var phatGioGiac = Model.Violations.Where(v => v.LoaiTru is "DI_TRE" or "VE_SOM").Sum(v => v.SoTienTru);
+                    }
                     <!-- 3. Nghỉ & Bỏ ca -->
                     <div class="col-sm-6 col-lg-3">
                         <div class="p-2.5 rounded-3 bg-light border h-100">
-                            <div class="d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between gap-1">
                                 <span class="small text-muted fw-semibold">3. Nghỉ &amp; Bỏ ca</span>
                                 @if (Model.SoCaBo > 0)
                                 {
@@ -224,7 +227,15 @@
                                 @(Model.NgayNghiKhongLuong + Model.SoCaBo) <small class="fs-6 fw-normal text-muted">buổi vắng</small>
                             </div>
                             <div class="small text-muted" style="font-size: 0.78rem;">
-                                Không lương: <strong>@Model.NgayNghiKhongLuong</strong> ng &bull; Bỏ ca: <strong class="@(Model.SoCaBo > 0 ? "text-danger" : "text-dark")">@Model.SoCaBo</strong> ca
+                                Không lương: <strong>@Model.NgayNghiKhongLuong</strong> ng &bull;
+                                @if (phatBoCa > 0)
+                                {
+                                    <span>Phạt bỏ ca: <strong class="text-danger">@phatBoCa.ToString("N0")đ</strong></span>
+                                }
+                                else
+                                {
+                                    <span>Bỏ ca: <strong>@Model.SoCaBo</strong> ca</span>
+                                }
                             </div>
                         </div>
                     </div>
@@ -232,11 +243,15 @@
                     <!-- 4. Kỷ luật Chấm công -->
                     <div class="col-sm-6 col-lg-3">
                         <div class="p-2.5 rounded-3 bg-light border h-100">
-                            <div class="d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between gap-1">
                                 <span class="small text-muted fw-semibold">4. Kỷ luật giờ giấc</span>
-                                @if (Model.SoLanDiMuon > 0 || Model.SoLanVeSom > 0)
+                                @if (phatGioGiac > 0)
                                 {
-                                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill">Phạt @Model.TongTienPhat.ToString("N0")đ</span>
+                                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill">Phạt @phatGioGiac.ToString("N0")đ</span>
+                                }
+                                else if (Model.SoLanDiMuon > 0 || Model.SoLanVeSom > 0)
+                                {
+                                    <span class="badge bg-warning bg-opacity-15 text-warning-emphasis rounded-pill">Có nhắc nhở</span>
                                 }
                                 else
                                 {
@@ -472,9 +487,9 @@
                                                         @if (ot.GioCheckIn.HasValue || ot.GioCheckOut.HasValue)
                                                         {
                                                             <div>
-                                                                <span class="text-success"><i class="bi bi-box-arrow-in-right"></i> @(ot.GioCheckIn?.ToLocalTime().ToString("HH:mm") ?? "--:--")</span>
+                                                                <span class="text-success"><i class="bi bi-box-arrow-in-right"></i> @OvertimeHotel.HRM.WebAdmin.Models.PayrollDisplayFormat.FormatTime(ot.GioCheckIn)</span>
                                                                 <span class="text-muted mx-1">-</span>
-                                                                <span class="text-danger"><i class="bi bi-box-arrow-left"></i> @(ot.GioCheckOut?.ToLocalTime().ToString("HH:mm") ?? "--:--")</span>
+                                                                <span class="text-danger"><i class="bi bi-box-arrow-left"></i> @OvertimeHotel.HRM.WebAdmin.Models.PayrollDisplayFormat.FormatTime(ot.GioCheckOut)</span>
                                                             </div>
                                                         }
                                                         else
@@ -606,9 +621,9 @@
                                                         @if (night.GioCheckIn.HasValue || night.GioCheckOut.HasValue)
                                                         {
                                                             <div>
-                                                                <span class="text-success"><i class="bi bi-box-arrow-in-right"></i> @(night.GioCheckIn?.ToLocalTime().ToString("HH:mm") ?? "--:--")</span>
+                                                                <span class="text-success"><i class="bi bi-box-arrow-in-right"></i> @OvertimeHotel.HRM.WebAdmin.Models.PayrollDisplayFormat.FormatTime(night.GioCheckIn)</span>
                                                                 <span class="text-muted mx-1">-</span>
-                                                                <span class="text-danger"><i class="bi bi-box-arrow-left"></i> @(night.GioCheckOut?.ToLocalTime().ToString("HH:mm") ?? "--:--")</span>
+                                                                <span class="text-danger"><i class="bi bi-box-arrow-left"></i> @OvertimeHotel.HRM.WebAdmin.Models.PayrollDisplayFormat.FormatTime(night.GioCheckOut)</span>
                                                             </div>
                                                         }
                                                         else
@@ -842,92 +857,295 @@
                 }
 
                 <!-- 6. Tiền sự kiện theo quyết toán đã lưu -->
+                @{
+                    var eventDetails = Model.EventSettlementDetails;
+                    var hasEventItems = eventDetails.Count > 0 || Model.EventAllowances.Count > 0;
+                    var totalEventAmount = eventDetails.Count > 0
+                        ? eventDetails.Sum(e => e.SoTien)
+                        : Model.EventAllowances.Sum(e => e.SoTien);
+                    var totalEventParticipationMinutes = eventDetails.Sum(e => e.SoPhutThamGia);
+                    var totalEventAcceptedMinutes = eventDetails.Sum(e => e.SoPhutNghiemThu);
+                }
                 <div class="py-2.5 border-bottom">
-                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="d-flex justify-content-between align-items-center payslip-expandable-item"
+                         data-bs-toggle="collapse"
+                         data-bs-target="#@tabBase-event-collapse"
+                         role="button"
+                         aria-expanded="@(hasEventItems ? "true" : "false")"
+                         aria-controls="@tabBase-event-collapse">
                         <div>
-                            <div class="fw-semibold text-dark d-flex align-items-center gap-2 flex-wrap">
-                                <span>@(incomeIndex++). Thù lao Sự kiện khách sạn (5★ Event Service)</span>
-                                <span class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1" style="font-size: 0.7rem;">
-                                    <i class="bi bi-stars text-warning me-1"></i>Theo quyết toán đã lưu
-                                </span>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="fw-semibold text-dark">@(incomeIndex++). Thù lao Sự kiện khách sạn (5★ Event Service)</span>
                                 <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-2 py-0.5" style="font-size: 0.65rem;">Chịu thuế TNCN</span>
+                                @if (eventDetails.Count > 0)
+                                {
+                                    <span class="badge bg-warning bg-opacity-15 text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-0.5" style="font-size: 0.72rem;">
+                                        <i class="bi bi-stars text-warning me-1"></i>@eventDetails.Count sự kiện@(totalEventParticipationMinutes > 0 ? $" · {PayrollDisplayFormat.FormatDuration(totalEventParticipationMinutes)}" : "")
+                                    </span>
+                                }
                             </div>
-                            <div class="small text-muted mt-1">
-                                Khoản cộng thêm cho thời gian tham gia sự kiện trong ca trực. Số tiền và hệ số được lưu khi nghiệm thu; thay đổi cấu hình sau đó không làm tính lại khoản đã chốt.
-                                @if (Model.EventAllowances.Count > 0)
-                                { <span class="d-block">Khoản đã kết chuyển vào phiếu lương. Khóa sổ kỳ lương không xác nhận đã chuyển khoản cho nhân viên.</span> }
+                            <div class="small text-muted d-flex align-items-center gap-2 flex-wrap mt-0.5">
+                                <span>Khoản cộng thêm theo giờ tham gia thực tế đã chốt khi nghiệm thu</span>
+                                <span class="text-primary fs-7 d-inline-flex align-items-center">
+                                    <i class="bi bi-chevron-down me-1 payslip-chevron"></i> Xem đối chiếu giờ tham gia &amp; quyết toán
+                                </span>
                             </div>
                         </div>
-                        <div class="font-monospace fw-bold fs-6 @(Model.EventAllowances.Count > 0 ? "text-primary" : "text-muted")">
-                            @Model.EventAllowances.Sum(e => e.SoTien).ToString("N0") đ
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="font-monospace fw-bold fs-6 @(totalEventAmount > 0 ? "text-primary" : "text-muted")">
+                                @totalEventAmount.ToString("N0") đ
+                            </span>
+                            <i class="bi bi-chevron-down text-muted payslip-chevron"></i>
                         </div>
                     </div>
-                    @if (Model.EventAllowances.Count > 0)
-                    {
-                        <div class="bg-light rounded-3 p-2.5 mt-2 small border border-slate-subtle">
-                            @foreach (var ev in Model.EventAllowances)
+
+                    <div class="collapse @(hasEventItems ? "show" : "") mt-2" id="@tabBase-event-collapse">
+                        <div class="border rounded-3 p-3 bg-white shadow-xs">
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 pb-1 border-bottom">
+                                <span class="fw-semibold text-dark small">
+                                    <i class="bi bi-calendar2-event text-warning me-1"></i> Bảng đối chiếu giờ tham gia &amp; giờ nghiệm thu sự kiện
+                                </span>
+                                <span class="small text-muted">
+                                    @if (totalEventParticipationMinutes > 0 || totalEventAcceptedMinutes > 0)
+                                    {
+                                        <span>Tham gia: <strong class="text-dark font-monospace">@PayrollDisplayFormat.FormatDuration(totalEventParticipationMinutes)</strong></span>
+                                        <span class="mx-1">&bull;</span>
+                                        <span>Nghiệm thu: <strong class="text-primary font-monospace">@PayrollDisplayFormat.FormatDuration(totalEventAcceptedMinutes)</strong></span>
+                                        <span class="mx-1">&bull;</span>
+                                    }
+                                    <strong class="text-dark font-monospace">@totalEventAmount.ToString("N0") đ</strong>
+                                </span>
+                            </div>
+
+                            @if (eventDetails.Count > 0)
                             {
-                                if (canViewEventDetails && ev.MaDuAn.HasValue)
-                                {
-                                    var eventPopupUrl = Url.Action("Details", "SuKien", new { id = ev.MaDuAn.Value, popup = true });
-                                    var eventPageUrl = Url.Action("Details", "SuKien", new { id = ev.MaDuAn.Value });
-                                    <button type="button"
-                                            class="w-100 text-start border-0 bg-transparent d-flex justify-content-between align-items-center py-1.5 px-2 rounded-3 payslip-expandable-item border-bottom border-light-subtle last-border-0"
-                                            data-payslip-event-id="@ev.MaDuAn.Value"
-                                            data-payslip-event-url="@eventPopupUrl"
-                                            data-payslip-event-page="@eventPageUrl"
-                                            data-payslip-event-title="@ev.TenKhoan"
-                                            title="Bấm để xem chi tiết sự kiện SK-@ev.MaDuAn.Value">
-                                        <div class="d-flex align-items-start gap-2">
-                                            <div class="rounded-circle bg-warning bg-opacity-15 text-warning-emphasis d-flex align-items-center justify-content-center p-1 mt-0.5" style="width: 22px; height: 22px; font-size: 0.75rem;">
-                                                <i class="bi bi-calendar2-event-fill"></i>
-                                            </div>
-                                            <div>
-                                                <div class="fw-semibold text-dark d-flex align-items-center gap-2 flex-wrap">
-                                                    <span>@ev.TenKhoan</span>
-                                                    <span class="text-primary fw-medium" style="font-size: 0.76rem;">
-                                                        <i class="bi bi-eye me-1"></i>Xem chi tiết sự kiện
-                                                    </span>
-                                                </div>
-                                                <div class="small text-muted">@(string.IsNullOrWhiteSpace(ev.GhiChu) ? "Quyết toán thù lao sự kiện hoàn thành" : ev.GhiChu)</div>
-                                            </div>
-                                        </div>
-                                        <div class="d-flex align-items-center gap-2 ps-2">
-                                            <div class="text-end">
-                                                <span class="font-monospace fw-bold text-dark">@ev.SoTien.ToString("N0") đ</span>
-                                                <div class="small text-gold-dark fw-semibold" style="font-size: 0.7rem;">Đã lưu khi quyết toán</div>
-                                            </div>
-                                            <i class="bi bi-chevron-right text-primary small"></i>
-                                        </div>
-                                    </button>
-                                }
-                                else
-                                {
-                                    <div class="d-flex justify-content-between align-items-center py-1.5 border-bottom border-light-subtle last-border-0">
-                                        <div class="d-flex align-items-start gap-2">
-                                            <div class="rounded-circle bg-warning bg-opacity-15 text-warning-emphasis d-flex align-items-center justify-content-center p-1 mt-0.5" style="width: 22px; height: 22px; font-size: 0.75rem;">
-                                                <i class="bi bi-calendar2-event-fill"></i>
-                                            </div>
-                                            <div>
-                                                <div class="fw-semibold text-dark">@ev.TenKhoan</div>
-                                                <div class="small text-muted">@(string.IsNullOrWhiteSpace(ev.GhiChu) ? "Quyết toán thù lao sự kiện hoàn thành" : ev.GhiChu)</div>
-                                            </div>
-                                        </div>
-                                        <div class="text-end ps-2">
-                                            <span class="font-monospace fw-bold text-dark">@ev.SoTien.ToString("N0") đ</span>
-                                            <div class="small text-gold-dark fw-semibold" style="font-size: 0.7rem;">Đã lưu khi quyết toán</div>
-                                        </div>
-                                    </div>
-                                }
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-hover align-middle mb-0 font-sans payslip-event-table" style="font-size: 0.82rem;">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th class="ps-2">Sự kiện &amp; Vai trò</th>
+                                                <th>Giờ tham gia</th>
+                                                <th>Giờ nghiệm thu</th>
+                                                <th>Đơn giá / Hệ số</th>
+                                                <th class="text-end pe-2">Thành tiền</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @for (var evIdx = 0; evIdx < eventDetails.Count; evIdx++)
+                                            {
+                                                var ev = eventDetails[evIdx];
+                                                var evCollapseId = $"{tabBase}-ev-row-{evIdx}";
+                                                var hasDiffPlanned = ev.SoPhutPhanCong > 0 && Math.Abs(ev.SoPhutPhanCong - ev.SoPhutThamGia) >= 1m;
+                                                <tr class="payslip-event-summary-row"
+                                                    data-bs-toggle="collapse"
+                                                    data-bs-target="#@evCollapseId"
+                                                    role="button"
+                                                    aria-expanded="false"
+                                                    aria-controls="@evCollapseId"
+                                                    title="Bấm để xem hoặc thu gọn căn cứ tính tiền sự kiện này">
+                                                    <td class="ps-2">
+                                                        <div class="d-flex align-items-center gap-1.5 flex-wrap">
+                                                            <span class="badge bg-warning bg-opacity-15 text-warning-emphasis border border-warning-subtle rounded-pill font-monospace" style="font-size: 0.68rem;">
+                                                                @ev.MaSuKienFormatted
+                                                            </span>
+                                                            @if (!string.IsNullOrWhiteSpace(ev.LoaiSuKien))
+                                                            {
+                                                                <span class="badge bg-light text-muted border rounded-pill" style="font-size: 0.66rem;">@ev.LoaiSuKien</span>
+                                                            }
+                                                        </div>
+                                                        <div class="fw-semibold text-dark mt-0.5">@ev.TenSuKien</div>
+                                                        @if (!string.IsNullOrWhiteSpace(ev.VaiTro) || !string.IsNullOrWhiteSpace(ev.TenCaNguon))
+                                                        {
+                                                            <div class="text-muted small">
+                                                                @if (!string.IsNullOrWhiteSpace(ev.VaiTro))
+                                                                {
+                                                                    <span>@ev.VaiTro</span>
+                                                                }
+                                                                @if (!string.IsNullOrWhiteSpace(ev.VaiTro) && !string.IsNullOrWhiteSpace(ev.TenCaNguon))
+                                                                {
+                                                                    <span class="mx-1">&bull;</span>
+                                                                }
+                                                                @if (!string.IsNullOrWhiteSpace(ev.TenCaNguon))
+                                                                {
+                                                                    <span>@ev.TenCaNguon</span>
+                                                                }
+                                                            </div>
+                                                        }
+                                                    </td>
+                                                    <td>
+                                                        @if (ev.ThamGiaBatDau.HasValue && ev.ThamGiaKetThuc.HasValue)
+                                                        {
+                                                            <div class="fw-semibold text-dark">@PayrollDisplayFormat.FormatDate(ev.ThamGiaBatDau)</div>
+                                                            <div class="font-monospace text-nowrap">
+                                                                <span class="text-success"><i class="bi bi-clock"></i> @PayrollDisplayFormat.FormatTime(ev.ThamGiaBatDau)</span>
+                                                                <span class="text-muted mx-0.5">–</span>
+                                                                <span class="text-danger">@PayrollDisplayFormat.FormatTime(ev.ThamGiaKetThuc)</span>
+                                                            </div>
+                                                            <div class="mt-0.5">
+                                                                <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle rounded-pill font-monospace">
+                                                                    @PayrollDisplayFormat.FormatDuration(ev.SoPhutThamGia)
+                                                                </span>
+                                                            </div>
+                                                            @if (hasDiffPlanned && ev.PhanCongBatDau.HasValue && ev.PhanCongKetThuc.HasValue)
+                                                            {
+                                                                <div class="text-muted" style="font-size: 0.72rem;">
+                                                                    Phân công: @PayrollDisplayFormat.FormatTime(ev.PhanCongBatDau)–@PayrollDisplayFormat.FormatTime(ev.PhanCongKetThuc)
+                                                                </div>
+                                                            }
+                                                        }
+                                                        else if (ev.SuKienBatDau.HasValue)
+                                                        {
+                                                            <div class="fw-medium text-dark">@PayrollDisplayFormat.FormatDate(ev.SuKienBatDau)</div>
+                                                            <div class="text-muted small">Theo gói sự kiện</div>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="text-muted small">Chưa có khung giờ</span>
+                                                        }
+                                                    </td>
+                                                    <td>
+                                                        @if (ev.SoPhutNghiemThu > 0)
+                                                        {
+                                                            <div>
+                                                                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle rounded-pill font-monospace fw-semibold px-2 py-1">
+                                                                    @PayrollDisplayFormat.FormatDuration(ev.SoPhutNghiemThu)
+                                                                </span>
+                                                            </div>
+                                                            <div class="text-muted mt-0.5" style="font-size: 0.72rem;">
+                                                                @ev.SoPhutNghiemThu.ToString("0.##") phút thanh toán
+                                                            </div>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill">Khoán sự kiện</span>
+                                                        }
+                                                        @if (ev.NgayNghiemThu.HasValue)
+                                                        {
+                                                            <div class="text-muted" style="font-size: 0.72rem;">
+                                                                Chốt @PayrollDisplayFormat.FormatDateTime(ev.NgayNghiemThu)
+                                                            </div>
+                                                        }
+                                                    </td>
+                                                    <td>
+                                                        @if (ev.HeSo > 0 || ev.DonGiaGio > 0)
+                                                        {
+                                                            @if (ev.HeSo > 0)
+                                                            {
+                                                                <span class="badge bg-warning bg-opacity-15 text-warning-emphasis border border-warning-subtle rounded-pill">
+                                                                    Hệ số @ev.HeSo.ToString("0.##")x
+                                                                </span>
+                                                            }
+                                                            @if (ev.DonGiaGio > 0)
+                                                            {
+                                                                <div class="font-monospace text-muted small mt-0.5">@ev.DonGiaGio.ToString("N0") đ/h</div>
+                                                            }
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="text-muted small">Cố định</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-end pe-2">
+                                                        <div class="font-monospace fw-bold text-dark">@ev.SoTien.ToString("N0") đ</div>
+                                                        <div class="text-primary d-inline-flex align-items-center gap-1" style="font-size: 0.72rem;">
+                                                            <span>Căn cứ</span>
+                                                            <i class="bi bi-chevron-down payslip-chevron"></i>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                                <tr class="payslip-event-detail-row">
+                                                    <td colspan="5" class="p-0 border-0">
+                                                        <div class="collapse" id="@evCollapseId">
+                                                            <div class="payslip-event-breakdown p-3 bg-light border-bottom">
+                                                                <div class="row g-3 small">
+                                                                    <div class="col-md-4">
+                                                                        <div class="text-uppercase text-muted fw-semibold mb-1" style="font-size: 0.68rem;">Thông tin sự kiện</div>
+                                                                        @if (ev.MaQuyetToan.HasValue)
+                                                                        {
+                                                                            <div>Mã quyết toán: <strong class="font-monospace">#@ev.MaQuyetToan.Value</strong>@(ev.ThangPhatSinh.HasValue ? $" · Phát sinh {ev.ThangPhatSinh.Value:MM/yyyy}" : "")</div>
+                                                                        }
+                                                                        @if (ev.SuKienBatDau.HasValue && ev.SuKienKetThuc.HasValue)
+                                                                        {
+                                                                            <div>Thời gian sự kiện: <strong>@PayrollDisplayFormat.FormatDateTime(ev.SuKienBatDau) – @PayrollDisplayFormat.FormatTime(ev.SuKienKetThuc)</strong></div>
+                                                                        }
+                                                                        @if (!string.IsNullOrWhiteSpace(ev.DiaDiem))
+                                                                        {
+                                                                            <div>Địa điểm: <strong>@ev.DiaDiem</strong></div>
+                                                                        }
+                                                                        @if (!string.IsNullOrWhiteSpace(ev.DanhGia))
+                                                                        {
+                                                                            <div>Đánh giá: <span class="badge bg-success bg-opacity-10 text-success rounded-pill">@ev.DanhGia</span></div>
+                                                                        }
+                                                                    </div>
+                                                                    <div class="col-md-4">
+                                                                        <div class="text-uppercase text-muted fw-semibold mb-1" style="font-size: 0.68rem;">Đối chiếu thời gian</div>
+                                                                        @if (ev.PhanCongBatDau.HasValue && ev.PhanCongKetThuc.HasValue)
+                                                                        {
+                                                                            <div>Phân công: <strong class="font-monospace">@PayrollDisplayFormat.FormatTime(ev.PhanCongBatDau)–@PayrollDisplayFormat.FormatTime(ev.PhanCongKetThuc)</strong> (@PayrollDisplayFormat.FormatDuration(ev.SoPhutPhanCong))</div>
+                                                                        }
+                                                                        @if (ev.ThamGiaBatDau.HasValue && ev.ThamGiaKetThuc.HasValue)
+                                                                        {
+                                                                            <div>Tham gia thực tế: <strong class="font-monospace text-success">@PayrollDisplayFormat.FormatTime(ev.ThamGiaBatDau)–@PayrollDisplayFormat.FormatTime(ev.ThamGiaKetThuc)</strong> (@PayrollDisplayFormat.FormatDuration(ev.SoPhutThamGia))</div>
+                                                                        }
+                                                                        @if (ev.SoPhutNghiemThu > 0)
+                                                                        {
+                                                                            <div>Nghiệm thu thanh toán: <strong class="font-monospace text-primary">@PayrollDisplayFormat.FormatDuration(ev.SoPhutNghiemThu)</strong> (@ev.SoPhutNghiemThu.ToString("0.##") phút)</div>
+                                                                        }
+                                                                        @if (!string.IsNullOrWhiteSpace(ev.NguoiNghiemThu) || ev.NgayNghiemThu.HasValue)
+                                                                        {
+                                                                            <div class="text-muted mt-0.5">
+                                                                                Duyệt bởi @(string.IsNullOrWhiteSpace(ev.NguoiNghiemThu) ? "HR" : ev.NguoiNghiemThu)@(ev.NgayNghiemThu.HasValue ? $" lúc {PayrollDisplayFormat.FormatDateTime(ev.NgayNghiemThu)}" : "")
+                                                                            </div>
+                                                                        }
+                                                                    </div>
+                                                                    <div class="col-md-4">
+                                                                        <div class="text-uppercase text-muted fw-semibold mb-1" style="font-size: 0.68rem;">Căn cứ tính tiền đã khóa</div>
+                                                                        @if (ev.Slices.Count > 0)
+                                                                        {
+                                                                            @foreach (var sl in ev.Slices)
+                                                                            {
+                                                                                <div class="mb-1">
+                                                                                    <div class="font-monospace text-dark">
+                                                                                        @PayrollDisplayFormat.FormatDate(sl.BatDau) @PayrollDisplayFormat.FormatTime(sl.BatDau)–@PayrollDisplayFormat.FormatTime(sl.KetThuc) · @PayrollDisplayFormat.FormatDuration(sl.SoPhut)
+                                                                                    </div>
+                                                                                    <div class="text-muted">
+                                                                                        HĐ #@sl.MaHopDong (@sl.LuongCoBan.ToString("N0") / 26 / 8 × @sl.HeSo.ToString("0.##")x = @sl.DonGiaGio.ToString("N0") đ/h) &rarr; <strong class="text-dark font-monospace">@sl.ThanhTien.ToString("N0") đ</strong>
+                                                                                    </div>
+                                                                                </div>
+                                                                            }
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            <div class="text-muted">@(string.IsNullOrWhiteSpace(ev.GhiChu) ? "Số tiền đã được chốt cố định tại thời điểm nghiệm thu." : ev.GhiChu)</div>
+                                                                        }
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                        <tfoot class="table-light fw-semibold">
+                                            <tr>
+                                                <td class="ps-2">Tổng cộng (@eventDetails.Count sự kiện)</td>
+                                                <td class="font-monospace text-success">@(totalEventParticipationMinutes > 0 ? PayrollDisplayFormat.FormatDuration(totalEventParticipationMinutes) : "--")</td>
+                                                <td class="font-monospace text-primary">@(totalEventAcceptedMinutes > 0 ? PayrollDisplayFormat.FormatDuration(totalEventAcceptedMinutes) : "--")</td>
+                                                <td></td>
+                                                <td class="text-end pe-2 font-monospace text-dark">@totalEventAmount.ToString("N0") đ</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="text-muted text-center py-3 small">
+                                    <i class="bi bi-calendar-x me-1"></i> Không phát sinh giờ tham gia sự kiện trong kỳ lương này.
+                                </div>
                             }
                         </div>
-                    }
-                    else
-                    {
-                        <div class="small text-muted py-1 fst-italic">
-                            <i class="bi bi-info-circle me-1"></i>Không phát sinh giờ phân công sự kiện trong kỳ lương này.
-                        </div>
-                    }
+                    </div>
                 </div>
 
                 <!-- 7. Tiền thưởng (Incentives / Service Charge) -->
@@ -990,11 +1208,18 @@
             </div>
 
             <div class="p-3 p-md-4">
-                <!-- 1. Bảo hiểm bắt buộc 10.5% -->
+                <!-- 1. Bảo hiểm bắt buộc -->
+                @{
+                    var tongTyLeBh = Model.Insurance != null
+                        ? Model.Insurance.TyLeBhxh + Model.Insurance.TyLeBhyt + Model.Insurance.TyLeBhtn
+                        : 10.5m;
+                }
                 <div class="py-2 border-bottom">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <div class="fw-semibold text-dark">1. Bảo hiểm bắt buộc (10.5%)</div>
+                            <div class="fw-semibold text-dark">
+                                1. Bảo hiểm bắt buộc @(tongTyLeBh > 0 ? $"({tongTyLeBh:0.#}%)" : "(Miễn đóng)")
+                            </div>
                             <div class="small text-muted">Trừ vào lương người lao động theo Luật BHXH</div>
                         </div>
                         <div class="font-monospace fw-bold fs-6 text-danger">@Model.TongBaoHiem.ToString("N0") đ</div>
@@ -1002,16 +1227,20 @@
                     @if (Model.Insurance != null)
                     {
                         <div class="bg-light rounded-3 p-2 mt-2 small">
+                            <div class="d-flex justify-content-between py-1 border-bottom border-light-subtle">
+                                <span class="text-muted">&bull; Mức lương đóng bảo hiểm</span>
+                                <span class="font-monospace fw-semibold">@Model.Insurance.LuongDongBaoHiem.ToString("N0") đ</span>
+                            </div>
                             <div class="d-flex justify-content-between py-1">
-                                <span class="text-muted">&bull; BHXH (8.0%)</span>
+                                <span class="text-muted">&bull; BHXH (@Model.Insurance.TyLeBhxh.ToString("0.#")%)</span>
                                 <span class="font-monospace">@Model.Insurance.TienBhxh.ToString("N0") đ</span>
                             </div>
                             <div class="d-flex justify-content-between py-1">
-                                <span class="text-muted">&bull; BHYT (1.5%)</span>
+                                <span class="text-muted">&bull; BHYT (@Model.Insurance.TyLeBhyt.ToString("0.#")%)</span>
                                 <span class="font-monospace">@Model.Insurance.TienBhyt.ToString("N0") đ</span>
                             </div>
                             <div class="d-flex justify-content-between py-1">
-                                <span class="text-muted">&bull; BHTN (1.0%)</span>
+                                <span class="text-muted">&bull; BHTN (@Model.Insurance.TyLeBhtn.ToString("0.#")%)</span>
                                 <span class="font-monospace">@Model.Insurance.TienBhtn.ToString("N0") đ</span>
                             </div>
                         </div>
@@ -1058,11 +1287,19 @@
                                 <span class="font-monospace">@Model.Tax.ThuNhapChiuThue.ToString("N0") đ</span>
                             </div>
                             <div class="d-flex justify-content-between py-1">
-                                <span class="text-muted">&bull; Giảm trừ bản thân:</span>
-                                <span class="font-monospace">@Model.Tax.GiamTruBanThan.ToString("N0") đ</span>
+                                <span class="text-muted">&bull; Bảo hiểm bắt buộc được trừ:</span>
+                                <span class="font-monospace">− @Model.TongBaoHiem.ToString("N0") đ</span>
                             </div>
                             <div class="d-flex justify-content-between py-1">
-                                <span class="text-muted">&bull; Thu nhập tính thuế:</span>
+                                <span class="text-muted">&bull; Giảm trừ bản thân:</span>
+                                <span class="font-monospace">− @Model.Tax.GiamTruBanThan.ToString("N0") đ</span>
+                            </div>
+                            <div class="d-flex justify-content-between py-1">
+                                <span class="text-muted">&bull; Giảm trừ người phụ thuộc (@Model.Tax.SoNguoiPhuThuoc người):</span>
+                                <span class="font-monospace">− @Model.Tax.GiamTruPhuThuoc.ToString("N0") đ</span>
+                            </div>
+                            <div class="d-flex justify-content-between py-1 border-top border-light-subtle mt-1 pt-1">
+                                <span class="text-muted fw-semibold">&bull; Thu nhập tính thuế:</span>
                                 <span class="font-monospace fw-bold">@Model.Tax.ThuNhapTinhThue.ToString("N0") đ</span>
                             </div>
                         </div>
@@ -1151,7 +1388,7 @@
                         <input type="hidden" name="MaPhieuLuong" value="@Model.MaPhieuLuong" />
                         <input type="hidden" name="returnUrl" value="@Url.Action("Detail", "BangLuong", new { id = Model.MaPhieuLuong })" />
 
-                        <div class="col-md-3">
+                        <div class="col-md-6 col-lg-3">
                             <label class="form-label small fw-semibold">Loại khoản điều chỉnh <span class="text-danger">*</span></label>
                             <select name="LoaiKhoan" class="form-select rounded-3">
                                 <option value="PHU_CAP">Phụ cấp (Cộng vào Gross)</option>
@@ -1160,24 +1397,24 @@
                             </select>
                         </div>
 
-                        <div class="col-md-3">
+                        <div class="col-md-6 col-lg-3">
                             <label class="form-label small fw-semibold">Tên khoản <span class="text-danger">*</span></label>
                             <input type="text" name="TenKhoan" class="form-control rounded-3" placeholder="Ví dụ: Thưởng đột xuất phục vụ VIP" required maxlength="150" />
                         </div>
 
-                        <div class="col-md-2">
+                        <div class="col-md-4 col-lg-2">
                             <label class="form-label small fw-semibold">Số tiền (VNĐ) <span class="text-danger">*</span></label>
                             <input type="number" name="SoTien" class="form-control rounded-3" placeholder="500000" min="1000" step="1000" required />
                         </div>
 
-                        <div class="col-md-3">
+                        <div class="col-md-5 col-lg-2">
                             <label class="form-label small fw-semibold">Ghi chú diễn giải</label>
                             <input type="text" name="GhiChu" class="form-control rounded-3" placeholder="Lý do bổ sung..." maxlength="255" />
                         </div>
 
-                        <div class="col-md-1">
-                            <button type="submit" class="btn btn-primary rounded-3 w-100">
-                                <i class="bi bi-plus-lg"></i> Thêm
+                        <div class="col-md-3 col-lg-2">
+                            <button type="submit" class="btn btn-primary rounded-3 w-100 text-nowrap fw-semibold">
+                                <i class="bi bi-plus-lg me-1"></i>Thêm khoản
                             </button>
                         </div>
                     </form>

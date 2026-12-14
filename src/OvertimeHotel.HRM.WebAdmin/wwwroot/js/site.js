@@ -66,6 +66,9 @@
       link.hasAttribute('data-bs-toggle') ||
       link.hasAttribute('data-catalog-export') ||
       link.hasAttribute('data-catalog-print') ||
+      link.hasAttribute('data-payslip-id') ||
+      link.hasAttribute('data-payroll-clear') ||
+      link.hasAttribute('data-payslip-attendance-url') ||
       e.ctrlKey || e.metaKey || e.shiftKey || e.altKey
     ) {
       return;

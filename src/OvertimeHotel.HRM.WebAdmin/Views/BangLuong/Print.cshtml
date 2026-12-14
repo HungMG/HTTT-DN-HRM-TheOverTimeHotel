@@ -7,7 +7,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Phiếu lương · @Model.HoTen · Tháng @Model.Thang:D2/@Model.Nam</title>
+    <title>Phiếu lương · @Model.HoTen · Tháng @Model.Thang.ToString("D2")/@Model.Nam</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Fraunces:wght@600;700&display=swap" rel="stylesheet">
@@ -95,8 +95,8 @@
                 </div>
             </div>
             <div class="col-5 text-end">
-                <h4 class="fw-bold mb-1 text-primary text-uppercase">Phiếu Lương Tháng @Model.Thang:D2/@Model.Nam</h4>
-                <div class="small text-muted">Số phiếu: <strong>#PL-@Model.Thang:D2@Model.Nam-@Model.MaNvFormatted</strong></div>
+                <h4 class="fw-bold mb-1 text-primary text-uppercase">Phiếu Lương Tháng @Model.Thang.ToString("D2")/@Model.Nam</h4>
+                <div class="small text-muted">Số phiếu: <strong>#PL-@Model.Thang.ToString("D2")@Model.Nam-@Model.MaNvFormatted</strong></div>
                 <div class="small text-muted">Kỳ: @Model.TuNgay.ToString("dd/MM/yyyy") &rarr; @Model.DenNgay.ToString("dd/MM/yyyy")</div>
             </div>
         </div>
@@ -203,10 +203,16 @@
                     }
                     @if (Model.EventAllowances.Count > 0)
                     {
+                        var printEventDesc = Model.EventSettlementDetails.Count > 0
+                            ? string.Join("; ", Model.EventSettlementDetails.Select(e =>
+                                e.SoPhutThamGia > 0
+                                    ? $"{e.MaSuKienFormatted} {e.TenSuKien} (tham gia {PayrollDisplayFormat.FormatDuration(e.SoPhutThamGia)}, nghiệm thu {PayrollDisplayFormat.FormatDuration(e.SoPhutNghiemThu)})"
+                                    : $"{e.MaSuKienFormatted} {e.TenSuKien}"))
+                            : string.Join("; ", Model.EventAllowances.Select(e => e.TenKhoan));
                         <tr>
                             <td>6</td>
-                            <td class="fw-semibold">Thưởng Sự kiện / Dự án khách sạn</td>
-                            <td class="text-muted small">@string.Join("; ", Model.EventAllowances.Select(e => e.TenKhoan))</td>
+                            <td class="fw-semibold">Thù lao Sự kiện khách sạn</td>
+                            <td class="text-muted small">@printEventDesc</td>
                             <td class="text-end font-num">@Model.EventAllowances.Sum(e => e.SoTien).ToString("N0")</td>
                         </tr>
                     }

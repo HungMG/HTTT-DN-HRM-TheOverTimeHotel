@@ -465,6 +465,18 @@
                 else p.setAttribute("hidden", "");
             });
         }
+
+        // Đồng bộ link "Trang riêng" trên header popup theo tab đang xem
+        var modal = tab.closest("#payslipDetailModal");
+        if (modal) {
+            var pageLink = modal.querySelector("[data-payslip-page-link]");
+            var switcher = scope.querySelector("[data-payslip-period-switcher]");
+            var currentId = switcher ? switcher.getAttribute("data-current-payslip-id") : null;
+            var tabKey = tab.getAttribute("data-payslip-tab");
+            if (pageLink && currentId && tabKey) {
+                pageLink.setAttribute("href", DETAIL_PAGE_URL + "/" + encodeURIComponent(currentId) + "?tab=" + encodeURIComponent(tabKey));
+            }
+        }
     }
 
     function initTabSwitching() {
@@ -577,14 +589,16 @@
         }
 
         function setHeaderFromRow(row) {
-            var name = row.getAttribute("data-payslip-name") || "Phiếu lương";
+            // Khi bấm trực tiếp vào thẻ <a> tên nhân viên, metadata nằm ở <tr> cha
+            var meta = row.hasAttribute("data-payslip-name") ? row : (row.closest("[data-payslip-name]") || row);
+            var name = meta.getAttribute("data-payslip-name") || row.textContent.trim() || "Phiếu lương";
             headerName.textContent = name;
-            headerCode.textContent = row.getAttribute("data-payslip-code") || "—";
-            headerDept.textContent = row.getAttribute("data-payslip-dept") || "";
-            headerRole.textContent = row.getAttribute("data-payslip-role") || "";
+            headerCode.textContent = meta.getAttribute("data-payslip-code") || "—";
+            headerDept.textContent = meta.getAttribute("data-payslip-dept") || "";
+            headerRole.textContent = meta.getAttribute("data-payslip-role") || "";
             avatar.textContent = name.trim().split(" ").pop().charAt(0).toUpperCase();
 
-            var printUrl = row.getAttribute("data-payslip-print");
+            var printUrl = meta.getAttribute("data-payslip-print");
             if (printUrl) {
                 printBtn.setAttribute("data-payslip-href", printUrl);
                 printBtn.classList.remove("d-none");
@@ -592,7 +606,7 @@
                 printBtn.classList.add("d-none");
             }
 
-            var pageUrl = row.getAttribute("data-payslip-page");
+            var pageUrl = meta.getAttribute("data-payslip-page");
             if (pageLink && pageUrl) {
                 pageLink.setAttribute("href", pageUrl);
                 pageLink.classList.remove("d-none");
@@ -702,10 +716,9 @@
     }
 
     // ------------------------------------------------------------------
-    // POPUP CON: CHI TIẾT SỰ KIỆN & NHẬT KÝ CHẤM CÔNG TRONG PHIẾU LƯƠNG
+    // POPUP CON: NHẬT KÝ CHẤM CÔNG TRONG PHIẾU LƯƠNG
     // ------------------------------------------------------------------
     function initSubModals() {
-        var eventModalEl = document.getElementById("payslipEventDetailModal");
         var attModalEl = document.getElementById("payslipAttendanceLogModal");
 
         function bumpBackdropZIndex() {
@@ -715,107 +728,11 @@
             }
         }
 
-        [eventModalEl, attModalEl].forEach(function (el) {
-            if (!el) return;
-            el.addEventListener("shown.bs.modal", bumpBackdropZIndex);
-        });
-
-        // 1. Popup chi tiết sự kiện
-        if (eventModalEl && window.bootstrap && window.bootstrap.Modal) {
-            var eventModal = window.bootstrap.Modal.getOrCreateInstance(eventModalEl);
-            var evTitle = document.getElementById("payslipEventDetailTitle");
-            var evPageLink = document.getElementById("payslipEventDetailPageLink");
-            var evLoading = document.getElementById("payslipEventDetailLoading");
-            var evError = document.getElementById("payslipEventDetailError");
-            var evBody = document.getElementById("payslipEventDetailBody");
-            var evController = null;
-
-            function selectEventSection(root, section) {
-                if (!root) return;
-                root.dataset.activeSection = section;
-                root.querySelectorAll("[data-details-pane]").forEach(function (pane) {
-                    pane.hidden = pane.dataset.detailsPane !== section;
-                });
-                root.querySelectorAll("[data-details-section]").forEach(function (btn) {
-                    btn.setAttribute("aria-pressed", String(btn.dataset.detailsSection === section));
-                });
-            }
-
-            evBody.addEventListener("click", function (e) {
-                var secBtn = e.target.closest("[data-details-section]");
-                if (!secBtn) return;
-                var root = evBody.querySelector("[data-event-details]");
-                selectEventSection(root, secBtn.dataset.detailsSection);
-            });
-
-            document.addEventListener("click", function (e) {
-                var trigger = e.target.closest("[data-payslip-event-url]");
-                if (!trigger) return;
-                e.preventDefault();
-
-                var url = trigger.getAttribute("data-payslip-event-url");
-                var pageUrl = trigger.getAttribute("data-payslip-event-page");
-                var title = trigger.getAttribute("data-payslip-event-title") || "Chi tiết sự kiện";
-
-                if (evTitle) evTitle.textContent = title;
-                if (evPageLink) {
-                    if (pageUrl) {
-                        evPageLink.href = pageUrl;
-                        evPageLink.classList.remove("d-none");
-                    } else {
-                        evPageLink.classList.add("d-none");
-                    }
-                }
-
-                evBody.innerHTML = "";
-                evError.classList.add("d-none");
-                evLoading.hidden = false;
-                eventModal.show();
-
-                if (evController) evController.abort();
-                evController = new AbortController();
-
-                fetch(url, {
-                    headers: { "X-Requested-With": "XMLHttpRequest" },
-                    credentials: "same-origin",
-                    signal: evController.signal
-                })
-                    .then(function (r) {
-                        if (!r.ok) throw new Error("HTTP " + r.status);
-                        return r.text();
-                    })
-                    .then(function (html) {
-                        evBody.innerHTML = html;
-                        evLoading.hidden = true;
-                        evController = null;
-                        var root = evBody.querySelector("[data-event-details]");
-                        if (root) {
-                            var name = root.getAttribute("data-event-name");
-                            if (name && evTitle) evTitle.textContent = name;
-                            selectEventSection(root, root.dataset.activeSection || "overview");
-                        }
-                    })
-                    .catch(function (err) {
-                        if (err && err.name === "AbortError") return;
-                        evLoading.hidden = true;
-                        evError.textContent = "Không tải được chi tiết sự kiện. Vui lòng thử lại.";
-                        evError.classList.remove("d-none");
-                        evController = null;
-                    });
-            });
-
-            eventModalEl.addEventListener("hidden.bs.modal", function () {
-                if (evController) {
-                    evController.abort();
-                    evController = null;
-                }
-                evBody.innerHTML = "";
-                evError.classList.add("d-none");
-                evLoading.hidden = true;
-            });
+        if (attModalEl) {
+            attModalEl.addEventListener("shown.bs.modal", bumpBackdropZIndex);
         }
 
-        // 2. Popup nhật ký chấm công tháng của nhân viên
+        // Popup nhật ký chấm công tháng của nhân viên
         if (attModalEl && window.bootstrap && window.bootstrap.Modal) {
             var attModal = window.bootstrap.Modal.getOrCreateInstance(attModalEl);
             var attTitle = document.getElementById("payslipAttendanceLogTitle");

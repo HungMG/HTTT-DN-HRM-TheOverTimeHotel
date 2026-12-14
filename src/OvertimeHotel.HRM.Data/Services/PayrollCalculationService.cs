@@ -85,6 +85,19 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
             throw new InvalidOperationException($"Còn {unacceptedEventCount} sự kiện trong tháng {period.Thang:D2}/{period.Nam} chưa nghiệm thu. Vui lòng nghiệm thu đầy đủ trước khi thực hiện.");
     }
 
+    private async Task EnsureAllMonthExplanationsResolvedAsync(KyLuong period, CancellationToken cancellationToken)
+    {
+        var pendingExplanationCount = await _context.GiaiTrinhChamCongs.AsNoTracking()
+            .CountAsync(g => (g.TrangThai == AttendancePayrollPolicy.EXPLANATION_PENDING_MANAGER
+                           || g.TrangThai == AttendancePayrollPolicy.EXPLANATION_PENDING_HR)
+                          && g.PhanCa != null
+                          && g.PhanCa.TrangThai != AttendancePayrollPolicy.SHIFT_CANCELLED
+                          && g.PhanCa.NgayLamViec >= period.TuNgay
+                          && g.PhanCa.NgayLamViec <= period.DenNgay, cancellationToken);
+        if (pendingExplanationCount > 0)
+            throw new InvalidOperationException($"Còn {pendingExplanationCount} giải trình chấm công trong tháng {period.Thang:D2}/{period.Nam} đang chờ xác minh/phê duyệt. Vui lòng xử lý dứt điểm trước khi gửi duyệt bảng lương.");
+    }
+
 //lấy những quyết đoán sự kiện chưa được chi trả vào kỳ này, chưa được gắn vào phiếu lương
     private IQueryable<QuyetToanSuKien> OutstandingSettlements(int periodId) =>
         _context.QuyetToanSuKiens.Where(q => q.MaKyChiTra == periodId && q.MaChiTiet == null &&
@@ -341,7 +354,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
             _holidayService.IsHolidayForShift(s.NgayLamViec, s.CaLamViec?.LoaiCa ?? nv.ChucVu?.CheDoLamViec, periodHolidays);
 
         var holidayWorkShifts = empShifts
-            .Where(s => ShiftIsHoliday(s) && s.ChamCong is { GioCheckIn: not null, GioCheckOut: not null })
+            .Where(s => ShiftIsHoliday(s) && AttendancePayrollPolicy.HasCompleteValidPunch(s.ChamCong))
             .ToList();
         var holidayWorkHours = holidayWorkShifts.Sum(s => s.CaLamViec?.GioLamChuan ?? 8m);
         var heSoPhuCapLe = Math.Max(0m, config.OtHolidayRate - 1.0m);
@@ -367,7 +380,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
         var otBaseWeekend = 0m;
         var otBaseHoliday = 0m;
 
-        foreach (var shift in empShifts.Where(s => s.ChamCong is { GioTangCaOt: > 0 }))
+        foreach (var shift in empShifts.Where(s => s.ChamCong is { GioTangCaOt: > 0 } && AttendancePayrollPolicy.HasCompleteValidPunch(s.ChamCong)))
         {
             var ot = shift.ChamCong!.GioTangCaOt;
             if (ShiftIsHoliday(shift))
@@ -442,7 +455,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
         // 3. Phụ cấp ca đêm (30%)
         var nightShifts = empShifts.Where(s =>
             s.CaLamViec is { QuaDem: true } &&
-            s.ChamCong is { GioCheckIn: not null, GioCheckOut: not null }).ToList();
+            AttendancePayrollPolicy.HasCompleteValidPunch(s.ChamCong)).ToList();
         var nightHours = nightShifts.Sum(s => s.CaLamViec?.GioLamChuan ?? 8m);
         var tienCaDem = Math.Round(nightShifts.Sum(s => HourlyRate(s.NgayLamViec) * (s.CaLamViec?.GioLamChuan ?? 8m)) * config.NightShiftRate, MidpointRounding.AwayFromZero);
 
@@ -517,22 +530,22 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
 
         // 7. Thưởng chuyên cần & Phí phục vụ (Service Charge)
         var tongThuong = tienThuongSuKien;
+        var nowUtc = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(DateTime.Today);
         var hasLate = empShifts.Any(s => s.ChamCong is { PhutDiTre: > 0 });
         var hasEarly = empShifts.Any(s => s.ChamCong is { PhutVeSom: > 15 });
         var hasAbsence = empShifts.Any(s =>
         {
-            var cc = s.ChamCong;
-            var isShiftEnded = s.KetThucDuKien <= DateTimeOffset.UtcNow ||
-                               s.NgayLamViec < DateOnly.FromDateTime(DateTime.Today) ||
-                               (period.DenNgay < DateOnly.FromDateTime(DateTime.Today) && s.NgayLamViec <= period.DenNgay);
-            var hasNoPunch = cc == null || (!cc.GioCheckIn.HasValue && !cc.GioCheckOut.HasValue);
-            var isUnattendedScheduled = isShiftEnded && s.TrangThai == "DA_PHAN" && hasNoPunch;
-            var isAbsent = s.TrangThai == "VANG_MAT" || cc?.TrangThai == "VANG_MAT" || isUnattendedScheduled;
             var hasApprovedLeave = empLeaves.Any(l => l.TuNgay <= s.NgayLamViec && l.DenNgay >= s.NgayLamViec);
-            return isAbsent && !hasApprovedLeave;
+            return AttendancePayrollPolicy.IsUnexcusedAbsence(s, hasApprovedLeave, period.DenNgay, nowUtc, today);
+        });
+        var hasIncompleteShift = empShifts.Any(s =>
+        {
+            var hasApprovedLeave = empLeaves.Any(l => l.TuNgay <= s.NgayLamViec && l.DenNgay >= s.NgayLamViec);
+            return AttendancePayrollPolicy.IsIncompleteEndedShift(s, hasApprovedLeave, period.DenNgay, nowUtc, today);
         });
 
-        var hasViolations = hasLate || hasEarly || hasAbsence;
+        var hasViolations = hasLate || hasEarly || hasAbsence || hasIncompleteShift;
 
         if (ngayCongThucTe >= 25 && !hasViolations && config.AttendanceBonus > 0)
         {
@@ -696,19 +709,10 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
                 }
             }
 
-            // Kiểm tra bỏ ca (Vắng mặt không phép)
-            // 1. Quản lý hoặc hệ thống đã đánh dấu VANG_MAT
-            // 2. HOẶC ca làm việc đã kết thúc (ngày làm việc đã qua hoặc ca đã hết giờ),
-            //    nhân viên không có chấm công vào/ra và trạng thái vẫn là DA_PHAN
-            var isShiftEnded = shift.KetThucDuKien <= DateTimeOffset.UtcNow ||
-                               shift.NgayLamViec < DateOnly.FromDateTime(DateTime.Today) ||
-                               (period.DenNgay < DateOnly.FromDateTime(DateTime.Today) && shift.NgayLamViec <= period.DenNgay);
-            var hasNoPunch = cc == null || (!cc.GioCheckIn.HasValue && !cc.GioCheckOut.HasValue);
-            var isUnattendedScheduled = isShiftEnded && shift.TrangThai == "DA_PHAN" && hasNoPunch;
-
-            var isAbsent = shift.TrangThai == "VANG_MAT" || cc?.TrangThai == "VANG_MAT" || isUnattendedScheduled;
+            // Kiểm tra bỏ ca (Vắng mặt không phép) theo nguồn luật thống nhất.
+            // Ca mới check-in nhưng thiếu check-out KHÔNG bị phạt bỏ ca 200.000đ (chỉ không tính ngày công & mất thưởng chuyên cần).
             var hasApprovedLeave = empLeaves.Any(l => l.TuNgay <= shift.NgayLamViec && l.DenNgay >= shift.NgayLamViec);
-            if (isAbsent && !hasApprovedLeave)
+            if (AttendancePayrollPolicy.IsUnexcusedAbsence(shift, hasApprovedLeave, period.DenNgay, nowUtc, today))
             {
                 var fine = config.FineAbsencePenalty;
                 tongTienPhat += fine;
@@ -1427,6 +1431,7 @@ public class PayrollCalculationService(AppDbContext context, IHolidayCalendarSer
         if (period == null) return false;
         EnsureWritablePeriod(period);
         await EnsureAllMonthEventsAcceptedAsync(period, cancellationToken);
+        await EnsureAllMonthExplanationsResolvedAsync(period, cancellationToken);
         if (!period.NgayPhatHanhNhap.HasValue)
             throw new InvalidOperationException("Cần phát hành phiếu lương nháp cho nhân viên trước khi gửi duyệt.");
         if (await OutstandingSettlements(period.MaKyLuong).AnyAsync(cancellationToken))

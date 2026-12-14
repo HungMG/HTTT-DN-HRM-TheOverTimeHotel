@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using OvertimeHotel.HRM.Core.Constants;
 using OvertimeHotel.HRM.Core.DTOs;
 using OvertimeHotel.HRM.Core.Models;
+using OvertimeHotel.HRM.Core.Policies;
 using OvertimeHotel.HRM.Data.Context;
 using OvertimeHotel.HRM.WebAdmin.Security;
 
@@ -239,8 +240,10 @@ public class AttendanceExplanationsApiController : ControllerBase
                 return BadRequest(new AttendanceExplanationOperationResult(false, "VALIDATION_ERROR", "Giờ ra đề xuất phải sau giờ vào đề xuất."));
             }
 
-            // Kiểm tra phân ca
-            var ca = await _context.PhanCas.FirstOrDefaultAsync(p => p.MaPhanCa == request.MaPhanCa);
+            // Kiểm tra phân ca (kèm chấm công hiện tại để đối chiếu cặp giờ sau điều chỉnh)
+            var ca = await _context.PhanCas
+                .Include(p => p.ChamCong)
+                .FirstOrDefaultAsync(p => p.MaPhanCa == request.MaPhanCa);
             if (ca == null)
             {
                 return NotFound(new AttendanceExplanationOperationResult(false, "NOT_FOUND", "Ca làm việc không tồn tại."));
@@ -259,6 +262,16 @@ public class AttendanceExplanationsApiController : ControllerBase
             if (ca.KetThucDuKien < now.AddDays(-SO_NGAY_GIAI_TRINH))
             {
                 return BadRequest(new AttendanceExplanationOperationResult(false, "EXPIRED", $"Chỉ nhận giải trình trong vòng {SO_NGAY_GIAI_TRINH} ngày kể từ khi ca kết thúc."));
+            }
+
+            var punchValidation = AttendancePayrollPolicy.ValidateProposedPunchPair(
+                request.GioDeXuatVao?.ToUniversalTime(),
+                request.GioDeXuatRa?.ToUniversalTime(),
+                ca.ChamCong?.GioCheckIn,
+                ca.ChamCong?.GioCheckOut);
+            if (!punchValidation.IsValid)
+            {
+                return BadRequest(new AttendanceExplanationOperationResult(false, "VALIDATION_ERROR", punchValidation.ErrorMessage!));
             }
 
             // Kiểm tra xem đã có giải trình đang mở chưa

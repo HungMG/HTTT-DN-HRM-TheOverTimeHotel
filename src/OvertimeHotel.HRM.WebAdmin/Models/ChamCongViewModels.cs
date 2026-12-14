@@ -87,7 +87,7 @@ public class ChamCongItemViewModel
 
     public bool DaCheckIn => GioCheckIn.HasValue;
     public bool DaCheckOut => GioCheckOut.HasValue;
-    public bool DangLamViec => DaCheckIn && !DaCheckOut;
+    public bool DangLamViec => DaCheckIn && !DaCheckOut && TrangThai == "DANG_LAM";
 
     public string GioCheckInDisplay => GioCheckIn.HasValue
         ? GioCheckIn.Value.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm")
@@ -95,7 +95,7 @@ public class ChamCongItemViewModel
 
     public string GioCheckOutDisplay => GioCheckOut.HasValue
         ? GioCheckOut.Value.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm")
-        : (DaCheckIn ? "Đang trực" : "—");
+        : (DangLamViec ? "Đang trực" : "—");
 
     public string GioBatDauCaDisplay => GioBatDauCa.ToString("HH:mm");
     public string GioKetThucCaDisplay => GioKetThucCa.ToString("HH:mm");

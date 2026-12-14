@@ -406,9 +406,14 @@ public class GiaiTrinhChamCongController : Controller
                 ModelState.AddModelError(string.Empty, "Phải đề xuất ít nhất một mốc giờ vào hoặc giờ ra.");
             }
 
-            if (gioVao.HasValue && gioRa.HasValue && gioRa.Value <= gioVao.Value)
+            var punchValidation = AttendancePayrollPolicy.ValidateProposedPunchPair(
+                gioVao?.ToUniversalTime(),
+                gioRa?.ToUniversalTime(),
+                ca.GioCheckIn,
+                ca.GioCheckOut);
+            if (!punchValidation.IsValid)
             {
-                ModelState.AddModelError(nameof(model.GioDeXuatRa), "Giờ ra phải sau giờ vào.");
+                ModelState.AddModelError(nameof(model.GioDeXuatRa), punchValidation.ErrorMessage!);
             }
 
             // Một ca chỉ mở một giải trình tại một thời điểm — trùng với unique
@@ -637,21 +642,67 @@ public class GiaiTrinhChamCongController : Controller
         var thangCa = ca.NgayLamViec.Month;
         var namCa = ca.NgayLamViec.Year;
 
-        // Kiểm tra xem kỳ lương của ca trực này đã khóa sổ tài chính hay chưa
-        var kyLuongDaKhoa = await _context.KyLuongs
+        // Kiểm tra trạng thái kỳ lương của ca trực:
+        // - Đang chờ Ban Giám Đốc duyệt: tạm khóa duyệt giải trình để không làm lệch bảng lương đang trình ký.
+        // - Đã duyệt / Đã khóa sổ / Đã thanh toán: không sửa phiếu lương cũ, tự động kết chuyển truy lĩnh sang kỳ mở kế tiếp.
+        var matchingPeriods = await _context.KyLuongs
             .AsNoTracking()
-            .AnyAsync(k => (k.Thang == thangCa && k.Nam == namCa || (k.TuNgay <= ca.NgayLamViec && k.DenNgay >= ca.NgayLamViec))
-                        && (k.TrangThai == SalaryConstants.PERIOD_LOCKED || k.TrangThai == "DA_THANH_TOAN"));
+            .Where(k => (k.Thang == thangCa && k.Nam == namCa) || (k.TuNgay <= ca.NgayLamViec && k.DenNgay >= ca.NgayLamViec))
+            .ToListAsync();
 
-        // Thu thập thông số chấm công cũ để tính toán chênh lệch truy lĩnh nếu kỳ đã khóa
+        if (matchingPeriods.Any(AttendancePayrollPolicy.IsPeriodPendingApproval))
+        {
+            return Finish(false,
+                $"Bảng lương tháng {thangCa:D2}/{namCa} đang chờ Ban Giám Đốc phê duyệt. Vui lòng chờ phê duyệt hoặc trả lại bảng lương trước khi xác nhận giải trình này.");
+        }
+
+        var kyLuongDaChot = matchingPeriods.Any(AttendancePayrollPolicy.IsPeriodFinalizedForAttendance);
+
+        // Thu thập thông số chấm công cũ để kiểm tra hợp lệ và tính toán chênh lệch truy lĩnh nếu kỳ đã chốt
         var oldChamCong = await _context.ChamCongs
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.MaPhanCa == ca.MaPhanCa);
 
+        var punchValidation = AttendancePayrollPolicy.ValidateProposedPunchPair(
+            giaiTrinh.GioDeXuatVao,
+            giaiTrinh.GioDeXuatRa,
+            oldChamCong?.GioCheckIn,
+            oldChamCong?.GioCheckOut);
+        if (!punchValidation.IsValid)
+        {
+            return Finish(false,
+                $"Không thể duyệt giải trình #{id}: {punchValidation.ErrorMessage} Vui lòng từ chối để nhân viên nộp lại đúng khung giờ.");
+        }
+
+        var oldHasApprovedLeave = await _context.DonTus
+            .AsNoTracking()
+            .AnyAsync(d => d.MaNhanVien == ca.MaNhanVien &&
+                           d.TrangThai == "DA_DUYET" &&
+                           d.TuNgay <= ca.NgayLamViec &&
+                           d.DenNgay >= ca.NgayLamViec);
+        var periodEndDate = matchingPeriods.FirstOrDefault()?.DenNgay
+            ?? new DateOnly(namCa, thangCa, DateTime.DaysInMonth(namCa, thangCa));
+        var oldShiftSnapshot = new PhanCa
+        {
+            MaPhanCa = ca.MaPhanCa,
+            MaNhanVien = ca.MaNhanVien,
+            NgayLamViec = ca.NgayLamViec,
+            BatDauDuKien = ca.BatDauDuKien,
+            KetThucDuKien = ca.KetThucDuKien,
+            TrangThai = ca.TrangThai,
+            ChamCong = oldChamCong
+        };
+        var oldWasPenalizedAbsent = AttendancePayrollPolicy.IsUnexcusedAbsence(
+            oldShiftSnapshot,
+            oldHasApprovedLeave,
+            periodEndDate,
+            DateTimeOffset.UtcNow,
+            DateOnly.FromDateTime(DateTime.Today));
+
         var oldPhutDiTre = oldChamCong?.PhutDiTre ?? 0;
         var oldPhutVeSom = oldChamCong?.PhutVeSom ?? 0;
         var oldOtHours = oldChamCong?.GioTangCaOt ?? 0m;
-        var oldHadPunch = oldChamCong?.GioCheckIn != null && oldChamCong?.GioCheckOut != null;
+        var oldHadPunch = AttendancePayrollPolicy.HasCompleteValidPunch(oldChamCong);
 
         var eventMsg = "";
         var newEventAmount = 0m;
@@ -670,7 +721,7 @@ public class GiaiTrinhChamCongController : Controller
                 await using var transaction = await _context.Database.BeginTransactionAsync();
 
                 // Resolve before committing attendance: an ambiguous salary must not leave a half-applied approval.
-                if (kyLuongDaKhoa)
+                if (kyLuongDaChot)
                 {
                     var contracts = await _context.HopDongs.AsNoTracking()
                         .Include(h => h.PhuLucLuongs)
@@ -681,6 +732,10 @@ public class GiaiTrinhChamCongController : Controller
                         ?? throw new InvalidOperationException($"Thiếu hợp đồng làm căn cứ truy lĩnh ngày {ca.NgayLamViec:dd/MM/yyyy}.");
                     historicalSalary = salary.MonthlySalary;
                 }
+
+                var trackedShift = await _context.PhanCas
+                    .FirstOrDefaultAsync(p => p.MaPhanCa == ca.MaPhanCa)
+                    ?? throw new InvalidOperationException("Ca trực của giải trình không còn tồn tại.");
 
                 var chamCong = await _context.ChamCongs
                     .FirstOrDefaultAsync(c => c.MaPhanCa == ca.MaPhanCa);
@@ -708,6 +763,11 @@ public class GiaiTrinhChamCongController : Controller
                     chamCong.GioCheckOut = giaiTrinh.GioDeXuatRa.Value;
                 }
 
+                if (chamCong.GioCheckIn.HasValue && chamCong.GioCheckOut.HasValue && chamCong.GioCheckOut.Value <= chamCong.GioCheckIn.Value)
+                {
+                    throw new InvalidOperationException("Giờ ra sau điều chỉnh phải sau giờ vào.");
+                }
+
                 // Tính lại từ đầu chứ không cộng dồn: phút trễ/về sớm và OT phải
                 // suy ra từ cặp giờ cuối cùng, nếu không sẽ đếm hai lần.
                 chamCong.PhutDiTre = chamCong.GioCheckIn.HasValue
@@ -721,10 +781,22 @@ public class GiaiTrinhChamCongController : Controller
                     : 0m;
                 chamCong.TrangThai = AttendanceCalculator.ResolveStatus(chamCong.PhutDiTre, chamCong.PhutVeSom);
 
+                // Đồng bộ trạng thái phân ca (phan_ca.trang_thai) theo kết quả chấm công mới:
+                // đủ giờ vào/ra hợp lệ -> HOAN_THANH; mới bổ sung 1 mốc trên ca VANG_MAT -> DA_PHAN.
+                var targetShiftStatus = AttendancePayrollPolicy.ResolveShiftStatusAfterExplanation(
+                    trackedShift.TrangThai,
+                    chamCong.GioCheckIn,
+                    chamCong.GioCheckOut);
+                if (trackedShift.TrangThai != targetShiftStatus)
+                {
+                    trackedShift.TrangThai = targetShiftStatus;
+                }
+                trackedShift.ChamCong = chamCong;
+
                 newPhutDiTre = chamCong.PhutDiTre;
                 newPhutVeSom = chamCong.PhutVeSom;
                 newOtHours = chamCong.GioTangCaOt;
-                newHadPunch = chamCong.GioCheckIn.HasValue && chamCong.GioCheckOut.HasValue;
+                newHadPunch = AttendancePayrollPolicy.HasCompleteValidPunch(chamCong);
 
                 // Xoá dấu vết chấm công trước đó để bảng công thể hiện đây là
                 // bản ghi do HR chỉnh tay, có hồ sơ giải trình chống lưng.
@@ -755,6 +827,7 @@ public class GiaiTrinhChamCongController : Controller
 
                 if (phanCong?.DuAn != null && phanCong.DuAn.TinhTheoGio)
                 {
+                    phanCong.PhanCa ??= trackedShift;
                     var duAn = phanCong.DuAn;
                     if (duAn.TrangThai != "HOAN_THANH")
                     {
@@ -798,9 +871,8 @@ public class GiaiTrinhChamCongController : Controller
                                 var newMinutes = slices.Sum(s => s.Minutes);
 
                                 if (quyetToan.KyChiTra != null &&
-                                    quyetToan.KyChiTra.TrangThai != SalaryConstants.PERIOD_LOCKED &&
-                                    quyetToan.KyChiTra.TrangThai != "DA_THANH_TOAN" &&
-                                    !quyetToan.KyChiTra.NgayDuyet.HasValue)
+                                    !AttendancePayrollPolicy.IsPeriodFinalizedForAttendance(quyetToan.KyChiTra) &&
+                                    !AttendancePayrollPolicy.IsPeriodPendingApproval(quyetToan.KyChiTra))
                                 {
                                     quyetToan.SoPhut = newMinutes;
                                     quyetToan.SoTien = newEventAmount;
@@ -828,7 +900,7 @@ public class GiaiTrinhChamCongController : Controller
                     TenNguoiThucHien = User.FindFirstValue("FullName") ?? User.Identity?.Name ?? "Không xác định",
                     TenTaiKhoanBiTacDong = "NV-" + giaiTrinh.MaNhanVien,
                     HanhDong = "SUA_CONG_GIAI_TRINH",
-                    NoiDung = $"Xác nhận giải trình #{giaiTrinh.MaGiaiTrinh} và điều chỉnh giờ công ca #{ca.MaPhanCa}.{(kyLuongDaKhoa ? " [Kỳ đã khóa sổ]" : "")}",
+                    NoiDung = $"Xác nhận giải trình #{giaiTrinh.MaGiaiTrinh} và điều chỉnh giờ công ca #{ca.MaPhanCa} (Phân ca -> {trackedShift.TrangThai}).{(kyLuongDaChot ? " [Kỳ đã chốt lương]" : "")}",
                     GiaTriCu = truoc,
                     GiaTriMoi = DescribeAttendance(chamCong),
                     LyDo = giaiTrinh.LyDo,
@@ -841,13 +913,13 @@ public class GiaiTrinhChamCongController : Controller
             });
 
             _logger.LogInformation(
-                "HR xác nhận giải trình #{RequestId}; đã ghi lại chấm công ca #{ShiftId}.",
+                "HR xác nhận giải trình #{RequestId}; đã ghi lại chấm công và đồng bộ phân ca #{ShiftId}.",
                 id, ca.MaPhanCa);
 
             var payrollMsg = "";
             var callerName = User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name ?? "HR";
 
-            if (!kyLuongDaKhoa)
+            if (!kyLuongDaChot)
             {
                 // =====================================================================
                 //  LOGIC TỰ ĐỘNG TÍNH LẠI PHIẾU LƯƠNG NHÁP (NẾU ĐÃ CÓ PHIẾU LƯƠNG TRONG KỲ)
@@ -860,6 +932,7 @@ public class GiaiTrinhChamCongController : Controller
                             (p.KyLuong.TuNgay <= ca.NgayLamViec && p.KyLuong.DenNgay >= ca.NgayLamViec))
                         && p.KyLuong.TrangThai != SalaryConstants.PERIOD_LOCKED
                         && p.KyLuong.TrangThai != "DA_THANH_TOAN"
+                        && p.KyLuong.TrangThai != "DA_DUYET"
                         && !p.KyLuong.NgayDuyet.HasValue);
 
                 if (draftPayslip != null)
@@ -886,13 +959,15 @@ public class GiaiTrinhChamCongController : Controller
             else
             {
                 // =====================================================================
-                //  LOGIC TRUY LĨNH KHI KỲ LƯƠNG ĐÃ KHÓA SỔ TÀI CHÍNH
+                //  LOGIC TRUY LĨNH KHI KỲ LƯƠNG ĐÃ CHỐT (ĐÃ DUYỆT / KHÓA SỔ / THANH TOÁN)
                 // =====================================================================
-                var fineConfig = await _context.CauHinhKhauTrus.AsNoTracking()
-                    .Where(x => x.MaKhoanTru == 5)
-                    .Select(x => x.TyLeHoacDinhMuc)
-                    .FirstOrDefaultAsync();
-                var finePerMinute = fineConfig > 0 ? fineConfig : 5000m;
+                var khauTruConfigs = await _context.CauHinhKhauTrus.AsNoTracking().ToListAsync();
+                var fineConfig = khauTruConfigs.FirstOrDefault(x => x.MaKhoanTru == 5)?.TyLeHoacDinhMuc ?? 0m;
+                var finePerMinute = fineConfig > 0 ? fineConfig : SalaryConstants.FINE_PER_MINUTE_LATE;
+                var absenceFineConfig = (khauTruConfigs.FirstOrDefault(x => x.MaKhoanTru == SalaryConstants.ABSENCE_PENALTY_CONFIG_ID)
+                    ?? khauTruConfigs.FirstOrDefault(x => x.TenKhoanTru.Contains("bỏ ca", StringComparison.OrdinalIgnoreCase)))
+                    ?.TyLeHoacDinhMuc ?? 0m;
+                var absencePenaltyAmount = absenceFineConfig > 0 ? absenceFineConfig : SalaryConstants.FINE_ABSENCE_PENALTY;
 
                 var luongCoBan = historicalSalary!.Value;
                 var donGiaNgay = luongCoBan > 0 ? luongCoBan / (decimal)SalaryConstants.STANDARD_WORKING_DAYS : 0m;
@@ -902,6 +977,7 @@ public class GiaiTrinhChamCongController : Controller
                 var oldEarlyFine = oldPhutVeSom > 15 ? oldPhutVeSom * finePerMinute : 0m;
                 var newEarlyFine = newPhutVeSom > 15 ? newPhutVeSom * finePerMinute : 0m;
                 var fineEarlyRefund = Math.Max(0m, oldEarlyFine - newEarlyFine);
+                var absenceFineRefund = (oldWasPenalizedAbsent && newHadPunch) ? absencePenaltyAmount : 0m;
 
                 var otAdded = Math.Max(0m, newOtHours - oldOtHours);
                 var otRate = ca.NgayLamViec.DayOfWeek == DayOfWeek.Sunday ? 2.0m : 1.5m;
@@ -910,16 +986,17 @@ public class GiaiTrinhChamCongController : Controller
                 var workDayMoney = (!oldHadPunch && newHadPunch) ? Math.Round(donGiaNgay, MidpointRounding.AwayFromZero) : 0m;
                 var eventDiff = Math.Max(0m, newEventAmount - oldEventAmount);
 
-                var deltaMoney = fineLateRefund + fineEarlyRefund + otAddedMoney + workDayMoney + eventDiff;
+                var deltaMoney = fineLateRefund + fineEarlyRefund + absenceFineRefund + otAddedMoney + workDayMoney + eventDiff;
 
                 if (deltaMoney > 0)
                 {
-                    var openPeriod = await _context.KyLuongs
-                        .Where(k => k.TrangThai != SalaryConstants.PERIOD_LOCKED
-                                 && k.TrangThai != "DA_THANH_TOAN"
-                                 && !k.NgayDuyet.HasValue)
+                    var openPeriods = await _context.KyLuongs
+                        .AsNoTracking()
                         .OrderBy(k => k.Nam).ThenBy(k => k.Thang)
-                        .FirstOrDefaultAsync();
+                        .ToListAsync();
+                    var openPeriod = openPeriods.FirstOrDefault(k =>
+                        !AttendancePayrollPolicy.IsPeriodFinalizedForAttendance(k) &&
+                        !AttendancePayrollPolicy.IsPeriodPendingApproval(k));
 
                     if (openPeriod != null)
                     {
@@ -935,10 +1012,10 @@ public class GiaiTrinhChamCongController : Controller
                                     "PHU_CAP",
                                     $"Truy lĩnh giải trình ca {ca.NgayLamViec:dd/MM/yyyy}",
                                     deltaMoney,
-                                    $"Truy lĩnh do duyệt giải trình #{giaiTrinh.MaGiaiTrinh} sau khi kỳ {thangCa:D2}/{namCa} đã khóa sổ.",
+                                    $"Truy lĩnh do duyệt giải trình #{giaiTrinh.MaGiaiTrinh} sau khi kỳ {thangCa:D2}/{namCa} đã chốt lương.",
                                     callerName,
                                     nguoiXacNhanId);
-                                payrollMsg = $" Do kỳ {thangCa:D2}/{namCa} đã khóa sổ, hệ thống đã tự động kết chuyển khoản truy lĩnh {deltaMoney:N0}đ vào phiếu lương tháng {openPeriod.Thang:D2}/{openPeriod.Nam}.";
+                                payrollMsg = $" Do kỳ {thangCa:D2}/{namCa} đã chốt lương, hệ thống đã tự động kết chuyển khoản truy lĩnh {deltaMoney:N0}đ vào phiếu lương tháng {openPeriod.Thang:D2}/{openPeriod.Nam}.";
                             }
                             catch (Exception exAdj)
                             {

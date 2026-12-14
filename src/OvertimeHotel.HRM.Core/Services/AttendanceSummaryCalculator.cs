@@ -1,5 +1,6 @@
 using OvertimeHotel.HRM.Core.DTOs;
 using OvertimeHotel.HRM.Core.Models;
+using OvertimeHotel.HRM.Core.Policies;
 
 namespace OvertimeHotel.HRM.Core.Services;
 
@@ -47,8 +48,7 @@ public static class AttendanceSummaryCalculator
         {
             var dayShifts = shiftsByDay.GetValueOrDefault(date) ?? [];
             // An open punch is not yet a completed worked day. Never infer work from default status alone.
-            var worked = dayShifts.Any(s => s.ChamCong is { GioCheckIn: not null, GioCheckOut: not null } a &&
-                a.GioCheckOut > a.GioCheckIn && a.TrangThai is "DUNG_GIO" or "DI_TRE" or "VE_SOM" or "TRE_VA_SOM");
+            var worked = dayShifts.Any(s => AttendancePayrollPolicy.HasCompleteValidPunch(s.ChamCong));
             var hasAttendance = dayShifts.Any(s => s.ChamCong is { } a &&
                 (a.GioCheckIn.HasValue || a.GioCheckOut.HasValue));
             return new AttendanceDayDto(date,
