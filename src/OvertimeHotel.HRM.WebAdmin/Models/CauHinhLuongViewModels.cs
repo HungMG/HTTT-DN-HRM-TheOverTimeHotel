@@ -141,6 +141,8 @@ public class CauHinhLuongListViewModel
 {
     public List<OvertimeHotel.HRM.Core.Models.KhungLuongCapBac> SalaryBands { get; set; } = [];
     public string? SalaryBandsError { get; set; }
+    public bool CanEditSalaryBands { get; set; }
+    public bool CanManageItems { get; set; } = true;
     public CauHinhLuongCategory Category { get; set; }
     public string? Keyword { get; set; }
     public string? Type { get; set; }
@@ -149,6 +151,19 @@ public class CauHinhLuongListViewModel
     public CauHinhLuongGuide Guide { get; set; } = new();
     public int UsedCount => Items.Count(x => x.Used);
     public int TotalUsageCount => Items.Sum(x => x.UsageCount);
+}
+
+public sealed class SalaryBandUpdateItem
+{
+    public int MaKhungLuong { get; set; }
+    public decimal LuongToiThieu { get; set; }
+    public decimal LuongToiDa { get; set; }
+}
+
+public sealed class UpdateSalaryBandsRequest
+{
+    public List<SalaryBandUpdateItem> Bands { get; set; } = [];
+    public string? Reason { get; set; }
 }
 
 public class CauHinhLuongFormViewModel : IValidatableObject

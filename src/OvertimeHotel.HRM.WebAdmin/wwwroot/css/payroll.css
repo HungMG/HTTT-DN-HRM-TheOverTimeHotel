@@ -837,9 +837,16 @@
 .salary-bands-table .salary-band-group th { background: #f1f5f9; color: var(--hotel-blue, #1e3a5f); padding-top: .65rem; padding-bottom: .65rem; }
 .salary-bands-table .salary-band-amount { color: var(--hotel-blue, #1e3a5f); font-weight: 600; font-variant-numeric: tabular-nums; }
 .salary-band-amount span { display: inline-block; }
-.salary-bands-footer { justify-content: space-between; flex-wrap: nowrap; gap: 1rem; padding: 1rem 1.5rem; background: #f8fafc; }
-.salary-bands-footer p { max-width: 52ch; }
-.salary-bands-footer .btn { flex-shrink: 0; min-height: 44px; }
+.salary-bands-footer { justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem 1rem; padding: 1rem 1.5rem; background: #f8fafc; }
+.salary-bands-footer > * { margin: 0; }
+.salary-bands-footer p { flex: 1 1 18rem; min-width: 0; max-width: 52ch; }
+.salary-bands-actions { flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+.salary-bands-footer .btn { flex-shrink: 0; min-height: 44px; white-space: nowrap; }
+.salary-band-edit-pair { display: inline-flex; align-items: center; justify-content: flex-end; gap: .35rem; flex-wrap: nowrap; }
+.salary-band-input { width: 8.5rem; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--hotel-blue, #1e3a5f); }
+.salary-bands-table tr.is-band-invalid { background: #fef2f2; }
+.salary-bands-table tr.is-band-invalid .salary-band-input { border-color: #dc2626; }
+.salary-band-row-error { max-width: 24rem; margin-inline-start: auto; font-weight: 500; text-align: right; }
 @media (max-width: 575.98px) {
   .salary-band-trigger { grid-column: 1 / -1; width: 100%; margin-inline-start: 0; }
   .salary-bands-modal .modal-header, .salary-bands-modal .modal-footer { padding: 1rem; }
@@ -848,6 +855,8 @@
   .salary-bands-table th, .salary-bands-table td { padding: .6rem .4rem; }
   .salary-bands-table th:first-child { width: 25%; }
   .salary-bands-table th:nth-child(2) { width: 32%; }
+  .salary-band-edit-pair { flex-wrap: wrap; }
+  .salary-band-input { width: 6.75rem; }
 }
 
 /* ==========================================================================

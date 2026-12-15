@@ -64,8 +64,10 @@
             break;
     }
 
-    var visible = tabs.Where(t => (t.Permission is null || User.HasPermission(t.Permission))
-        && !(User.IsInRole("Manager") && t.Controller == "CauHinhLuong")).ToList();
+    var visible = tabs.Where(t =>
+        t.Controller == "CauHinhLuong"
+            ? !User.IsInRole("Manager") && (User.HasPermission(PermissionCodes.CalculatePayroll) || PayrollAuthorization.CanApprove(User))
+            : (t.Permission is null || User.HasPermission(t.Permission))).ToList();
 }
 
 @if (visible.Count > 0)

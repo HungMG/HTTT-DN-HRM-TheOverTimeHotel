@@ -3,7 +3,7 @@
 @{
     var title = CauHinhLuongLabels.Title(Model.Category);
     var types = CauHinhLuongLabels.Types(Model.Category);
-    var columnCount = Model.Category == CauHinhLuongCategory.PhuCap ? 7 : 6;
+    var columnCount = (Model.Category == CauHinhLuongCategory.PhuCap ? 6 : 5) + (Model.CanManageItems ? 1 : 0);
     ViewData["Title"] = "Cấu hình " + title.ToLower();
 }
 <link rel="stylesheet" href="~/css/payroll.css" asp-append-version="true" />
@@ -146,9 +146,12 @@
                         <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Đặt lại
                     </button>
                 </form>
-                <a asp-action="Create" asp-route-category="@Model.Category" class="btn btn-hotel-primary text-nowrap">
-                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Thêm @title.ToLower()
-                </a>
+                @if (Model.CanManageItems)
+                {
+                    <a asp-action="Create" asp-route-category="@Model.Category" class="btn btn-hotel-primary text-nowrap">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Thêm @title.ToLower()
+                    </a>
+                }
             </div>
             <div class="catalog-loading" data-catalog-loading role="status" aria-hidden="true">
                 <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
@@ -168,7 +171,7 @@
                                 <th scope="col">Cách tính</th>
                                 <th scope="col">Giá trị hiệu lực</th>
                                 @if (Model.Category == CauHinhLuongCategory.PhuCap) { <th scope="col">Chịu thuế TNCN</th> }
-                                <th scope="col" class="text-end">Thao tác</th>
+                                @if (Model.CanManageItems) { <th scope="col" class="text-end">Thao tác</th> }
                             </tr>
                         </thead>
                         <tbody>
@@ -195,31 +198,34 @@
                                         <strong>@CauHinhLuongLabels.ValueText(Model.Category, item.Type, item.Value, item.Id)</strong>
                                     </td>
                                     @if (Model.Category == CauHinhLuongCategory.PhuCap) { <td>@(item.Taxable ? "Có" : "Không")</td> }
-                                    <td class="text-end text-nowrap">
-                                        <a asp-action="Edit" asp-route-category="@Model.Category" asp-route-id="@item.Id"
-                                           class="btn btn-sm btn-outline-primary rounded-3 me-1 payroll-action-button" title="Chỉnh sửa thông tin" aria-label="Sửa @item.Name">
-                                            <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                                        </a>
-                                        @if (item.Used || item.IsParameter)
-                                        {
-                                            var lockReason = item.IsParameter
-                                                ? "Tham số cấu hình tính lương: chỉ được sửa giá trị, không thể xóa"
-                                                : "Đang được sử dụng trong phiếu lương, không thể xóa";
-                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 opacity-50 payroll-action-button"
-                                                    disabled title="@lockReason" aria-label="Không thể xóa @item.Name: @lockReason">
-                                                <i class="bi bi-lock-fill" aria-hidden="true"></i>
-                                            </button>
-                                        }
-                                        else
-                                        {
-                                            <form asp-action="Delete" asp-route-category="@Model.Category" asp-route-id="@item.Id"
-                                                  method="post" class="d-inline catalog-delete-form" data-catalog-name="@item.Name">
-                                                <button class="btn btn-sm btn-outline-danger rounded-3 payroll-action-button" type="submit" title="Xóa cấu hình" aria-label="Xóa @item.Name">
-                                                    <i class="bi bi-trash3" aria-hidden="true"></i>
+                                    @if (Model.CanManageItems)
+                                    {
+                                        <td class="text-end text-nowrap">
+                                            <a asp-action="Edit" asp-route-category="@Model.Category" asp-route-id="@item.Id"
+                                               class="btn btn-sm btn-outline-primary rounded-3 me-1 payroll-action-button" title="Chỉnh sửa thông tin" aria-label="Sửa @item.Name">
+                                                <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                            </a>
+                                            @if (item.Used || item.IsParameter)
+                                            {
+                                                var lockReason = item.IsParameter
+                                                    ? "Tham số cấu hình tính lương: chỉ được sửa giá trị, không thể xóa"
+                                                    : "Đang được sử dụng trong phiếu lương, không thể xóa";
+                                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 opacity-50 payroll-action-button"
+                                                        disabled title="@lockReason" aria-label="Không thể xóa @item.Name: @lockReason">
+                                                    <i class="bi bi-lock-fill" aria-hidden="true"></i>
                                                 </button>
-                                            </form>
-                                        }
-                                    </td>
+                                            }
+                                            else
+                                            {
+                                                <form asp-action="Delete" asp-route-category="@Model.Category" asp-route-id="@item.Id"
+                                                      method="post" class="d-inline catalog-delete-form" data-catalog-name="@item.Name">
+                                                    <button class="btn btn-sm btn-outline-danger rounded-3 payroll-action-button" type="submit" title="Xóa cấu hình" aria-label="Xóa @item.Name">
+                                                        <i class="bi bi-trash3" aria-hidden="true"></i>
+                                                    </button>
+                                                </form>
+                                            }
+                                        </td>
+                                    }
                                 </tr>
                             }
                             @if (Model.Items.Count == 0 && Model.Error == null)
@@ -242,3 +248,9 @@
     </section>
 </div>
 @await Html.PartialAsync("/Views/CauHinhLuong/_SalaryBandsModal.cshtml", Model)
+@if (Model.CanEditSalaryBands)
+{
+    @section Scripts {
+        <script src="~/js/salary-bands-modal.js" asp-append-version="true"></script>
+    }
+}

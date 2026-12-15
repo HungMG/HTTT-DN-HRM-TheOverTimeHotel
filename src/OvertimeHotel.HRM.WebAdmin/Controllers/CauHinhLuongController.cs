@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Security.Claims;
 using OvertimeHotel.HRM.WebAdmin.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,6 +9,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
 using OvertimeHotel.HRM.Core.Constants;
 using OvertimeHotel.HRM.Core.Models;
+using OvertimeHotel.HRM.Core.Policies;
 using OvertimeHotel.HRM.Data.Context;
 using OvertimeHotel.HRM.Data.Services;
 using OvertimeHotel.HRM.WebAdmin.Models;
@@ -14,7 +17,7 @@ using OvertimeHotel.HRM.WebAdmin.Security;
 
 namespace OvertimeHotel.HRM.WebAdmin.Controllers;
 
-[Authorize(Policy = PermissionCodes.CalculatePayroll)]
+[Authorize]
 public class CauHinhLuongController(AppDbContext context, IMemoryCache cache,
     ILogger<CauHinhLuongController> logger) : Controller
 {
@@ -22,7 +25,12 @@ public class CauHinhLuongController(AppDbContext context, IMemoryCache cache,
 
     public override void OnActionExecuting(ActionExecutingContext context)
     {
-        if (User.IsInRole("Manager")) context.Result = Forbid();
+        if (User.IsInRole("Manager")
+            || (!User.HasPermission(PermissionCodes.CalculatePayroll) && !PayrollAuthorization.CanApprove(User)))
+        {
+            context.Result = Forbid();
+            return;
+        }
         base.OnActionExecuting(context);
     }
 
@@ -283,6 +291,13 @@ public class CauHinhLuongController(AppDbContext context, IMemoryCache cache,
             model.Error = "Không thể tải dữ liệu. Vui lòng kiểm tra kết nối và thử lại.";
         }
         model.Guide = BuildGuide(category, model.Items);
+        var user = HttpContext?.User;
+        model.CanEditSalaryBands = user is { Identity.IsAuthenticated: true }
+            && !user.IsInRole("Manager")
+            && PayrollAuthorization.CanApprove(user);
+        model.CanManageItems = user is { Identity.IsAuthenticated: true }
+            && !user.IsInRole("Manager")
+            && user.HasPermission(PermissionCodes.CalculatePayroll);
         try
         {
             model.SalaryBands = await _context.KhungLuongCapBacs.AsNoTracking()
@@ -297,6 +312,238 @@ public class CauHinhLuongController(AppDbContext context, IMemoryCache cache,
         return View(model);
     }
 
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateSalaryBands([FromBody] UpdateSalaryBandsRequest? request)
+    {
+        var user = HttpContext?.User;
+        if (user is not { Identity.IsAuthenticated: true } || user.IsInRole("Manager") || !PayrollAuthorization.CanApprove(user))
+            return Forbid();
+
+        if (request == null)
+            return BadRequest(new { message = "Dữ liệu yêu cầu không hợp lệ.", errors = Array.Empty<object>() });
+
+        var reason = request.Reason?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(reason) || reason.Length > 500)
+        {
+            const string reasonMessage = "Vui lòng nhập lý do điều chỉnh (tối đa 500 ký tự).";
+            return BadRequest(new
+            {
+                message = reasonMessage,
+                errors = new[] { new { bandId = (int?)null, message = reasonMessage } }
+            });
+        }
+
+        if (request.Bands is null || request.Bands.Count == 0)
+            return BadRequest(new { message = "Danh sách khung lương không được để trống.", errors = Array.Empty<object>() });
+
+        var existing = await _context.KhungLuongCapBacs.OrderBy(x => x.MaKhungLuong).ToListAsync();
+        var submittedById = new Dictionary<int, SalaryBandUpdateItem>();
+        var duplicateOrMismatch = false;
+        foreach (var item in request.Bands)
+        {
+            if (!submittedById.TryAdd(item.MaKhungLuong, item))
+            {
+                duplicateOrMismatch = true;
+                break;
+            }
+        }
+        if (duplicateOrMismatch || submittedById.Count != existing.Count || existing.Any(b => !submittedById.ContainsKey(b.MaKhungLuong)))
+        {
+            return BadRequest(new
+            {
+                message = "Danh sách khung lương không khớp với hệ thống. Vui lòng tải lại trang.",
+                errors = Array.Empty<object>()
+            });
+        }
+
+        var candidates = existing.Select(b =>
+        {
+            var item = submittedById[b.MaKhungLuong];
+            return new KhungLuongCapBac
+            {
+                MaKhungLuong = b.MaKhungLuong,
+                NhomChucVu = b.NhomChucVu,
+                TrinhDo = b.TrinhDo,
+                ThamNienTuThang = b.ThamNienTuThang,
+                ThamNienDenThang = b.ThamNienDenThang,
+                LuongToiThieu = item.LuongToiThieu,
+                LuongToiDa = item.LuongToiDa
+            };
+        }).ToList();
+
+        var validationErrors = SalaryBandLookup.ValidateBands(candidates);
+        if (validationErrors.Count > 0)
+        {
+            return BadRequest(new
+            {
+                message = "Dữ liệu khung lương chưa hợp lệ. Vui lòng kiểm tra các bậc được đánh dấu.",
+                errors = validationErrors.Select(e => new { bandId = e.BandId, message = e.Message })
+            });
+        }
+
+        var changed = new List<(KhungLuongCapBac Entity, decimal OldMin, decimal OldMax, decimal NewMin, decimal NewMax)>();
+        foreach (var entity in existing)
+        {
+            var item = submittedById[entity.MaKhungLuong];
+            if (entity.LuongToiThieu != item.LuongToiThieu || entity.LuongToiDa != item.LuongToiDa)
+                changed.Add((entity, entity.LuongToiThieu, entity.LuongToiDa, item.LuongToiThieu, item.LuongToiDa));
+        }
+
+        if (changed.Count == 0)
+        {
+            return Ok(new
+            {
+                success = true,
+                changedCount = 0,
+                belowMinCount = 0,
+                aboveMaxCount = 0,
+                message = "Không có bậc lương nào thay đổi.",
+                bands = existing.Select(b => new { id = b.MaKhungLuong, min = b.LuongToiThieu, max = b.LuongToiDa })
+            });
+        }
+
+        // Chỉ cập nhật 2 cột mức lương; không thay đổi cấu trúc bậc hay phien_ban_bao_ve trên dòng TONG_GIAM_DOC.
+        foreach (var change in changed)
+        {
+            change.Entity.LuongToiThieu = change.NewMin;
+            change.Entity.LuongToiDa = change.NewMax;
+        }
+
+        var culture = CultureInfo.GetCultureInfo("vi-VN");
+        static string FormatBandSummary(KhungLuongCapBac b, decimal min, decimal max, CultureInfo vi)
+        {
+            var groupCode = b.NhomChucVu switch
+            {
+                "NHAN_VIEN" => "NV",
+                "QUAN_LY" => "QL",
+                "TONG_GIAM_DOC" => "GM",
+                _ => b.NhomChucVu
+            };
+            var degreeCode = b.TrinhDo switch
+            {
+                "Trung cấp" => "/TC",
+                "Cao đẳng" => "/CĐ",
+                "Đại học" => "/ĐH",
+                _ => ""
+            };
+            var tierCode = b.ThamNienTuThang switch
+            {
+                0 => "/0-12",
+                12 => "/12-36",
+                36 => "/36+",
+                _ => ""
+            };
+            return $"{groupCode}{degreeCode}{tierCode}: {min.ToString("N0", vi)}–{max.ToString("N0", vi)}";
+        }
+        static string? Truncate(string? value, int maxLength)
+            => value == null || value.Length <= maxLength ? value : value[..maxLength];
+
+        var oldSummary = string.Join("; ", changed.Select(c => FormatBandSummary(c.Entity, c.OldMin, c.OldMax, culture)));
+        var newSummary = string.Join("; ", changed.Select(c => FormatBandSummary(c.Entity, c.NewMin, c.NewMax, culture)));
+
+        int.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var actorId);
+        _context.NhatKyQuanTris.Add(new NhatKyQuanTri
+        {
+            MaTaiKhoanThucHien = actorId > 0 ? actorId : null,
+            TenNguoiThucHien = Truncate(user.Identity?.Name ?? "Không xác định", 100)!,
+            TenTaiKhoanBiTacDong = "khung_luong_cap_bac",
+            HanhDong = "UPDATE_SALARY_BANDS",
+            NoiDung = $"Cập nhật {changed.Count} bậc trong khung lương cấp bậc.",
+            GiaTriCu = Truncate(oldSummary, 1000),
+            GiaTriMoi = Truncate(newSummary, 1000),
+            LyDo = reason,
+            DiaChiIp = Truncate(HttpContext?.Connection?.RemoteIpAddress?.ToString(), 64),
+            ThoiGian = DateTimeOffset.UtcNow
+        });
+
+        try
+        {
+            await _context.SaveChangesAsync();
+            cache?.Remove("HomeDashboardMetrics_V2");
+        }
+        catch (Exception ex) when (ex is DbUpdateException or NpgsqlException)
+        {
+            logger.LogError(ex, "Không thể cập nhật khung lương cấp bậc.");
+            return StatusCode(409, new
+            {
+                message = "Không thể lưu khung lương do xung đột dữ liệu hoặc lỗi kết nối. Vui lòng thử lại."
+            });
+        }
+
+        var (belowMinCount, aboveMaxCount) = await CountActiveContractsOutsideBandsAsync(existing);
+
+        return Ok(new
+        {
+            success = true,
+            changedCount = changed.Count,
+            belowMinCount,
+            aboveMaxCount,
+            message = $"Đã cập nhật {changed.Count} bậc trong khung lương cấp bậc. Áp dụng cho hợp đồng mới, phụ lục mới và lần xét lương sau.",
+            bands = existing.Select(b => new { id = b.MaKhungLuong, min = b.LuongToiThieu, max = b.LuongToiDa })
+        });
+    }
+
+    private async Task<(int BelowMinCount, int AboveMaxCount)> CountActiveContractsOutsideBandsAsync(IReadOnlyList<KhungLuongCapBac> bands)
+    {
+        try
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var activeContracts = await _context.HopDongs.AsNoTracking()
+                .Include(x => x.NhanVien)
+                .Include(x => x.PhuLucLuongs)
+                .Where(x => x.TrangThai == "HIEU_LUC"
+                    && x.HinhThucHopDong != "THU_VIEC"
+                    && x.NgayBatDau <= today
+                    && (x.NgayKetThuc == null || x.NgayKetThuc >= today))
+                .ToListAsync();
+
+            if (activeContracts.Count == 0) return (0, 0);
+
+            var groups = await _context.ChucVus.AsNoTracking()
+                .ToDictionaryAsync(x => x.MaChucVu, x => x.NhomLuong);
+
+            var belowMinCount = 0;
+            var aboveMaxCount = 0;
+            foreach (var employeeContracts in activeContracts.GroupBy(x => x.MaNhanVien))
+            {
+                var employee = employeeContracts.First().NhanVien;
+                if (employee == null || !employee.NgayVaoLam.HasValue || employee.NgayVaoLam.Value > today
+                    || employee.TrangThai is "DA_THOI_VIEC" or "CHO_HOP_DONG")
+                    continue;
+
+                EffectiveSalary? effective;
+                try
+                {
+                    effective = EffectiveSalaryResolver.Resolve(employeeContracts, today);
+                }
+                catch (InvalidOperationException)
+                {
+                    continue;
+                }
+                if (effective == null) continue;
+
+                var positionId = effective.PositionId ?? employee.MaChucVu;
+                var group = positionId.HasValue ? groups.GetValueOrDefault(positionId.Value) : null;
+                var tenure = ReportPolicy.TenureMonths(employee.NgayVaoLam, today);
+                var band = SalaryBandLookup.Find(bands, group, employee.TrinhDo, tenure);
+                if (band == null) continue;
+
+                var isCustomSalary = effective.Amendment?.LuongNgoaiKhung ?? effective.Contract.LuongNgoaiKhung;
+                if (effective.MonthlySalary < band.LuongToiThieu)
+                    belowMinCount++;
+                else if (!isCustomSalary && effective.MonthlySalary > band.LuongToiDa)
+                    aboveMaxCount++;
+            }
+            return (belowMinCount, aboveMaxCount);
+        }
+        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException)
+        {
+            logger.LogWarning(ex, "Không thể thống kê hợp đồng ngoài khung sau khi cập nhật khung lương.");
+            return (0, 0);
+        }
+    }
+
+    [Authorize(Policy = PermissionCodes.CalculatePayroll)]
     [HttpGet]
     public IActionResult Create(CauHinhLuongCategory category = CauHinhLuongCategory.TangCa)
     {
@@ -309,6 +556,7 @@ public class CauHinhLuongController(AppDbContext context, IMemoryCache cache,
         });
     }
 
+    [Authorize(Policy = PermissionCodes.CalculatePayroll)]
     [HttpGet]
     public async Task<IActionResult> Edit(int id, CauHinhLuongCategory category)
     {
@@ -322,6 +570,7 @@ public class CauHinhLuongController(AppDbContext context, IMemoryCache cache,
         });
     }
 
+    [Authorize(Policy = PermissionCodes.CalculatePayroll)]
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(CauHinhLuongFormViewModel model)
     {
@@ -329,6 +578,7 @@ public class CauHinhLuongController(AppDbContext context, IMemoryCache cache,
         return await Save(model);
     }
 
+    [Authorize(Policy = PermissionCodes.CalculatePayroll)]
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, CauHinhLuongFormViewModel model)
     {
@@ -424,6 +674,7 @@ public class CauHinhLuongController(AppDbContext context, IMemoryCache cache,
         return true;
     }
 
+    [Authorize(Policy = PermissionCodes.CalculatePayroll)]
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id, CauHinhLuongCategory category)
     {

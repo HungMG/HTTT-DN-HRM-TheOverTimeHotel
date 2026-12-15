@@ -3,9 +3,12 @@
     var culture = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
     var groups = new[] { (Code: "NHAN_VIEN", Name: "Nhân viên"), (Code: "QUAN_LY", Name: "Quản lý"), (Code: "TONG_GIAM_DOC", Name: "Tổng Giám Đốc") };
     int EducationOrder(string? degree) => degree switch { "Trung cấp" => 0, "Cao đẳng" => 1, "Đại học" => 2, _ => 3 };
+    var canEdit = Model.CanEditSalaryBands && Model.SalaryBandsError == null && Model.SalaryBands.Count > 0;
 }
 <div class="modal fade salary-bands-modal" id="salaryBandsModal" tabindex="-1"
-     aria-labelledby="salaryBandsTitle" aria-describedby="salaryBandsDescription" aria-hidden="true">
+     aria-labelledby="salaryBandsTitle" aria-describedby="salaryBandsDescription" aria-hidden="true"
+     data-can-edit="@(canEdit ? "true" : "false")"
+     data-update-url="@(canEdit ? Url.Action("UpdateSalaryBands", "CauHinhLuong") : null)">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header align-items-start">
@@ -26,6 +29,11 @@
                 }
                 else
                 {
+                    @if (canEdit)
+                    {
+                        <div data-salary-bands-token hidden>@Html.AntiForgeryToken()</div>
+                        <div data-salary-bands-feedback class="mt-3" aria-live="polite"></div>
+                    }
                     <div class="table-responsive">
                         <table class="table salary-bands-table align-middle mb-0">
                             <caption class="visually-hidden">Khung lương theo nhóm chức vụ, trình độ và thâm niên. Đơn vị: đồng mỗi tháng.</caption>
@@ -46,13 +54,36 @@
                                         var tenure = band.ThamNienTuThang == null ? "Không phân theo thâm niên"
                                             : band.ThamNienTuThang == 0 ? "Dưới 1 năm"
                                             : band.ThamNienTuThang == 12 ? "Từ 1 đến dưới 3 năm" : "Từ 3 năm trở lên";
-                                        <tr data-salary-band-id="@band.MaKhungLuong">
-                                            <td>@(band.TrinhDo ?? "Không phụ thuộc")</td>
+                                        var degreeLabel = band.TrinhDo ?? "Không phụ thuộc";
+                                        <tr data-salary-band-id="@band.MaKhungLuong"
+                                            data-min="@((long)band.LuongToiThieu)"
+                                            data-max="@((long)band.LuongToiDa)">
+                                            <td>@degreeLabel</td>
                                             <td>@tenure</td>
                                             <td class="salary-band-amount text-end">
-                                                <span>@band.LuongToiThieu.ToString("N0", culture)</span>
-                                                <span aria-label="đến">–</span>
-                                                <span>@band.LuongToiDa.ToString("N0", culture) đ</span>
+                                                <div class="salary-band-view" data-band-view>
+                                                    <span data-band-min-text>@band.LuongToiThieu.ToString("N0", culture)</span>
+                                                    <span aria-label="đến">–</span>
+                                                    <span data-band-max-text>@band.LuongToiDa.ToString("N0", culture) đ</span>
+                                                </div>
+                                                @if (canEdit)
+                                                {
+                                                    <div class="salary-band-edit d-none" data-band-edit>
+                                                        <div class="salary-band-edit-pair">
+                                                            <input type="text" class="form-control form-control-sm text-end salary-band-input"
+                                                                   data-band-min inputmode="numeric" autocomplete="off"
+                                                                   value="@band.LuongToiThieu.ToString("N0", culture)"
+                                                                   aria-label="Lương tối thiểu: @group.Name, @degreeLabel, @tenure" />
+                                                            <span aria-hidden="true">–</span>
+                                                            <input type="text" class="form-control form-control-sm text-end salary-band-input"
+                                                                   data-band-max inputmode="numeric" autocomplete="off"
+                                                                   value="@band.LuongToiDa.ToString("N0", culture)"
+                                                                   aria-label="Lương tối đa: @group.Name, @degreeLabel, @tenure" />
+                                                            <span class="text-muted small">đ</span>
+                                                        </div>
+                                                        <div class="salary-band-row-error text-danger small mt-1 d-none" data-band-error></div>
+                                                    </div>
+                                                }
                                             </td>
                                         </tr>
                                     }
@@ -60,11 +91,45 @@
                             }
                         </table>
                     </div>
+                    @if (canEdit)
+                    {
+                        <div class="salary-band-edit-controls d-none mt-3" data-band-edit-controls>
+                            <div class="alert alert-info py-2 px-3 small mb-3" role="note">
+                                <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                                Thay đổi chỉ áp dụng cho hợp đồng mới, phụ lục mới và lần xét lương tiếp theo; không tự động thay đổi lương hợp đồng đang hiệu lực hay phiếu lương đã chốt.
+                            </div>
+                            <label for="salaryBandsReason" class="form-label small fw-semibold mb-1">
+                                Lý do điều chỉnh <span class="text-danger">*</span>
+                            </label>
+                            <input id="salaryBandsReason" type="text" class="form-control form-control-sm" maxlength="500"
+                                   placeholder="Ví dụ: Điều chỉnh khung lương theo mức lương tối thiểu vùng năm 2027"
+                                   data-band-reason />
+                        </div>
+                    }
                 }
             </div>
             <div class="modal-footer salary-bands-footer">
-                <p class="small text-muted mb-0">HR thỏa thuận lương trong khung áp dụng. Lương thử việc bằng 85% mức tối thiểu của khung.</p>
-                <button type="button" class="btn btn-outline-secondary rounded-3" data-bs-dismiss="modal">Đóng</button>
+                <p class="small text-muted mb-0" data-band-view-note>
+                    HR thỏa thuận lương trong khung áp dụng. Lương thử việc bằng 85% mức tối thiểu của khung.
+                    @if (!Model.CanEditSalaryBands)
+                    {
+                        <span> Chỉ Admin hoặc người có quyền duyệt bảng lương mới được điều chỉnh khung lương.</span>
+                    }
+                </p>
+                <div class="d-flex align-items-center gap-2 ms-auto salary-bands-actions">
+                    @if (canEdit)
+                    {
+                        <button type="button" class="btn btn-hotel-primary rounded-3" data-band-start-edit>
+                            <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Chỉnh sửa khung lương
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary rounded-3 d-none" data-band-cancel-edit>Hủy</button>
+                        <button type="button" class="btn btn-hotel-primary rounded-3 d-none" data-band-save>
+                            <span class="spinner-border spinner-border-sm me-1 d-none" data-band-spinner aria-hidden="true"></span>
+                            Lưu khung lương
+                        </button>
+                    }
+                    <button type="button" class="btn btn-outline-secondary rounded-3" data-bs-dismiss="modal" data-band-close>Đóng</button>
+                </div>
             </div>
         </div>
     </div>

@@ -20,6 +20,8 @@
                        || User.HasPermission(PermissionCodes.ManageCatalog)
                        || User.HasPermission(PermissionCodes.ViewDepartmentAttendance);
     var canViewPayroll = User.HasPermission(PermissionCodes.ViewPayroll);
+    var canAccessPayrollConfig = (User.HasPermission(PermissionCodes.CalculatePayroll) || PayrollAuthorization.CanApprove(User))
+                                 && !User.IsInRole("Manager");
     // Báo cáo & Thống kê là quyền riêng (REPORT_VIEW): Quản lý và bộ phận IT nắm quyền
     // này nhưng không có quyền tính lương, nên phải tách khỏi canViewPayroll để nhóm
     // "Lương & Báo cáo" vẫn hiện với họ.
@@ -153,16 +155,20 @@
             }
 
             <!-- 4. LƯƠNG & BÁO CÁO -->
-            @if (canViewPayroll || canViewReports)
+            @if (canViewPayroll || canAccessPayrollConfig || canViewReports)
             {
                 <div class="app-sidebar-section-label">Lương &amp; Báo cáo</div>
-                @if (canViewPayroll)
+                @if (canViewPayroll || canAccessPayrollConfig)
                 {
-                    <a class="app-nav-item@(IsCurrent("BangLuong") ? " is-active" : "")"
-                       asp-controller="BangLuong" asp-action="Index">
-                        <i class="bi bi-wallet2"></i><span>Bảng tính lương</span>
-                    </a>
-                    @if (User.HasPermission(PermissionCodes.CalculatePayroll) && !User.IsInRole("Manager")) {
+                    @if (canViewPayroll)
+                    {
+                        <a class="app-nav-item@(IsCurrent("BangLuong") ? " is-active" : "")"
+                           asp-controller="BangLuong" asp-action="Index">
+                            <i class="bi bi-wallet2"></i><span>Bảng tính lương</span>
+                        </a>
+                    }
+                    @if (canAccessPayrollConfig)
+                    {
                     <a class="app-nav-item@(IsCurrent("CauHinhLuong") || IsCurrent("CauHinhKhoanLuong") ? " is-active" : "")"
                        asp-controller="CauHinhLuong" asp-action="Index">
                         <i class="bi bi-sliders"></i><span>Cấu hình lương &amp; Phụ cấp</span>
