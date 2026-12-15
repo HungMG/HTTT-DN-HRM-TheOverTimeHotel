@@ -456,6 +456,7 @@ public class YeuCauTaiKhoanController : Controller
         if (employeeId.HasValue && employeeId.Value > 0)
         {
             model.EmployeeId = employeeId.Value;
+            model.ProfileEmployeeId = employeeId.Value;
         }
 
         await LoadPromotionOptionsAsync(model);
@@ -513,13 +514,20 @@ public class YeuCauTaiKhoanController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = PermissionCodes.ManageEmployees)]
-    public async Task<IActionResult> CreatePromotion(CreatePromotionRequestViewModel model, bool popup = false)
+    public async Task<IActionResult> CreatePromotion(CreatePromotionRequestViewModel model, bool popup = false, int? profileEmployeeId = null)
     {
         var role = GetCurrentRoleName();
         if (!LeaveApprovalPolicy.CanSubmitPromotionRequest(role))
         {
             TempData["Error"] = "Chỉ Quản trị viên và Nhân sự mới có thẩm quyền đề xuất thăng chức cho nhân viên.";
             return RedirectToAction(nameof(Index));
+        }
+
+        model.ProfileEmployeeId = profileEmployeeId > 0 ? profileEmployeeId : null;
+        if (model.ProfileEmployeeId.HasValue)
+        {
+            model.EmployeeId = model.ProfileEmployeeId.Value;
+            ModelState.Remove(nameof(model.EmployeeId));
         }
 
         var senderEmployeeId = GetCurrentEmployeeId();
@@ -817,6 +825,30 @@ public class YeuCauTaiKhoanController : Controller
                 Selected = employee.MaNhanVien == model.EmployeeId
             })
             .ToListAsync();
+
+        if (model.ProfileEmployeeId.HasValue)
+        {
+            var matched = model.EligibleEmployees.FirstOrDefault(e => e.Value == model.ProfileEmployeeId.Value.ToString());
+            if (matched != null)
+            {
+                model.LockedEmployeeLabel = matched.Text;
+            }
+            else
+            {
+                var lockedEmployee = await _context.NhanViens
+                    .AsNoTracking()
+                    .Where(e => e.MaNhanVien == model.ProfileEmployeeId.Value)
+                    .Select(e => new { e.Ho, e.Ten, e.EmailCongVu })
+                    .FirstOrDefaultAsync();
+                if (lockedEmployee != null)
+                {
+                    var fullName = (lockedEmployee.Ho + " " + lockedEmployee.Ten).Trim();
+                    model.LockedEmployeeLabel = string.IsNullOrWhiteSpace(lockedEmployee.EmailCongVu)
+                        ? fullName
+                        : $"{fullName} ({lockedEmployee.EmailCongVu})";
+                }
+            }
+        }
 
         // Nạp về bộ nhớ rồi mới ghép nhãn: ContractTypes.ToDisplayName không dịch
         // được sang SQL. Nếu chiếu thẳng cột vào Label như trước, người dùng đọc

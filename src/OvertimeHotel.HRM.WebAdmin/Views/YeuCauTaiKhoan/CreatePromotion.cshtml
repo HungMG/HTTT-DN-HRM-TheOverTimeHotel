@@ -34,7 +34,7 @@
         </div>
     }
 
-    <form asp-action="CreatePromotion" method="post" id="createPromotionForm">
+    <form asp-action="CreatePromotion" asp-route-profileEmployeeId="@Model.ProfileEmployeeId" method="post" id="createPromotionForm">
         @Html.AntiForgeryToken()
         <input asp-for="TargetRoleId" type="hidden" />
         <input asp-for="TargetRoleName" type="hidden" />
@@ -66,12 +66,31 @@
                                     <span class="input-group-text bg-light border-end-0 text-muted rounded-start-3 px-3">
                                         <i class="bi bi-person-fill"></i>
                                     </span>
-                                    <select asp-for="EmployeeId" asp-items="Model.EligibleEmployees" class="form-select border-start-0 py-2 ps-3 rounded-end-3" id="EmployeeId">
-                                        <option value="">-- Chọn nhân viên đang có vai trò Nhân viên --</option>
-                                    </select>
+                                    @if (Model.ProfileEmployeeId.HasValue)
+                                    {
+                                        var lockedEmployeeText = Model.LockedEmployeeLabel
+                                            ?? Model.EligibleEmployees.FirstOrDefault(o => o.Value == Model.ProfileEmployeeId.Value.ToString())?.Text
+                                            ?? $"Nhân viên #{Model.ProfileEmployeeId}";
+                                        <select class="form-select border-start-0 py-2 ps-3 rounded-end-3" id="EmployeeId" disabled aria-label="Nhân viên theo hồ sơ đang mở">
+                                            <option value="@Model.ProfileEmployeeId" selected>@lockedEmployeeText</option>
+                                        </select>
+                                        <input type="hidden" name="EmployeeId" value="@Model.ProfileEmployeeId" />
+                                    }
+                                    else
+                                    {
+                                        <select asp-for="EmployeeId" asp-items="Model.EligibleEmployees" class="form-select border-start-0 py-2 ps-3 rounded-end-3" id="EmployeeId">
+                                            <option value="">-- Chọn nhân viên đang có vai trò Nhân viên --</option>
+                                        </select>
+                                    }
                                 </div>
                                 <span asp-validation-for="EmployeeId" class="text-danger small d-block mt-1" style="font-size: 0.75rem;"></span>
-                                @if (Model.EligibleEmployees.Count == 0)
+                                @if (Model.ProfileEmployeeId.HasValue)
+                                {
+                                    <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
+                                        <i class="bi bi-lock-fill text-secondary me-1"></i> Nhân viên được cố định theo hồ sơ đang mở.
+                                    </small>
+                                }
+                                else if (Model.EligibleEmployees.Count == 0)
                                 {
                                     <div class="p-2.5 mt-2 rounded-3 bg-warning bg-opacity-10 border border-warning-subtle text-warning-emphasis small d-flex align-items-center gap-2" style="font-size: 0.75rem;">
                                         <i class="bi bi-info-circle-fill flex-shrink-0 me-1"></i>
@@ -225,7 +244,10 @@
     <partial name="_ValidationScriptsPartial" />
     <script>
         document.addEventListener("DOMContentLoaded", () => {
-            const contracts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ActiveContracts));
+            const contracts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                Model.ProfileEmployeeId.HasValue
+                    ? Model.ActiveContracts.Where(c => c.EmployeeId == Model.ProfileEmployeeId.Value)
+                    : Model.ActiveContracts));
             const employeeSelect = document.getElementById("EmployeeId");
             const contractSelect = document.getElementById("ContractId");
             const namePreview = document.getElementById("namePreview");

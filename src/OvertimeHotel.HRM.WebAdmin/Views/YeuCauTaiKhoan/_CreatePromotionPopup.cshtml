@@ -11,7 +11,7 @@
 }
 else
 {
-<form asp-action="CreatePromotion" asp-route-popup="true" method="post" data-promotion-form>
+<form asp-action="CreatePromotion" asp-route-popup="true" asp-route-profileEmployeeId="@Model.ProfileEmployeeId" method="post" data-promotion-form>
     @Html.AntiForgeryToken()
     <div class="alert alert-info rounded-3">
         Cần lập phụ lục đổi chức vụ sang Quản lý và chờ phụ lục có hiệu lực trước khi gửi đề xuất sang IT.
@@ -19,16 +19,34 @@ else
     <div asp-validation-summary="All" class="text-danger mb-3" role="alert"></div>
     <div class="mb-3">
         <label asp-for="EmployeeId" class="form-label fw-semibold">Nhân viên đề xuất <span class="text-danger">*</span></label>
-        <select asp-for="EmployeeId" asp-items="Model.EligibleEmployees" class="form-select" data-promotion-employee>
-            <option value="">-- Chọn nhân viên --</option>
-        </select>
+        @if (Model.ProfileEmployeeId.HasValue)
+        {
+            var lockedEmployeeText = Model.LockedEmployeeLabel
+                ?? Model.EligibleEmployees.FirstOrDefault(o => o.Value == Model.ProfileEmployeeId.Value.ToString())?.Text
+                ?? $"Nhân viên #{Model.ProfileEmployeeId}";
+            <select class="form-select" id="EmployeeId" disabled data-promotion-employee aria-label="Nhân viên theo hồ sơ đang mở">
+                <option value="@Model.ProfileEmployeeId" selected>@lockedEmployeeText</option>
+            </select>
+            <input type="hidden" name="EmployeeId" value="@Model.ProfileEmployeeId" />
+            <small class="text-muted d-block mt-1">
+                <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>Nhân viên được cố định theo hồ sơ đang chọn.
+            </small>
+        }
+        else
+        {
+            <select asp-for="EmployeeId" asp-items="Model.EligibleEmployees" class="form-select" data-promotion-employee>
+                <option value="">-- Chọn nhân viên --</option>
+            </select>
+        }
         <span asp-validation-for="EmployeeId" class="text-danger small"></span>
     </div>
     <div class="mb-3">
         <label asp-for="ContractId" class="form-label fw-semibold">Hợp đồng làm căn cứ <span class="text-danger">*</span></label>
         <select asp-for="ContractId" class="form-select" data-promotion-contract>
             <option value="">-- Chọn hợp đồng --</option>
-            @foreach (var contract in Model.ActiveContracts)
+            @foreach (var contract in Model.ProfileEmployeeId.HasValue
+                ? Model.ActiveContracts.Where(c => c.EmployeeId == Model.ProfileEmployeeId.Value)
+                : Model.ActiveContracts)
             {
                 <option value="@contract.ContractId" data-employee-id="@contract.EmployeeId">@contract.Label</option>
             }

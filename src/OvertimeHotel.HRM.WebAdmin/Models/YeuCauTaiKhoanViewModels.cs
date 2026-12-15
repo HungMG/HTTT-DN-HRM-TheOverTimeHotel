@@ -153,6 +153,9 @@ public class CreatePromotionRequestViewModel
     [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn nhân viên cần đề xuất thăng chức.")]
     public int EmployeeId { get; set; }
 
+    public int? ProfileEmployeeId { get; set; }
+    public string? LockedEmployeeLabel { get; set; }
+
     [Display(Name = "Hợp đồng")]
     [Required(ErrorMessage = "Vui lòng chọn hợp đồng lao động làm căn cứ thăng chức.")]
     [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn hợp đồng lao động hợp lệ.")]
