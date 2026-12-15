@@ -6,6 +6,10 @@
     var currentWeek = ViewBag.CurrentWeek as string ?? Model.WeekStart.ToString("yyyy-MM-dd");
     var todayDate = DateOnly.FromDateTime(DateTime.Today);
     var todayShifts = Model.CaTrucHomNay;
+    var avatarColorPalette = new[] { "#1E3A8A", "#D97706", "#059669", "#7C3AED", "#DB2777", "#2563EB", "#0891B2" };
+    var rowColorByEmpId = Model.Rows
+        .GroupBy(r => r.MaNhanVien)
+        .ToDictionary(g => g.Key, g => g.First().AvatarColor);
 }
                 <!-- CHẾ ĐỘ 2: CA TRỰC HÔM NAY -->
                 <div id="viewTodayContainer" class="d-none mb-4">
@@ -102,7 +106,21 @@
                                                 {
                                                     var hasTodayEv = Model.ShiftEventDetailsByPhanCa.TryGetValue(s.MaPhanCa, out var todayEvList) && todayEvList.Count > 0;
                                                     var todayEvTip = hasTodayEv ? string.Join(" | ", todayEvList!.Select(e => $"{e.MaSuKienCode}: {e.TenDuAn} ({e.VaiTroDuAn})")) : "";
+                                                    var todayEmpName = s.NhanVien?.HoTen ?? $"NV #{s.MaNhanVien}";
+                                                    var todayEmpDept = s.NhanVien?.PhongBan?.TenPhongBan ?? "";
+                                                    var todayEmpRole = s.NhanVien?.ChucVu?.TenChucVu ?? "";
+                                                    var todayEmpColor = rowColorByEmpId.TryGetValue(s.MaNhanVien, out var tc)
+                                                        ? tc
+                                                        : avatarColorPalette[Math.Abs(s.MaNhanVien.GetHashCode()) % avatarColorPalette.Length];
                                                     <div class="today-shift-item p-2 mb-2 bg-white rounded-3 shadow-sm border d-flex align-items-center justify-content-between gap-2"
+                                                         style="cursor: pointer;"
+                                                         title="Bấm xem chi tiết giờ làm &amp; thông tin nhân sự"
+                                                         onclick="openEmployeeScheduleFromElement(event, this)"
+                                                         data-emp-id="@s.MaNhanVien"
+                                                         data-emp-fullname="@todayEmpName"
+                                                         data-emp-dept="@todayEmpDept"
+                                                         data-emp-role="@todayEmpRole"
+                                                         data-emp-color="@todayEmpColor"
                                                          data-phongban-id="@s.NhanVien?.MaPhongBan"
                                                          data-ca-id="@s.MaCa"
                                                          data-emp-name="@(s.NhanVien != null ? (s.NhanVien.Ho + " " + s.NhanVien.Ten).ToLowerInvariant() : "")">
@@ -178,15 +196,37 @@
                                             // định; chỉ riêng phụ cấp đêm mới xét QuaDem.
                                             var sacThaiCa = ca?.SacThaiCa ?? "morning";
                                             var isNight = sacThaiCa == "night";
+                                            var listEmpName = nv?.HoTen ?? $"NV #{p.MaNhanVien}";
+                                            var listEmpDept = nv?.PhongBan?.TenPhongBan ?? "";
+                                            var listEmpRole = nv?.ChucVu?.TenChucVu ?? "";
+                                            var listEmpColor = rowColorByEmpId.TryGetValue(p.MaNhanVien, out var lc)
+                                                ? lc
+                                                : avatarColorPalette[Math.Abs(p.MaNhanVien.GetHashCode()) % avatarColorPalette.Length];
 
-                                            <tr class="list-phanca-row" 
-                                                data-phongban-id="@nv?.MaPhongBan" 
+                                            <tr class="list-phanca-row"
+                                                style="cursor: pointer;"
+                                                title="Bấm xem chi tiết giờ làm &amp; thông tin nhân sự"
+                                                onclick="openEmployeeScheduleFromElement(event, this)"
+                                                data-emp-id="@p.MaNhanVien"
+                                                data-emp-fullname="@listEmpName"
+                                                data-emp-dept="@listEmpDept"
+                                                data-emp-role="@listEmpRole"
+                                                data-emp-color="@listEmpColor"
+                                                data-phongban-id="@nv?.MaPhongBan"
                                                 data-ca-id="@p.MaCa"
                                                 data-emp-name="@(nv != null ? (nv.Ho + " " + nv.Ten).ToLowerInvariant() : "")">
                                                 <td class="ps-3 text-muted fw-semibold">@(stt++)</td>
                                                 <td>
-                                                    <div class="fw-bold text-dark">@nv?.Ho @nv?.Ten</div>
-                                                    <span class="small text-muted">Mã: NV-@p.MaNhanVien</span>
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                                                             style="width: 30px; height: 30px; background-color: @listEmpColor; font-size: 0.76rem;">
+                                                            @(listEmpName.Length > 0 ? listEmpName.Substring(0, 1).ToUpperInvariant() : "N")
+                                                        </div>
+                                                        <div>
+                                                            <div class="fw-bold text-dark">@nv?.Ho @nv?.Ten</div>
+                                                            <span class="small text-muted">Mã: NV-@p.MaNhanVien</span>
+                                                        </div>
+                                                    </div>
                                                 </td>
                                                 <td>
                                                     <div class="fw-semibold">@nv?.PhongBan?.TenPhongBan</div>

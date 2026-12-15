@@ -31,7 +31,7 @@ public class NhanVienController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? keyword, int? departmentId, int? positionId, string? status, string? contractFilter, int page = 1, int pageSize = 10, bool isPartial = false)
+    public async Task<IActionResult> Index(string? keyword, int? departmentId, int? positionId, string? status, string? contractFilter, int page = 1, int pageSize = 10, bool isPartial = false, int? employeeId = null)
     {
         keyword = keyword?.Trim();
         status = string.IsNullOrWhiteSpace(status) ? null : status;
@@ -49,9 +49,33 @@ public class NhanVienController : Controller
             var poss = await this.SearchDataAsync("employees:positions", () => _context.ChucVus.AsNoTracking().OrderBy(item => item.TenChucVu).ToListAsync());
             var allEmployees = await LoadAllEmployeesAsync();
 
+            var isAjaxPartial = isPartial || Request.Headers.XRequestedWith == "XMLHttpRequest";
+            int? selectedEmployeeId = null;
+            if (!isAjaxPartial && employeeId is > 0)
+            {
+                var targetEmployee = allEmployees.FirstOrDefault(e => e.MaNhanVien == employeeId.Value);
+                if (targetEmployee != null)
+                {
+                    selectedEmployeeId = targetEmployee.MaNhanVien;
+                    if (status == null && targetEmployee.TrangThai == "DA_THOI_VIEC")
+                    {
+                        status = "DA_THOI_VIEC";
+                    }
+                }
+            }
+
             var result = FilterEmployees(allEmployees, keyword, departmentId, positionId, status, contractFilter, today);
             var totalFiltered = result.Count;
             var totalPages = Math.Max(1, (int)Math.Ceiling(totalFiltered / (double)pageSize));
+            if (selectedEmployeeId is > 0)
+            {
+                var targetIndex = result.FindIndex(item => item.Employee.MaNhanVien == selectedEmployeeId.Value);
+                if (targetIndex >= 0)
+                {
+                    page = (targetIndex / pageSize) + 1;
+                }
+            }
+
             var pageNumber = Math.Clamp(page, 1, totalPages);
             var pagedEmployees = result.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList();
 
@@ -97,10 +121,11 @@ public class NhanVienController : Controller
                 TotalPages = totalPages,
                 WorkingEmployees = allEmployees.Count(employee => ContractAttendancePolicy.HasValidContractOn(employee, today)),
                 ExpiringContracts = allContractItems.Count(item => item.days is >= 0 and <= 30),
-                ExpiredContracts = allContractItems.Count(item => item.days < 0)
+                ExpiredContracts = allContractItems.Count(item => item.days < 0),
+                SelectedEmployeeId = selectedEmployeeId
             };
 
-            if (isPartial || Request.Headers.XRequestedWith == "XMLHttpRequest")
+            if (isAjaxPartial)
             {
                 return PartialView("_EmployeeTablePartial", model);
             }

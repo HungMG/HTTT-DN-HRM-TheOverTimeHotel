@@ -23,6 +23,7 @@ public class NhanVienIndexViewModel
     public int WorkingEmployees { get; set; }
     public int ExpiringContracts { get; set; }
     public int ExpiredContracts { get; set; }
+    public int? SelectedEmployeeId { get; set; }
 }
 
 public class EmployeeListItemViewModel

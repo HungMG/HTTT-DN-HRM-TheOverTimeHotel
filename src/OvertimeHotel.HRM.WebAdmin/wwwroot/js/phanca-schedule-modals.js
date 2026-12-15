@@ -332,6 +332,7 @@
         const deptRoleEl = document.getElementById('empModalDeptRole');
         const avatarEl = document.getElementById('empModalAvatar');
         const fullLink = document.getElementById('empJournalFullLink');
+        const profileLink = document.getElementById('empJournalProfileLink');
 
         if (nameEl) nameEl.textContent = empName || ('NV #' + empId);
         if (deptRoleEl) {
@@ -348,6 +349,9 @@
         if (fullLink) {
             fullLink.href = `/ChamCong?nhanVienId=${encodeURIComponent(empId)}&tuNgay=${encodeURIComponent(CURRENT_WEEK_START_ISO)}&denNgay=${encodeURIComponent(CURRENT_WEEK_END_ISO)}`;
         }
+        if (profileLink) {
+            profileLink.href = `/NhanVien?employeeId=${encodeURIComponent(empId)}`;
+        }
 
         // Reset nút chọn khoảng thời gian về "Tuần đang xem"
         document.querySelectorAll('.emp-journal-range-btn').forEach(b => {
@@ -363,6 +367,22 @@
         }
 
         loadEmployeeAttendanceJournal(empId, 'week');
+    }
+
+    function openEmployeeScheduleFromElement(event, el) {
+        if (event && event.target && event.target.closest('button, a, form, input, select, textarea')) {
+            return;
+        }
+        if (!el || !el.dataset) return;
+        const empId = parseInt(el.dataset.empId || '', 10);
+        if (!Number.isFinite(empId) || empId <= 0) return;
+        viewEmployeeSchedule(
+            empId,
+            el.dataset.empFullname || '',
+            el.dataset.empDept || '',
+            el.dataset.empRole || '',
+            el.dataset.empColor || ''
+        );
     }
 
     function switchEmpJournalRange(mode, btnEl) {

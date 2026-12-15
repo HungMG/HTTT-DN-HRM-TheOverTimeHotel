@@ -152,18 +152,18 @@ public class ChamCongController : Controller
                 query = query.Where(p => p.MaNhanVien == nhanVienId.Value);
             }
 
-            // One snapshot prevents stale shift IDs from poisoning a freshly loaded event map.
-            var snapshot = await this.SearchDataAsync($"attendance:list:{startDate:yyyyMMdd}:{endDate:yyyyMMdd}:scope:{scopeDept}:department:{phongBanId}:shift:{caId}:emp:{nhanVienId}", async () =>
+            // Luôn truy vấn trực tiếp từ CSDL (không cache 15 phút) vì dữ liệu check-in/check-out
+            // thường được ghi từ Mobile App hoặc các tác vụ ngoài WebAdmin; cache cũ sẽ khiến
+            // bảng nhật ký hiển thị "Vắng mặt / Chưa vào" dù mở Chi tiết đã có đủ giờ quẹt thẻ.
+            var allShifts = await query.OrderByDescending(p => p.NgayLamViec)
+                .ThenBy(p => p.BatDauDuKien).ToListAsync();
+            var shiftIds = allShifts.Select(p => p.MaPhanCa).ToHashSet();
+
+            var eventAssignments = new List<PhanCongDuAn>();
+            var approvedLeaves = new List<(int MaNhanVien, DateOnly TuNgay, DateOnly DenNgay)>();
+
+            if (shiftIds.Count > 0)
             {
-                var shifts = await query.OrderByDescending(p => p.NgayLamViec)
-                    .ThenBy(p => p.BatDauDuKien).ToListAsync();
-                var shiftIds = shifts.Select(p => p.MaPhanCa).ToHashSet();
-
-                if (shiftIds.Count == 0)
-                {
-                    return (Shifts: shifts, Events: new List<PhanCongDuAn>(), Leaves: new List<(int MaNhanVien, DateOnly TuNgay, DateOnly DenNgay)>());
-                }
-
                 // Truy vấn sự kiện qua chỉ mục ngày của phân ca thay vì nhồi mảng IN khổng lồ
                 var events = await _context.PhanCongDuAns.AsNoTracking()
                     .AsSplitQuery()
@@ -175,23 +175,20 @@ public class ChamCongController : Controller
                                 p.TrangThaiThamGia != "HUY_PHAN_CONG")
                     .ToListAsync();
 
-                var relevantEvents = events.Where(p => shiftIds.Contains(p.MaPhanCa!.Value)).ToList();
+                eventAssignments = events.Where(p => shiftIds.Contains(p.MaPhanCa!.Value)).ToList();
 
-                var empIds = shifts.Select(s => s.MaNhanVien).Distinct().ToList();
-                var approvedLeaves = await _context.DonTus.AsNoTracking()
+                var empIds = allShifts.Select(s => s.MaNhanVien).Distinct().ToList();
+                var rawLeaves = await _context.DonTus.AsNoTracking()
                     .Where(d => empIds.Contains(d.MaNhanVien)
                              && d.TrangThai == "DA_DUYET"
                              && d.TuNgay <= endDate
                              && d.DenNgay >= startDate)
                     .Select(d => new { d.MaNhanVien, d.TuNgay, d.DenNgay })
                     .ToListAsync();
-                var leaveTuples = approvedLeaves.Select(d => (d.MaNhanVien, d.TuNgay, d.DenNgay)).ToList();
+                approvedLeaves = rawLeaves.Select(d => (d.MaNhanVien, d.TuNgay, d.DenNgay)).ToList();
+            }
 
-                return (Shifts: shifts, Events: relevantEvents, Leaves: leaveTuples);
-            });
-            var allShifts = snapshot.Shifts;
-            var eventAssignments = snapshot.Events;
-            var approvedLeaveLookup = snapshot.Leaves
+            var approvedLeaveLookup = approvedLeaves
                 .GroupBy(l => l.MaNhanVien)
                 .ToDictionary(g => g.Key, g => g.ToList());
 

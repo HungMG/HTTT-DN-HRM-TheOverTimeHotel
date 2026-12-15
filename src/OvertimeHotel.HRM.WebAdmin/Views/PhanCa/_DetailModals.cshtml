@@ -1,4 +1,8 @@
 @model OvertimeHotel.HRM.WebAdmin.Models.PhanCaIndexViewModel
+@using OvertimeHotel.HRM.WebAdmin.Security
+@{
+    var canManageEmployees = User.HasPermission(PermissionCodes.ManageEmployees);
+}
 <!-- MODAL: SỔ NHẬT KÝ CHẤM CÔNG & LỊCH CA CÁ NHÂN (MỞ NGAY KHI CLICK VÀO NHÂN VIÊN TRÊN MA TRẬN) -->
 <div class="modal fade" id="modalEmployeeSchedule" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -109,10 +113,18 @@
                     </div>
                 </div>
             </div>
-            <div class="modal-footer bg-white border-top py-2.5 px-4 d-flex justify-content-between align-items-center">
-                <a id="empJournalFullLink" href="/ChamCong" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
-                    <i class="bi bi-box-arrow-up-right me-1"></i> Mở trang Nhật ký chấm công đầy đủ
-                </a>
+            <div class="modal-footer bg-white border-top py-2.5 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a id="empJournalFullLink" href="/ChamCong" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                        <i class="bi bi-box-arrow-up-right me-1"></i> Mở trang Nhật ký chấm công đầy đủ
+                    </a>
+                    @if (canManageEmployees)
+                    {
+                        <a id="empJournalProfileLink" href="/NhanVien" class="btn btn-sm btn-hotel-primary rounded-pill px-3 fw-semibold">
+                            <i class="bi bi-person-vcard me-1"></i> Xem thông tin nhân sự
+                        </a>
+                    }
+                </div>
                 <button type="button" class="btn btn-sm btn-secondary rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">
                     Đóng
                 </button>

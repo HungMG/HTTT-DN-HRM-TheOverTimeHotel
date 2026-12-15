@@ -380,6 +380,11 @@
         if (panelEl) panelEl.hidden = true;
         syncSelectedEmployeeRow();
         syncEmployeeDetailViewport();
+        const currentUrl = new URL(window.location.href);
+        if (currentUrl.searchParams.has('employeeId')) {
+            currentUrl.searchParams.delete('employeeId');
+            window.history.replaceState({ path: currentUrl.toString() }, '', currentUrl.toString());
+        }
     }
 
     function refreshEmployeeDetailAfterTableChange(affectedEmployeeId) {
@@ -622,6 +627,7 @@
 
         // Xây dựng URL mục tiêu từ URL hiện tại
         const url = new URL(window.location.href);
+        url.searchParams.delete('employeeId');
 
         // Đọc giá trị từ form lọc hiện tại nếu có
         const form = document.querySelector('.catalog-toolbar form[method="get"]');
@@ -844,6 +850,16 @@
         window.addEventListener('popstate', () => {
             loadEmployeeTable({}, false);
         });
+
+        // Tự động mở chi tiết hồ sơ nhân sự khi điều hướng kèm ?employeeId=... (ví dụ từ popup Phân ca)
+        const initialSelectedEmployeeId = @(Model.SelectedEmployeeId.HasValue ? Model.SelectedEmployeeId.Value.ToString() : "null");
+        if (initialSelectedEmployeeId) {
+            openEmployeeProfile(initialSelectedEmployeeId);
+            const targetRow = document.querySelector(`#employeeTableContainer tr.employee-row[data-employee-id="${initialSelectedEmployeeId}"]`);
+            if (targetRow) {
+                targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
     });
 </script>
 }
