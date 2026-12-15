@@ -192,13 +192,6 @@
             <a asp-controller="HopDong" asp-action="Index" asp-route-keyword="@emp.HoTen" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold">
                 <i class="bi bi-file-earmark-plus me-1"></i>Gia hạn HĐ
             </a>
-            <button type="button"
-                    class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold"
-                    data-employee-edit-open
-                    data-employee-edit-url="@Url.Action("Edit", "NhanVien", new { id = emp.MaNhanVien })"
-                    data-employee-name="@emp.HoTen">
-                <i class="bi bi-person-x me-1"></i>Xác nhận thôi việc
-            </button>
         </div>
     </div>
 }
